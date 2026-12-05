@@ -1,10 +1,9 @@
 # Hoja de ruta
 
 ## Fase 0: preparación
-- [ ] Crear el repositorio en GitHub y subir esta carpeta.
-- [ ] Decidir el **identificador de la app** (`applicationId`), que es permanente
-      en Google Play. Opciones: `com.doorbellus.app` si se registra el dominio,
-      o `io.github.<usuario>.doorbellus`.
+- [x] Crear el repositorio en GitHub y subir esta carpeta.
+- [x] Decidir el **identificador de la app** (`applicationId`), que es permanente
+      en Google Play: **`io.github.isatten.doorbellus`** (debug: `.debug`).
 - [ ] Reunir datos del portero:
   - [ ] Modelo exacto y versión de firmware del Dahua.
   - [ ] Configuración de su extensión en Asterisk (`pjsip.conf`/`sip.conf`,
@@ -12,12 +11,12 @@
   - [ ] Código DTMF de apertura.
   - [ ] Una **captura SIP** de una llamada del portero (p. ej. `sngrep` en el
         Asterisk, guardada como `.pcap`), para ver qué SDP y códecs ofrece.
-- [ ] Nueva clave de firma solo para DoorBellus (no reutilizar la de Wadophone),
-      con copia de seguridad.
+- [x] Nueva clave de firma solo para DoorBellus (no reutilizar la de Wadophone).
+  - [ ] Copia de seguridad **fuera del PC** de `~/keystores/doorbellus/`.
 
 ## Fase 1: prototipo técnico (spike)
 Objetivo: demostrar que el motor funciona con el Dahua antes de diseñar la UI.
-- [ ] Proyecto Android base (Kotlin, Compose, Gradle con versiones fijadas).
+- [x] Proyecto Android base (Kotlin, Compose, Gradle con versiones fijadas).
 - [ ] Integrar PJSIP (pjsua2) para Android.
 - [ ] Registrar una cuenta SIP contra el Asterisk.
 - [ ] Recibir la llamada del portero y **mostrar el vídeo antes de descolgar**.
