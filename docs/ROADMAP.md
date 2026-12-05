@@ -21,8 +21,8 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
 1. Vídeo RTSP
    - [x] Configuración del portero (IP, usuario, contraseña) y vista RTSP con
          Media3. Arranque: ~1,3 s substream, ~2,5 s 720p.
-   - [ ] Mostrar `snapshot.cgi` al instante mientras arranca el RTSP.
-   - [ ] Revisar el intervalo de imágenes clave (GOP) del portero.
+     Desde Finlandia por VPN: aceptable, el usuario descarta la foto previa.
+   - [ ] (Opcional) Revisar el intervalo de imágenes clave (GOP) del portero.
 2. PJSIP con audio
    - [ ] Integrar PJSIP (pjsua2) para Android, compilado ya con vídeo activado.
    - [ ] Registrar una cuenta SIP contra el Asterisk.
