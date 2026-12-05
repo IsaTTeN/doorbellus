@@ -54,6 +54,10 @@ for ABI in "${ABIS[@]}"; do
 done
 
 cp -r "$SRC/pjsip-apps/src/swig/java/android/pjsua2/src/main/java/org" "$OUT/java/"
+
+# Strip debug info: much smaller files in git; the APK gets stripped anyway.
+STRIP="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+find "$OUT/jniLibs" -name '*.so' -exec "$STRIP" --strip-unneeded {} \;
 echo "$PJ_VERSION" > "$ROOT/pjsip/PJSIP_VERSION"
 echo "==== Done:"
 find "$OUT/jniLibs" -name '*.so' -exec ls -la {} \;

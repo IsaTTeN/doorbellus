@@ -24,7 +24,9 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
      Desde Finlandia por VPN: aceptable, el usuario descarta la foto previa.
    - [ ] (Opcional) Revisar el intervalo de imágenes clave (GOP) del portero.
 2. PJSIP con audio
-   - [ ] Integrar PJSIP (pjsua2) para Android, compilado ya con vídeo activado.
+   - [x] Integrar PJSIP 2.18 (pjsua2) para Android, compilado ya con vídeo activado
+         (`third_party/pjsip/build-android.sh` → módulo `:pjsip`).
+   - [x] Motor `PjsipEngine`, pantalla de llamada, ajustes SIP y código DTMF.
    - [ ] Registrar una cuenta SIP contra el Asterisk.
    - [ ] Recibir la llamada del portero y mostrar el **RTSP mientras suena**.
    - [ ] Contestar con audio bidireccional y buen manos libres (eco).

@@ -1,0 +1,249 @@
+package io.github.isatten.doorbellus.sip
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.pjsip.pjsua2.Account
+import org.pjsip.pjsua2.AccountConfig
+import org.pjsip.pjsua2.AuthCredInfo
+import org.pjsip.pjsua2.Call
+import org.pjsip.pjsua2.CallOpParam
+import org.pjsip.pjsua2.Endpoint
+import org.pjsip.pjsua2.EpConfig
+import org.pjsip.pjsua2.LogEntry
+import org.pjsip.pjsua2.LogWriter
+import org.pjsip.pjsua2.OnCallMediaStateParam
+import org.pjsip.pjsua2.OnCallStateParam
+import org.pjsip.pjsua2.OnIncomingCallParam
+import org.pjsip.pjsua2.OnRegStateParam
+import org.pjsip.pjsua2.TransportConfig
+import org.pjsip.pjsua2.pjmedia_type
+import org.pjsip.pjsua2.pjsip_inv_state
+import org.pjsip.pjsua2.pjsip_status_code
+import org.pjsip.pjsua2.pjsip_transport_type_e
+import org.pjsip.pjsua2.pjsua_call_media_status
+import java.util.concurrent.LinkedBlockingQueue
+
+/**
+ * [SipEngine] on PJSIP (pjsua2).
+ *
+ * Threading: every PJSIP call, and every PJSIP callback, runs on one private
+ * thread ("pjsip") that also polls the library (threadCnt = 0). That is the
+ * simplest safe way to use pjsua2 from Java. Public methods only enqueue work.
+ *
+ * Privacy: when the doorbell rings we answer "180 Ringing" without SDP, so no
+ * audio is ever sent before the user answers.
+ */
+class PjsipEngine(context: Context) : SipEngine {
+    private val _registration = MutableStateFlow<RegistrationState>(RegistrationState.Unregistered)
+    override val registration: StateFlow<RegistrationState> = _registration.asStateFlow()
+    private val _call = MutableStateFlow<CallState>(CallState.Idle)
+    override val call: StateFlow<CallState> = _call.asStateFlow()
+
+    private val audio = AudioRoute(context)
+    private val ringer = Ringer(context)
+    private val jobs = LinkedBlockingQueue<() -> Unit>()
+    private var thread: Thread? = null
+
+    // Only touched on the pjsip thread.
+    private var endpoint: Endpoint? = null
+    private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
+    private var account: DoorAccount? = null
+    private var current: DoorCall? = null
+
+    override fun start(account: SipAccount) = post {
+        val ep = endpoint ?: createEndpoint()
+        register(ep, account)
+    }
+
+    override fun stop() = post { unregister() }
+
+    override fun answer() = post {
+        val call = current ?: return@post
+        if (_call.value !is CallState.Incoming) return@post
+        ringer.stop()
+        audio.begin()
+        call.answer(CallOpParam(true).apply {
+            statusCode = pjsip_status_code.PJSIP_SC_OK
+            opt.audioCount = 1
+            opt.videoCount = 0 // step 3 of Phase 1 turns SIP video on after answer
+        })
+    }
+
+    override fun hangUp() = post {
+        val call = current ?: return@post
+        call.hangup(CallOpParam(true).apply {
+            if (_call.value is CallState.Incoming) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
+        })
+    }
+
+    override fun sendDtmf(digits: String) = post {
+        if (_call.value is CallState.Active) current?.dialDtmf(digits)
+    }
+
+    override fun acknowledgeEnded() {
+        val ended = _call.value
+        if (ended is CallState.Ended) _call.compareAndSet(ended, CallState.Idle)
+    }
+
+    // ---- pjsip thread -------------------------------------------------------
+
+    private fun post(job: () -> Unit) {
+        ensureThread()
+        jobs.add(job)
+    }
+
+    @Synchronized
+    private fun ensureThread() {
+        if (thread != null) return
+        thread = Thread({ loop() }, "pjsip").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun loop() {
+        while (true) {
+            while (true) {
+                val job = jobs.poll() ?: break
+                try {
+                    job()
+                } catch (e: Exception) {
+                    Log.e(TAG, "PJSIP operation failed", e)
+                }
+            }
+            endpoint?.libHandleEvents(20) ?: Thread.sleep(20)
+        }
+    }
+
+    private fun createEndpoint(): Endpoint {
+        System.loadLibrary("c++_shared")
+        System.loadLibrary("pjsua2")
+        val ep = Endpoint()
+        ep.libCreate()
+        val writer = object : LogWriter() {
+            override fun write(entry: LogEntry) {
+                Log.d("PJSIP", entry.msg.trimEnd())
+            }
+        }
+        logWriter = writer
+        val cfg = EpConfig().apply {
+            uaConfig.threadCnt = 0
+            uaConfig.mainThreadOnly = false
+            uaConfig.userAgent = "DoorBellus"
+            logConfig.writer = writer
+            logConfig.level = 4
+            logConfig.consoleLevel = 4
+        }
+        ep.libInit(cfg)
+        ep.transportCreate(
+            pjsip_transport_type_e.PJSIP_TRANSPORT_UDP,
+            TransportConfig().apply { port = 0 }, // any free port
+        )
+        ep.libStart()
+        endpoint = ep
+        Log.i(TAG, "PJSIP ${ep.libVersion().full} started")
+        return ep
+    }
+
+    private fun register(ep: Endpoint, sip: SipAccount) {
+        unregister()
+        val cfg = AccountConfig().apply {
+            idUri = "sip:${sip.username}@${sip.server}"
+            regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
+            sipConfig.authCreds.add(AuthCredInfo("digest", "*", sip.username, 0, sip.password))
+            videoConfig.autoTransmitOutgoing = false // we never send video
+            videoConfig.autoShowIncoming = false
+        }
+        _registration.value = RegistrationState.Registering
+        account = DoorAccount(ep).apply { create(cfg) }
+    }
+
+    private fun unregister() {
+        current?.let { it.hangup(CallOpParam(true)) }
+        account?.let {
+            it.shutdown()
+            it.delete()
+        }
+        account = null
+        _registration.value = RegistrationState.Unregistered
+    }
+
+    private inner class DoorAccount(private val ep: Endpoint) : Account() {
+        override fun onRegState(prm: OnRegStateParam) {
+            val info = info
+            _registration.value = when {
+                info.regIsActive -> RegistrationState.Registered
+                prm.code / 100 == 2 -> RegistrationState.Unregistered // unregistered OK
+                else -> RegistrationState.Failed("${prm.code} ${prm.reason}")
+            }
+        }
+
+        override fun onIncomingCall(prm: OnIncomingCallParam) {
+            val call = DoorCall(this, ep, prm.callId)
+            if (current != null) {
+                call.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
+                return
+            }
+            current = call
+            _call.value = CallState.Incoming(displayName(call.info.remoteUri))
+            // 180 without SDP: ringing, no media yet.
+            call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
+            ringer.start()
+        }
+    }
+
+    private inner class DoorCall(acc: Account, private val ep: Endpoint, callId: Int) : Call(acc, callId) {
+        override fun onCallState(prm: OnCallStateParam) {
+            val info = info
+            when (info.state) {
+                pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED ->
+                    _call.value = CallState.Active(displayName(info.remoteUri))
+
+                pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
+                    Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
+                    ringer.stop()
+                    audio.end()
+                    val wasRinging = _call.value is CallState.Incoming
+                    val elsewhere = info.lastReason.contains("elsewhere", ignoreCase = true)
+                    _call.value = CallState.Ended(
+                        when {
+                            wasRinging && elsewhere -> EndReason.ANSWERED_ELSEWHERE
+                            wasRinging -> EndReason.MISSED
+                            else -> EndReason.HUNG_UP
+                        },
+                    )
+                    if (current === this) current = null
+                    post { delete() } // never delete inside its own callback
+                }
+            }
+        }
+
+        override fun onCallMediaState(prm: OnCallMediaStateParam) {
+            val media = info.media
+            val devices = ep.audDevManager()
+            for (i in media.indices) {
+                val m = media[i]
+                if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
+                    m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
+                ) {
+                    val callAudio = getAudioMedia(i)
+                    devices.captureDevMedia.startTransmit(callAudio)
+                    callAudio.startTransmit(devices.playbackDevMedia)
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "DoorBellus"
+
+        /** `"Doorbell" <sip:7010@host>` -> `Doorbell`; falls back to the user part. */
+        fun displayName(uri: String): String =
+            Regex("^\\s*\"([^\"]+)\"").find(uri)?.groupValues?.get(1)
+                ?: Regex("sip:([^@>]+)").find(uri)?.groupValues?.get(1)
+                ?: uri
+    }
+}

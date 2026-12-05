@@ -7,18 +7,32 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Doorbell connection settings (one doorbell for now). */
+/** Settings for one doorbell: camera (RTSP) access and the SIP account that rings. */
 data class DoorbellConfig(
+    // Doorbell camera
     val host: String = "",
     val username: String = "",
     val password: String = "",
     val highQuality: Boolean = false,
     val listen: Boolean = false,
+    // SIP account of this phone on the PBX
+    val sipServer: String = "",
+    val sipUser: String = "",
+    val sipPassword: String = "",
+    // Door opening
+    val dtmfCode: String = "",
 ) {
-    val isComplete: Boolean get() = host.isNotBlank() && username.isNotBlank()
+    val isCameraComplete: Boolean get() = host.isNotBlank() && username.isNotBlank()
+
+    fun sipAccount(): SipAccount? {
+        if (sipServer.isBlank() || sipUser.isBlank()) return null
+        val (server, port) = sipServer.trim().split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 5060) }
+        return SipAccount(server = server, port = port, username = sipUser.trim(), password = sipPassword)
+    }
 
     /**
      * Dahua RTSP URL. Sub stream (subtype=1) starts faster and is what the ringing
@@ -33,8 +47,8 @@ data class DoorbellConfig(
 
 private val Context.dataStore by preferencesDataStore(name = "doorbell")
 
-// TODO(before release): encrypt the password with an Android Keystore key.
-// Today it sits in the app's private storage (no backup: allowBackup=false).
+// TODO(before release): encrypt the passwords with an Android Keystore key.
+// Today they sit in the app's private storage (no backup: allowBackup=false).
 class DoorbellSettings(private val context: Context) {
     private object Keys {
         val host = stringPreferencesKey("host")
@@ -42,6 +56,10 @@ class DoorbellSettings(private val context: Context) {
         val password = stringPreferencesKey("password")
         val highQuality = booleanPreferencesKey("high_quality")
         val listen = booleanPreferencesKey("listen")
+        val sipServer = stringPreferencesKey("sip_server")
+        val sipUser = stringPreferencesKey("sip_user")
+        val sipPassword = stringPreferencesKey("sip_password")
+        val dtmfCode = stringPreferencesKey("dtmf_code")
     }
 
     val config: Flow<DoorbellConfig> = context.dataStore.data.map { it.toConfig() }
@@ -53,6 +71,10 @@ class DoorbellSettings(private val context: Context) {
             it[Keys.password] = config.password
             it[Keys.highQuality] = config.highQuality
             it[Keys.listen] = config.listen
+            it[Keys.sipServer] = config.sipServer.trim()
+            it[Keys.sipUser] = config.sipUser.trim()
+            it[Keys.sipPassword] = config.sipPassword
+            it[Keys.dtmfCode] = config.dtmfCode.trim()
         }
     }
 
@@ -62,5 +84,9 @@ class DoorbellSettings(private val context: Context) {
         password = this[Keys.password].orEmpty(),
         highQuality = this[Keys.highQuality] ?: false,
         listen = this[Keys.listen] ?: false,
+        sipServer = this[Keys.sipServer].orEmpty(),
+        sipUser = this[Keys.sipUser].orEmpty(),
+        sipPassword = this[Keys.sipPassword].orEmpty(),
+        dtmfCode = this[Keys.dtmfCode].orEmpty(),
     )
 }
