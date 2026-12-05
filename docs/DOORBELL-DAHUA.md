@@ -45,9 +45,13 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
   would give wideband audio (the doorbell offers it).
 
 ## Still to verify on the device
-- [ ] RTSP: `rtsp://<user>:<pass>@<ip>:554/cam/realmonitor?channel=1&subtype=1`
-      (sub stream, CIF) and `subtype=0` (720p). Latency, and whether it still
-      works **while a SIP call is ringing / active** (stream limits).
-- [ ] `http://<ip>/cgi-bin/snapshot.cgi` with digest auth.
+- [x] RTSP works (tested with ffplay over TCP, 2026-12-05):
+      `rtsp://<user>:<pass>@<ip>:554/cam/realmonitor?channel=1&subtype=1` gives
+      H.264 Baseline 352x288 25 fps **plus audio PCM 16 kHz mono** (L16), so the
+      app could also let you *listen* before answering. `subtype=0` = 720p.
+- [ ] RTSP latency, and whether it still works **while a SIP call is ringing /
+      active** (stream limits).
+- [x] `http://<ip>/cgi-bin/snapshot.cgi` with digest auth: 1280x720 JPEG (~40 KB),
+      infrared black and white at night.
 - [ ] HTTP door opening (`accessControl.cgi?action=openDoor&channel=1`).
 - [ ] A view-only user on the doorbell for the app, instead of admin.
