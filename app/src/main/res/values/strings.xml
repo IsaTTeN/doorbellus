@@ -1,3 +1,13 @@
 <resources>
     <string name="app_name">DoorBellus</string>
+    <string name="doorbell">Doorbell</string>
+    <string name="doorbell_address">Doorbell address (IP)</string>
+    <string name="username">User</string>
+    <string name="password">Password</string>
+    <string name="high_quality">High quality (720p)</string>
+    <string name="listen">Listen to the doorbell</string>
+    <string name="watch_live">Watch live</string>
+    <string name="connecting">Connecting…</string>
+    <string name="first_frame_ms">Live · image in %1$d ms</string>
+    <string name="video_error">No video (%1$s). Retrying…</string>
 </resources>
