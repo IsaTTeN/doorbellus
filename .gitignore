@@ -1,0 +1,33 @@
+# Gradle / Android Studio
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+*.iml
+.idea/
+local.properties
+
+# Signing: never commit
+keystore.properties
+*.jks
+*.keystore
+
+# Release outputs
+*.apk
+*.aab
+release/
+
+# Native libraries built locally (e.g. PJSIP)
+/third_party/**/build/
+
+# Doorbell credentials / local test config
+secrets.properties
+*.pcap
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/settings.local.json
