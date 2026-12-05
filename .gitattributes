@@ -1,0 +1,9 @@
+# Same line endings on Linux and Windows
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
+*.png binary
+*.webp binary
+*.jks binary
+*.pcap binary
