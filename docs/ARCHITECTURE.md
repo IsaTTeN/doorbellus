@@ -31,11 +31,23 @@ poder cambiar PJSIP por otro sin tocar la UI.
 
 ## Funciones clave
 
-### Vídeo antes de descolgar (early media)
-Es el requisito número 1. Al recibir la llamada del portero, la app acepta
-early media (respuesta 183 con SDP) y pinta el vídeo entrante en la pantalla de
-llamada. Para no revelar presencia a cualquiera que llame, se acepta early media
-**solo para los porteros configurados**.
+### Vídeo antes de descolgar
+Es el requisito número 1. **Medido con el portero real (ver
+[DOORBELL-DAHUA.md](DOORBELL-DAHUA.md)): el Dahua no envía vídeo por SIP hasta que
+se descuelga**, aunque reciba un 183 con SDP. Por tanto el early media SIP no
+sirve para este portero, con ningún cliente.
+
+Decisión (diciembre 2026, sustituye a la de early media SIP):
+- Mientras suena, la app abre el **stream RTSP del portero** y lo pinta en la
+  pantalla de llamada (substream para arrancar rápido). Reserva: refrescar
+  `snapshot.cgi` cada segundo.
+- Al descolgar, el audio va por SIP. El vídeo puede seguir por RTSP (el motor SIP
+  podría ser solo de audio, lo que simplifica mucho integrar PJSIP) o pasar al
+  vídeo SIP. Se decide en la fase 1 midiendo latencia y límites de streams.
+- Ventaja: no depende de Asterisk ni del grupo de llamada, y la misma pieza da la
+  vista en directo sin llamada.
+- La app **nunca** envía audio del micrófono antes de descolgar.
+- El early media SIP queda como opción para porteros que sí lo envíen.
 
 ### Apertura de puerta: tres métodos intercambiables
 Configurable por portero, detrás de una interfaz común (p. ej. `DoorOpener`):
