@@ -14,7 +14,7 @@ registered on Asterisk 22 (chan_pjsip) and calling a ring group.
 - Audio offered: PCM/16000, PCMA, PCMU, G729, G722 (also as PT102 at 16000),
   PCM/8000, telephone-event (RFC 4733, events 0-15).
 - Video offered: H.264, PT 96, no `profile-level-id`.
-- Real stream: **H.264 Constrained-less Baseline (profile_idc 66), level 3.1**,
+- Real stream: **H.264 Baseline (profile_idc 66), level 3.1**,
   720p25 main stream as configured on the device. Any decoder handles it
   (MediaCodec, OpenH264).
 - After answer it accepts a re-INVITE that sets video to `recvonly`.
