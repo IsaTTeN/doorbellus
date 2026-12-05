@@ -24,7 +24,9 @@ import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
 import org.pjsip.pjsua2.pjsip_transport_type_e
 import org.pjsip.pjsua2.pjsua_call_media_status
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * [SipEngine] on PJSIP (pjsua2).
@@ -45,6 +47,7 @@ class PjsipEngine(context: Context) : SipEngine {
     private val audio = AudioRoute(context)
     private val ringer = Ringer(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
+    private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
     private var thread: Thread? = null
 
     // Only touched on the pjsip thread.
@@ -79,8 +82,16 @@ class PjsipEngine(context: Context) : SipEngine {
         })
     }
 
-    override fun sendDtmf(digits: String) = post {
-        if (_call.value is CallState.Active) current?.dialDtmf(digits)
+    /**
+     * Sends the door code. A comma is a pause, as in Wadophone: "1,2,3" sends 1, waits
+     * [DTMF_PAUSE_MS], sends 2, and so on. Some door stations miss digits sent back to back.
+     */
+    override fun sendDtmf(digits: String) {
+        val groups = digits.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        groups.forEachIndexed { i, group ->
+            val send = { if (_call.value is CallState.Active) current?.dialDtmf(group) }
+            if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+        }
     }
 
     override fun acknowledgeEnded() {
@@ -239,6 +250,7 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private companion object {
         const val TAG = "DoorBellus"
+        const val DTMF_PAUSE_MS = 500L
 
         /** `"Doorbell" <sip:7010@host>` -> `Doorbell`; falls back to the user part. */
         fun displayName(uri: String): String =

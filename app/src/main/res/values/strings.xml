@@ -12,7 +12,7 @@
     <string name="listen">Listen to the doorbell before answering</string>
     <string name="sip_server">SIP server (IP or IP:port)</string>
     <string name="sip_user">Extension</string>
-    <string name="dtmf_code">Door opening code (DTMF)</string>
+    <string name="dtmf_code">Door opening code (DTMF, comma = pause)</string>
     <string name="watch_live">Watch live</string>
     <string name="connecting">Connecting…</string>
     <string name="first_frame_ms">Live · image in %1$d ms</string>

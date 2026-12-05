@@ -11,7 +11,7 @@
     <string name="listen">Oír el portero antes de contestar</string>
     <string name="sip_server">Servidor SIP (IP o IP:puerto)</string>
     <string name="sip_user">Extensión</string>
-    <string name="dtmf_code">Código de apertura (DTMF)</string>
+    <string name="dtmf_code">Código de apertura (DTMF, coma = pausa)</string>
     <string name="watch_live">Ver en directo</string>
     <string name="connecting">Conectando…</string>
     <string name="first_frame_ms">En directo · imagen en %1$d ms</string>
