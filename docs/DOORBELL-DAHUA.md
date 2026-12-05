@@ -49,8 +49,10 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
       `rtsp://<user>:<pass>@<ip>:554/cam/realmonitor?channel=1&subtype=1` gives
       H.264 Baseline 352x288 25 fps **plus audio PCM 16 kHz mono** (L16), so the
       app could also let you *listen* before answering. `subtype=0` = 720p.
-- [ ] RTSP latency, and whether it still works **while a SIP call is ringing /
-      active** (stream limits).
+- [x] RTSP and a SIP video call **at the same time** work (2026-12-05: RTSP open
+      in ffplay while the user called the doorbell from Wadophone; neither
+      stream dropped). RTSP latency looked the same as the SIP video.
+- [ ] Repeat with a real button press (doorbell calling out) to be sure.
 - [x] `http://<ip>/cgi-bin/snapshot.cgi` with digest auth: 1280x720 JPEG (~40 KB),
       infrared black and white at night.
 - [ ] HTTP door opening (`accessControl.cgi?action=openDoor&channel=1`).
