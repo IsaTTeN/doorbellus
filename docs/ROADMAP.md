@@ -41,7 +41,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Configuración de uno o varios porteros (cuenta SIP, extensión, método de apertura).
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
 - [ ] Historial de llamadas con foto (`snapshot.cgi`).
-- [ ] Diseño visual definitivo e icono.
+- [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
+- [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play
 - [ ] Ficha de Play, capturas, política de privacidad.

@@ -1,10 +1,31 @@
-<!-- Placeholder icon: a simple bell. Final icon comes in Phase 2. -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From design/DoorBellus/icono/svg/foreground.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,34c-8.3,0 -15,6.7 -15,15v12l-5,6v2h40v-2l-5,-6V49c0,-8.3 -6.7,-15 -15,-15zM54,77c2.8,0 5,-2.2 5,-5h-10c0,2.8 2.2,5 5,5z" />
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.68" android:scaleY="0.68">
+        <!-- Doorbell body -->
+        <path android:fillColor="@color/brand_white"
+            android:pathData="M210,104H302A34,34 0,0 1,336 138V374A34,34 0,0 1,302 408H210A34,34 0,0 1,176 374V138A34,34 0,0 1,210 104Z" />
+        <!-- Camera -->
+        <path android:fillColor="@color/brand_night"
+            android:pathData="M222,170a34,34 0,1 0,68 0a34,34 0,1 0,-68 0Z" />
+        <path android:fillColor="@color/brand_blue"
+            android:pathData="M239,170a17,17 0,1 0,34 0a17,17 0,1 0,-34 0Z" />
+        <path android:fillColor="@color/brand_ice"
+            android:pathData="M258,162a6,6 0,1 0,12 0a6,6 0,1 0,-12 0Z" />
+        <!-- Speaker grille -->
+        <path android:strokeColor="@color/brand_sky" android:strokeWidth="9"
+            android:strokeLineCap="round"
+            android:pathData="M222,236H290M222,256H290M222,276H290" />
+        <!-- Bell button -->
+        <path android:fillColor="@color/brand_yellow"
+            android:pathData="M222,346a34,34 0,1 0,68 0a34,34 0,1 0,-68 0Z" />
+        <group android:translateX="217.6" android:translateY="307.6" android:scaleX="0.15" android:scaleY="0.15">
+            <path android:fillColor="@color/brand_night"
+                android:pathData="M240,126a16,16 0,1 0,32 0a16,16 0,1 0,-32 0Z M256,132c-52,0 -88,40 -88,96v56c0,24 -11,41 -28,56h232c-17,-15 -28,-32 -28,-56v-56c0,-56 -36,-96 -88,-96z M230,366a26,26 0,1 0,52 0a26,26 0,1 0,-52 0Z" />
+        </group>
+    </group>
 </vector>

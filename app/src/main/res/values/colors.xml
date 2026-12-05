@@ -1,0 +1,9 @@
+<resources>
+    <!-- Brand palette: design/DoorBellus/LEEME.txt -->
+    <color name="brand_night">#FF0A2A5E</color>
+    <color name="brand_blue">#FF1565D8</color>
+    <color name="brand_sky">#FF4FC3F7</color>
+    <color name="brand_ice">#FFBDE9FF</color>
+    <color name="brand_yellow">#FFFFC83D</color>
+    <color name="brand_white">#FFFFFFFF</color>
+</resources>
