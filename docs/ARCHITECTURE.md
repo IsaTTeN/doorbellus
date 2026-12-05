@@ -37,17 +37,29 @@ Es el requisito número 1. **Medido con el portero real (ver
 se descuelga**, aunque reciba un 183 con SDP. Por tanto el early media SIP no
 sirve para este portero, con ningún cliente.
 
-Decisión (diciembre 2026, sustituye a la de early media SIP):
-- Mientras suena, la app abre el **stream RTSP del portero** y lo pinta en la
-  pantalla de llamada (substream para arrancar rápido). Reserva: refrescar
-  `snapshot.cgi` cada segundo.
-- Al descolgar, el audio va por SIP. El vídeo puede seguir por RTSP (el motor SIP
-  podría ser solo de audio, lo que simplifica mucho integrar PJSIP) o pasar al
-  vídeo SIP. Se decide en la fase 1 midiendo latencia y límites de streams.
-- Ventaja: no depende de Asterisk ni del grupo de llamada, y la misma pieza da la
-  vista en directo sin llamada.
+Decisión (diciembre 2026, sustituye a la de early media SIP): **modo híbrido**.
+- **Mientras suena:** la app abre el **stream RTSP del portero** (substream, arranca
+  rápido) y lo pinta en la pantalla de llamada. Reserva: `snapshot.cgi`.
+- **Al descolgar:** audio **y vídeo** por SIP a través de Asterisk, como Wadophone
+  (mismo camino que ya funciona, sin desfase apreciable). La última imagen RTSP se
+  mantiene hasta que se pinta la primera del vídeo SIP; entonces se cierra el RTSP.
+  Nada más contestar se pide una imagen completa (RTCP PLI/FIR o INFO
+  `picture_fast_update`).
+- **Contestado en otro teléfono** (`CANCEL` con "Call completed elsewhere"): la app
+  cierra al instante el RTSP y la pantalla de llamada. Quien no contestó no ve la
+  conversación.
 - La app **nunca** envía audio del micrófono antes de descolgar.
-- El early media SIP queda como opción para porteros que sí lo envíen.
+- La vista en directo sin llamada (RTSP) está disponible en todos los teléfonos.
+- En el código, el vídeo va detrás de una "fuente de vídeo" intercambiable
+  (RTSP / SIP), igual que el motor detrás de `SipEngine`.
+- Comprobado que el portero sirve RTSP y una llamada SIP con vídeo a la vez.
+
+### Códecs de vídeo
+- **H.264** ahora (lo que envía el portero por SIP; perfil Baseline).
+- **H.265**: futuro. Por RTSP sale casi gratis (Media3 lo soporta si el móvil lo
+  decodifica), así que la vista RTSP no fija el códec. Por SIP depende de que el
+  portero lo ofrezca por SIP (hoy solo ofrece H.264), de Asterisk y de PJSIP;
+  se evalúa cuando todo funcione con H.264.
 
 ### Apertura de puerta: tres métodos intercambiables
 Configurable por portero, detrás de una interfaz común (p. ej. `DoorOpener`):
