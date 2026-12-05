@@ -1,0 +1,17 @@
+DoorBellus – icono y logotipo (opción B: portero)
+
+android/res/      Copiar encima de app/src/main/res (icono normal, redondo y adaptativo, todas las densidades).
+icono/            play-store-512.png para Google Play + SVG del icono y de sus capas adaptativas.
+logotipo/svg/     Logotipos vectoriales (texto convertido a trazos, no necesitan fuente).
+logotipo/png/     Los mismos logotipos a 1x, 2x y 4x.
+                  "transparente" = sin fondo, pensado para fondos azules u oscuros.
+
+Colores
+  Azul noche  #0A2A5E
+  Azul        #1565D8
+  Celeste     #4FC3F7
+  Hielo       #BDE9FF
+  Amarillo    #FFC83D
+  Blanco      #FFFFFF
+
+Tipografía del nombre: Montserrat Black (Google Fonts, licencia OFL).
