@@ -1,0 +1,12 @@
+<resources>
+    <string name="doorbell">Portero</string>
+    <string name="doorbell_address">Dirección del portero (IP)</string>
+    <string name="username">Usuario</string>
+    <string name="password">Contraseña</string>
+    <string name="high_quality">Alta calidad (720p)</string>
+    <string name="listen">Oír el portero</string>
+    <string name="watch_live">Ver en directo</string>
+    <string name="connecting">Conectando…</string>
+    <string name="first_frame_ms">En directo · imagen en %1$d ms</string>
+    <string name="video_error">Sin vídeo (%1$s). Reintentando…</string>
+</resources>
