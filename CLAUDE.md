@@ -36,5 +36,10 @@ Lee antes de trabajar:
 - No usar marcas de terceros (Dahua, etc.) en el nombre, icono o ficha de Play.
 
 ## Entorno de compilación (este PC, Linux)
-- Android SDK en `~/Android/Sdk` (instalado para Wadophone).
-- JDK 17 del sistema.
+- Android SDK en `~/Android/Sdk` (instalado para Wadophone). compileSdk 37.1.
+- JDK 17 del sistema. Gradle 9.6.0 (wrapper), AGP 9.2.1 con Kotlin integrado, Kotlin 2.4.0.
+- `applicationId` = `io.github.isatten.doorbellus` (permanente). Debug añade `.debug`.
+- Firma de release: clave de subida en `~/keystores/doorbellus/doorbellus-upload.jks`
+  (alias `doorbellus-upload`), leída desde `keystore.properties` en la raíz (no se
+  sube). Sin ese fichero la release sale sin firmar.
+- Compilar: `./gradlew assembleDebug` / `./gradlew assembleRelease`.

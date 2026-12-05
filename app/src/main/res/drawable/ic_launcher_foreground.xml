@@ -1,0 +1,10 @@
+<!-- Placeholder icon: a simple bell. Final icon comes in Phase 2. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,34c-8.3,0 -15,6.7 -15,15v12l-5,6v2h40v-2l-5,-6V49c0,-8.3 -6.7,-15 -15,-15zM54,77c2.8,0 5,-2.2 5,-5h-10c0,2.8 2.2,5 5,5z" />
+</vector>

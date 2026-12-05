@@ -7,7 +7,7 @@ the doorbell's live video **before you answer**, lets you talk to them and opens
 the door with one tap. No group chats, no conferences, no hundred-option settings
 screens, just a doorbell.
 
-> **Status:** early planning. No code yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development (Phase 1, engine spike). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Goals
 
