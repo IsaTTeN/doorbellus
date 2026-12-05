@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "DoorBellus"
 include(":app")
+include(":pjsip")

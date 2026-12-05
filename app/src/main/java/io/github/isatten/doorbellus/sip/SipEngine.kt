@@ -14,16 +14,15 @@ interface SipEngine {
     fun start(account: SipAccount)
     fun stop()
 
-    /** Accept the call (stop early media, send 200 OK). */
+    /** Accept the call (send 200 OK). Audio flows only from this moment on. */
     fun answer()
+
+    /** Decline while ringing, or end the call once answered. */
     fun hangUp()
     fun sendDtmf(digits: String)
 
-    /**
-     * Where to draw the remote video. Called with a surface as soon as the call
-     * screen exists, before answering, so early media can be shown.
-     */
-    fun setRemoteVideoSurface(surface: android.view.Surface?)
+    /** Back to [CallState.Idle] once the UI has shown the [CallState.Ended] state. */
+    fun acknowledgeEnded()
 }
 
 data class SipAccount(
@@ -31,10 +30,7 @@ data class SipAccount(
     val port: Int = 5060,
     val username: String,
     val password: String,
-    val transport: Transport = Transport.UDP,
 )
-
-enum class Transport { UDP, TCP, TLS }
 
 sealed interface RegistrationState {
     data object Unregistered : RegistrationState
@@ -43,10 +39,11 @@ sealed interface RegistrationState {
     data class Failed(val reason: String) : RegistrationState
 }
 
+enum class EndReason { HUNG_UP, MISSED, ANSWERED_ELSEWHERE }
+
 sealed interface CallState {
     data object Idle : CallState
-    /** Ringing; [hasEarlyVideo] becomes true once the doorbell's video arrives. */
-    data class Incoming(val from: String, val hasEarlyVideo: Boolean) : CallState
+    data class Incoming(val from: String) : CallState
     data class Active(val from: String) : CallState
-    data class Ended(val reason: String) : CallState
+    data class Ended(val reason: EndReason) : CallState
 }

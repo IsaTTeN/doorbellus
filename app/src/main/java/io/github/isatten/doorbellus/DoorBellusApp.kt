@@ -1,0 +1,39 @@
+package io.github.isatten.doorbellus
+
+import android.app.Application
+import io.github.isatten.doorbellus.data.DoorbellSettings
+import io.github.isatten.doorbellus.sip.PjsipEngine
+import io.github.isatten.doorbellus.sip.SipEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * Owns the app-wide pieces: settings and the SIP engine, which (re)registers
+ * whenever the SIP settings change.
+ *
+ * Phase 1: the engine lives as long as the app process, so the app must stay
+ * open to receive calls. Phase 2 moves it into a foreground service.
+ */
+class DoorBellusApp : Application() {
+    lateinit var settings: DoorbellSettings
+        private set
+    lateinit var engine: SipEngine
+        private set
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = DoorbellSettings(this)
+        engine = PjsipEngine(this)
+        scope.launch {
+            settings.config.map { it.sipAccount() }.distinctUntilChanged().collect { account ->
+                if (account == null) engine.stop() else engine.start(account)
+            }
+        }
+    }
+}

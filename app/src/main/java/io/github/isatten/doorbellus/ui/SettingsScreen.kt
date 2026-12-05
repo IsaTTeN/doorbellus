@@ -30,52 +30,67 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 @Composable
 fun SettingsScreen(
     initial: DoorbellConfig,
-    onWatch: (DoorbellConfig) -> Unit,
+    onSave: (DoorbellConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var host by remember(initial) { mutableStateOf(initial.host) }
-    var user by remember(initial) { mutableStateOf(initial.username) }
-    var pass by remember(initial) { mutableStateOf(initial.password) }
-    var high by remember(initial) { mutableStateOf(initial.highQuality) }
-    var listen by remember(initial) { mutableStateOf(initial.listen) }
-    val config = DoorbellConfig(host, user, pass, high, listen)
+    var c by remember(initial) { mutableStateOf(initial) }
 
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.doorbell), style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(
-            value = host, onValueChange = { host = it },
-            label = { Text(stringResource(R.string.doorbell_address)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = user, onValueChange = { user = it },
-            label = { Text(stringResource(R.string.username)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = pass, onValueChange = { pass = it },
-            label = { Text(stringResource(R.string.password)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        SwitchRow(stringResource(R.string.high_quality), high) { high = it }
-        SwitchRow(stringResource(R.string.listen), listen) { listen = it }
-        Button(
-            onClick = { onWatch(config) },
-            enabled = config.isComplete,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.watch_live)) }
+        Section(stringResource(R.string.section_camera))
+        Field(stringResource(R.string.doorbell_address), c.host, KeyboardType.Uri) { c = c.copy(host = it) }
+        Field(stringResource(R.string.username), c.username) { c = c.copy(username = it) }
+        Field(stringResource(R.string.password), c.password, password = true) { c = c.copy(password = it) }
+        SwitchRow(stringResource(R.string.high_quality), c.highQuality) { c = c.copy(highQuality = it) }
+        SwitchRow(stringResource(R.string.listen), c.listen) { c = c.copy(listen = it) }
+
+        Section(stringResource(R.string.section_sip))
+        Field(stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri) { c = c.copy(sipServer = it) }
+        Field(stringResource(R.string.sip_user), c.sipUser) { c = c.copy(sipUser = it) }
+        Field(stringResource(R.string.password), c.sipPassword, password = true) { c = c.copy(sipPassword = it) }
+
+        Section(stringResource(R.string.section_door))
+        Field(stringResource(R.string.dtmf_code), c.dtmfCode, KeyboardType.Phone, password = true) {
+            c = c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' })
+        }
+
+        Button(onClick = { onSave(c) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.save))
+        }
     }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+}
+
+@Composable
+private fun Field(
+    label: String,
+    value: String,
+    keyboard: KeyboardType = KeyboardType.Text,
+    password: Boolean = false,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = if (password && keyboard == KeyboardType.Text) KeyboardType.Password else keyboard),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
