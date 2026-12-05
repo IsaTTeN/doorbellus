@@ -52,6 +52,9 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
 - [x] RTSP and a SIP video call **at the same time** work (2026-12-05: RTSP open
       in ffplay while the user called the doorbell from Wadophone; neither
       stream dropped). RTSP latency looked the same as the SIP video.
+- RTSP startup in the DoorBellus app (Media3, TCP, connect → first frame),
+  2026-12-05: sub stream ~1.3 s, main stream 720p ~2.5 s. Most of it is likely
+  the wait for the next keyframe (GOP), not the RTSP handshake.
 - [ ] Repeat with a real button press (doorbell calling out) to be sure.
 - [x] `http://<ip>/cgi-bin/snapshot.cgi` with digest auth: 1280x720 JPEG (~40 KB),
       infrared black and white at night.
