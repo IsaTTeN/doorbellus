@@ -55,7 +55,7 @@ fun SettingsScreen(
 
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), c.dtmfCode, KeyboardType.Phone, password = true) {
-            c = c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' })
+            c = c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' })
         }
 
         Button(onClick = { onSave(c) }, modifier = Modifier.fillMaxWidth()) {
