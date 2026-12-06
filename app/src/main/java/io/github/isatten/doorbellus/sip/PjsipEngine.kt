@@ -26,6 +26,7 @@ import org.pjsip.pjsua2.SipTxOption
 import org.pjsip.pjsua2.TransportConfig
 import org.pjsip.pjsua2.VideoWindow
 import org.pjsip.pjsua2.VideoWindowHandle
+import org.pjsip.pjsua2.pjmedia_dir
 import org.pjsip.pjsua2.pjmedia_event_type
 import org.pjsip.pjsua2.pjmedia_type
 import org.pjsip.pjsua2.pjsip_inv_state
@@ -53,8 +54,6 @@ class PjsipEngine(context: Context) : SipEngine {
     override val call: StateFlow<CallState> = _call.asStateFlow()
     private val _videoSize = MutableStateFlow<VideoSize?>(null)
     override val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
-    private val _hasSipVideo = MutableStateFlow(false)
-    override val hasSipVideo: StateFlow<Boolean> = _hasSipVideo.asStateFlow()
 
     private val audio = AudioRoute(context)
     private val ringer = Ringer(context)
@@ -69,6 +68,7 @@ class PjsipEngine(context: Context) : SipEngine {
     private var current: DoorCall? = null
     private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
     private var surface: Surface? = null // where the UI wants it drawn
+    private var fillerDevice = -1 // colour bars we send so the server learns our video address
 
     override fun start(account: SipAccount) = post {
         val ep = endpoint ?: createEndpoint()
@@ -98,7 +98,7 @@ class PjsipEngine(context: Context) : SipEngine {
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
             opt.audioCount = 1
-            opt.videoCount = 1 // receive only: autoTransmitOutgoing = false, the camera is never opened
+            opt.videoCount = 1 // we send only colour bars (setUpFillerVideo), never the camera
         })
     }
 
@@ -202,6 +202,7 @@ class PjsipEngine(context: Context) : SipEngine {
             TransportConfig().apply { port = 0 }, // any free port
         )
         ep.libStart()
+        setUpFillerVideo(ep)
         endpoint = ep
         Log.i(TAG, "PJSIP ${ep.libVersion().full} started")
         return ep
@@ -216,7 +217,11 @@ class PjsipEngine(context: Context) : SipEngine {
             regConfig.firstRetryIntervalSec = 5
             regConfig.retryIntervalSec = 30
             sipConfig.authCreds.add(AuthCredInfo("digest", "*", sip.username, 0, sip.password))
-            videoConfig.autoTransmitOutgoing = false // we never send video
+            // We send no camera, ever. But a phone behind NAT/VPN must send *some* video
+            // RTP or the server (rtp_symmetric) never learns where to send the door's
+            // video: colour bars, tiny and slow (see setUpFillerVideo).
+            videoConfig.autoTransmitOutgoing = fillerDevice >= 0
+            if (fillerDevice >= 0) videoConfig.defaultCaptureDevice = fillerDevice
             videoConfig.autoShowIncoming = true // shown only once the UI hands us a surface
         }
         _registration.value = RegistrationState.Registering
@@ -231,6 +236,44 @@ class PjsipEngine(context: Context) : SipEngine {
         }
         account = null
         _registration.value = RegistrationState.Unregistered
+    }
+
+    /**
+     * Picks PJSIP's colour-bar generator as the only video source (never the camera),
+     * makes the H.264 we send tiny (176x144 at 2 fps, ~32 kbps) and lets the decoder
+     * take up to 1080p.
+     */
+    private fun setUpFillerVideo(ep: Endpoint) {
+        val devices = ep.vidDevManager().enumDev2()
+        val bars = devices.firstOrNull {
+            it.name.contains("Colorbar", ignoreCase = true) &&
+                (it.dir and pjmedia_dir.PJMEDIA_DIR_CAPTURE) != 0
+        }
+        if (bars == null) {
+            Log.w(TAG, "No colour-bar source: SIP video may not reach us behind NAT/VPN")
+            return
+        }
+        fillerDevice = bars.id
+        for (codec in ep.videoCodecEnum2()) {
+            if (!codec.codecId.startsWith("H264", ignoreCase = true)) continue
+            val prm = ep.getVideoCodecParam(codec.codecId)
+            prm.encFmt = prm.encFmt.apply {
+                width = 176
+                height = 144
+                fpsNum = 2
+                fpsDenum = 1
+                avgBps = 32_000
+                maxBps = 48_000
+            }
+            // PJSIP sizes its decoded-picture buffer from decFmt (default 352x288): a
+            // 720p door station then fails ~9 of 10 frames ("frame too short").
+            prm.decFmt = prm.decFmt.apply {
+                width = 1920
+                height = 1080
+            }
+            ep.setVideoCodecParam(codec.codecId, prm)
+        }
+        Log.i(TAG, "Filler video: ${bars.name} (device ${bars.id})")
     }
 
     /** Draws the incoming SIP video into the UI's surface, once both exist. */
@@ -250,7 +293,6 @@ class PjsipEngine(context: Context) : SipEngine {
         setWindow(null)
         videoWindow = null
         _videoSize.value = null
-        _hasSipVideo.value = false
     }
 
     private inner class DoorAccount(private val ep: Endpoint) : Account() {
@@ -321,7 +363,6 @@ class PjsipEngine(context: Context) : SipEngine {
                 ) {
                     Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
                     videoWindow = VideoWindow(m.videoIncomingWindowId)
-                    _hasSipVideo.value = true
                     attachVideo()
                     // Like Wadophone: ask for a key frame right away instead of waiting
                     // for the next one (the door station may send one only every few seconds).
