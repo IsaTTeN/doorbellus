@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.video.RtspStatus
+import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 
 @Composable
@@ -33,7 +36,7 @@ fun LiveScreen(config: DoorbellConfig, onClose: () -> Unit) {
             url = config.rtspUrl(),
             listen = config.listen,
             onStatus = { status = it },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(CAMERA_ASPECT),
         )
         val text = when (val s = status) {
             RtspStatus.Connecting -> stringResource(R.string.connecting)

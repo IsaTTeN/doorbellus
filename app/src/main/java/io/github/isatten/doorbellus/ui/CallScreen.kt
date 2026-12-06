@@ -40,6 +40,7 @@ import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
 import io.github.isatten.doorbellus.ui.theme.Brand
 import io.github.isatten.doorbellus.sip.VideoSize
+import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.SipVideo
 import kotlinx.coroutines.delay
@@ -99,7 +100,7 @@ fun CallScreen(
             // After answering, video comes by SIP with the audio (lip sync). Its view sits
             // under the RTSP one, which keeps playing until the first SIP picture is drawn.
             if (call is CallState.Active) {
-                val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: (16f / 9f)
+                val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: CAMERA_ASPECT
                 SipVideo(
                     onSurface = onVideoSurface,
                     onFirstFrame = onVideoRendered,
@@ -112,7 +113,7 @@ fun CallScreen(
                     url = config.rtspUrl(),
                     listen = config.listen && call is CallState.Incoming,
                     onStatus = {},
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
                 )
             }
         }
