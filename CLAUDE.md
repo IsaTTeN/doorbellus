@@ -57,7 +57,7 @@ Lee antes de trabajar:
 
 ## Entorno de compilación (este PC, Linux)
 - Android SDK en `~/Android/Sdk` (instalado para Wadophone). compileSdk 37.1.
-- JDK 17 del sistema. Gradle 9.6.0 (wrapper), AGP 9.2.1 con Kotlin integrado, Kotlin 2.4.0.
+- JDK 17 del sistema. Gradle 9.6.0 (wrapper), AGP 9.5.3 con Kotlin integrado, Kotlin 2.4.0.
 - `applicationId` = `io.github.isatten.doorbellus` (permanente). Debug añade `.debug`.
 - Firma de release: clave de subida en `~/keystores/doorbellus/doorbellus-upload.jks`
   (alias `doorbellus-upload`), leída desde `keystore.properties` en la raíz (no se
