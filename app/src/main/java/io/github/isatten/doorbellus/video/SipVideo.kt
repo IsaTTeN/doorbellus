@@ -17,12 +17,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable
 fun SipVideo(
     onSurface: (surface: Surface?, onDetached: () -> Unit) -> Unit,
+    onFirstFrame: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
         modifier = modifier,
         factory = { context ->
             TextureView(context).apply {
+                var drawn = false
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
                         onSurface(Surface(st)) {}
@@ -35,7 +37,12 @@ fun SipVideo(
                     }
 
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = Unit
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                        if (!drawn) {
+                            drawn = true
+                            onFirstFrame()
+                        }
+                    }
                 }
             }
         },
