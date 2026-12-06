@@ -7,26 +7,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.DoorbellConfig
@@ -86,26 +91,58 @@ private fun Field(
     password: Boolean = false,
     onChange: (String) -> Unit,
 ) {
-    // Hidden fields start hidden every time the screen opens; the eye only changes
-    // what is drawn, the keyboard stays in password mode so it learns nothing.
-    var revealed by remember { mutableStateOf(false) }
+    if (password) {
+        SecretField(label, value, keyboard, onChange)
+        return
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
-        visualTransformation = if (password && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
-        trailingIcon = if (password) {
-            {
-                IconButton(onClick = { revealed = !revealed }) {
-                    Icon(
-                        painterResource(if (revealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                        contentDescription = stringResource(if (revealed) R.string.hide_hidden else R.string.show_hidden),
-                    )
-                }
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * Password-style field with an eye button. Starts hidden every time Settings opens;
+ * the eye only changes what is drawn, the keyboard stays in password mode so it
+ * learns nothing. Uses the state-based secure field, synced both ways with [value]
+ * so the caller can still filter what is typed (DTMF code) and reload settings.
+ */
+@Composable
+private fun SecretField(
+    label: String,
+    value: String,
+    keyboard: KeyboardType,
+    onChange: (String) -> Unit,
+) {
+    var revealed by remember { mutableStateOf(false) }
+    val state = rememberTextFieldState(value)
+    val latestOnChange by rememberUpdatedState(onChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { latestOnChange(it) }
+    }
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    }
+    OutlinedSecureTextField(
+        state = state,
+        label = { Text(label) },
+        textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        trailingIcon = {
+            IconButton(onClick = { revealed = !revealed }) {
+                Icon(
+                    painterResource(if (revealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                    contentDescription = stringResource(if (revealed) R.string.hide_hidden else R.string.show_hidden),
+                )
             }
-        } else null,
-        keyboardOptions = KeyboardOptions(keyboardType = if (password && keyboard == KeyboardType.Text) KeyboardType.Password else keyboard),
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (keyboard == KeyboardType.Text) KeyboardType.Password else keyboard,
+            autoCorrectEnabled = false,
+        ),
         modifier = Modifier.fillMaxWidth(),
     )
 }
