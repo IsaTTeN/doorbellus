@@ -260,7 +260,8 @@ class PjsipEngine(context: Context) : SipEngine {
                 // (w*h*4 / PJMEDIA_MAX_MRU * 2, min 100). At 176x144 the limit was 100
                 // packets, and the door station's 720p key frames (85-120 packets) got
                 // truncated, freezing the picture until the next key frame. 352x288
-                // gives ~400 packets.
+                // gives ~400 packets, together with the raised frame size cap in
+                // third_party/pjsip/config_site.h (default cap: 130 packets at most).
                 width = 352
                 height = 288
                 // Asterisk switches its RTP target only after a few packets in a row from
