@@ -257,10 +257,10 @@ class PjsipEngine(context: Context) : SipEngine {
             prm.encFmt = prm.encFmt.apply {
                 // Keep 352x288 (PJSIP's default), not smaller: PJSIP sizes the buffer that
                 // collects the RTP packets of each *incoming* frame from the encoder size
-                // (w*h*4 / PJMEDIA_MAX_MRU * 2, min 100). At 176x144 the limit was 100
-                // packets, and the door station's 720p key frames (85-120 packets) got
-                // truncated, freezing the picture until the next key frame. 352x288
-                // gives ~400 packets.
+                // (w*h*4, capped at PJMEDIA_MAX_VIDEO_ENC_FRAME_SIZE, / PJMEDIA_MAX_MRU * 2,
+                // min 100). At 176x144 the limit was 100 packets, and the door station's
+                // 720p key frames (85-120 packets) got truncated, freezing the picture
+                // until the next key frame. 352x288 already hits the cap: ~130 packets.
                 width = 352
                 height = 288
                 // Asterisk switches its RTP target only after a few packets in a row from
