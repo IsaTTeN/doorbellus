@@ -30,6 +30,12 @@ import kotlinx.coroutines.launch
 private enum class Screen { Home, Settings, Live }
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        // Android may cut the app's network while it is in the background (Phase 1 has no service).
+        (application as DoorBellusApp).engine.refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
