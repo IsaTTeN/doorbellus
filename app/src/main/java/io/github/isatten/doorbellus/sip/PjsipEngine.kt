@@ -53,6 +53,8 @@ class PjsipEngine(context: Context) : SipEngine {
     override val call: StateFlow<CallState> = _call.asStateFlow()
     private val _videoSize = MutableStateFlow<VideoSize?>(null)
     override val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
+    private val _hasSipVideo = MutableStateFlow(false)
+    override val hasSipVideo: StateFlow<Boolean> = _hasSipVideo.asStateFlow()
 
     private val audio = AudioRoute(context)
     private val ringer = Ringer(context)
@@ -248,6 +250,7 @@ class PjsipEngine(context: Context) : SipEngine {
         setWindow(null)
         videoWindow = null
         _videoSize.value = null
+        _hasSipVideo.value = false
     }
 
     private inner class DoorAccount(private val ep: Endpoint) : Account() {
@@ -318,6 +321,7 @@ class PjsipEngine(context: Context) : SipEngine {
                 ) {
                     Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
                     videoWindow = VideoWindow(m.videoIncomingWindowId)
+                    _hasSipVideo.value = true
                     attachVideo()
                     // Like Wadophone: ask for a key frame right away instead of waiting
                     // for the next one (the door station may send one only every few seconds).

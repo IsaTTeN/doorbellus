@@ -18,6 +18,12 @@ interface SipEngine {
      */
     val videoSize: StateFlow<VideoSize?>
 
+    /**
+     * True once the answered call has a SIP video stream. Calls without one (Asterisk
+     * offered audio only) keep the RTSP video.
+     */
+    val hasSipVideo: StateFlow<Boolean>
+
     /** The SIP video view drew its first picture. */
     fun videoRendered()
 
