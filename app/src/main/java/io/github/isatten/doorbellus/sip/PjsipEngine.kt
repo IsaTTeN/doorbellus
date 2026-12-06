@@ -352,32 +352,55 @@ class PjsipEngine(context: Context) : SipEngine {
             }
         }
 
+        /**
+         * Media ready. Video first, and each part guarded: an exception thrown out of this
+         * PJSIP callback is swallowed silently and used to skip the video (no SIP picture
+         * on 2 of 4 calls).
+         */
         override fun onCallMediaState(prm: OnCallMediaStateParam) {
-            val media = info.media
-            val devices = ep.audDevManager()
-            for (i in media.indices) {
-                val m = media[i]
-                if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
-                    m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
-                ) {
-                    val callAudio = getAudioMedia(i)
-                    devices.captureDevMedia.startTransmit(callAudio)
-                    callAudio.startTransmit(devices.playbackDevMedia)
-                } else if (m.type == pjmedia_type.PJMEDIA_TYPE_VIDEO &&
-                    m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE &&
-                    m.videoIncomingWindowId >= 0
-                ) {
-                    Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
-                    videoWindow = VideoWindow(m.videoIncomingWindowId)
-                    attachVideo()
-                    // Like Wadophone: ask for a key frame right away instead of waiting
-                    // for the next one (the door station may send one only every few seconds).
-                    requestKeyFrame()
-                    for (sec in 1L..2L) {
-                        delayer.schedule({ post { if (current === this && _videoSize.value == null) requestKeyFrame() } },
-                            sec, TimeUnit.SECONDS)
+            try {
+                startVideo()
+            } catch (e: Exception) {
+                Log.e(TAG, "Starting SIP video failed", e)
+            }
+            try {
+                val media = info.media
+                val devices = ep.audDevManager()
+                for (i in media.indices) {
+                    val m = media[i]
+                    if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
+                        m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
+                    ) {
+                        val callAudio = getAudioMedia(i)
+                        devices.captureDevMedia.startTransmit(callAudio)
+                        callAudio.startTransmit(devices.playbackDevMedia)
                     }
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "Starting call audio failed", e)
+            }
+        }
+
+        /**
+         * Hooks the incoming SIP video to the screen once (also called from video events,
+         * in case the media-state callback missed it).
+         */
+        fun startVideo() {
+            if (videoWindow != null || current !== this) return
+            val m = info.media.firstOrNull {
+                it.type == pjmedia_type.PJMEDIA_TYPE_VIDEO &&
+                    it.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE &&
+                    it.videoIncomingWindowId >= 0
+            } ?: return
+            Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
+            videoWindow = VideoWindow(m.videoIncomingWindowId)
+            attachVideo()
+            // Like Wadophone: ask for a key frame right away instead of waiting for the
+            // next scheduled one, and again while there is still no picture.
+            requestKeyFrame()
+            for (sec in 1L..2L) {
+                delayer.schedule({ post { if (current === this && _videoSize.value == null) requestKeyFrame() } },
+                    sec, TimeUnit.SECONDS)
             }
         }
 
@@ -400,6 +423,11 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
+            try {
+                startVideo()
+            } catch (e: Exception) {
+                Log.e(TAG, "Starting SIP video failed", e)
+            }
             val ev = prm.ev
             when (ev.type) {
                 // The decoder found the picture size: the first frame is decoded.
