@@ -1,6 +1,8 @@
 package io.github.isatten.doorbellus.ui
 
+import android.view.Surface
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -37,21 +39,26 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
 import io.github.isatten.doorbellus.ui.theme.Brand
+import io.github.isatten.doorbellus.sip.VideoSize
 import io.github.isatten.doorbellus.video.RtspVideo
+import io.github.isatten.doorbellus.video.SipVideo
 import kotlinx.coroutines.delay
 
 private val Green = Color(0xFF2E7D32)
 private val Red = Color(0xFFC62828)
 
 /**
- * Incoming / active doorbell call. Video comes from RTSP (hybrid mode, step 3
- * switches to SIP video after answering). When the call ends for any reason,
- * including "answered on another phone", the video closes with the screen.
+ * Incoming / active doorbell call, hybrid video: RTSP while ringing (the door station
+ * sends no SIP video before 200 OK), SIP video after answering, in sync with the audio.
+ * When the call ends for any reason, including "answered on another phone", the video
+ * closes with the screen.
  */
 @Composable
 fun CallScreen(
     call: CallState,
     config: DoorbellConfig,
+    sipVideoSize: VideoSize?,
+    onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onAnswer: () -> Unit,
     onHangUp: () -> Unit,
     onOpenDoor: () -> Unit,
@@ -64,7 +71,17 @@ fun CallScreen(
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (call !is CallState.Ended && config.isCameraComplete) {
+        // After answering, video comes by SIP with the audio (lip sync). Its view sits
+        // under the RTSP one, which goes away once the first SIP picture is decoded.
+        if (call is CallState.Active) {
+            val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: (16f / 9f)
+            SipVideo(
+                onSurface = onVideoSurface,
+                modifier = Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(ratio),
+            )
+        }
+        val sipVideoShown = call is CallState.Active && sipVideoSize != null
+        if (call !is CallState.Ended && config.isCameraComplete && !sipVideoShown) {
             RtspVideo(
                 url = config.rtspUrl(),
                 listen = config.listen && call is CallState.Incoming,

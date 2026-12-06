@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
                 val config by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
                 val registration by app.engine.registration.collectAsStateWithLifecycle()
                 val call by app.engine.call.collectAsStateWithLifecycle()
+                val videoSize by app.engine.videoSize.collectAsStateWithLifecycle()
                 var screen by remember { mutableStateOf(Screen.Home) }
                 val scope = rememberCoroutineScope()
 
@@ -62,6 +63,8 @@ class MainActivity : ComponentActivity() {
                     call != CallState.Idle -> CallScreen(
                         call = call,
                         config = cfg,
+                        sipVideoSize = videoSize,
+                        onVideoSurface = app.engine::setVideoSurface,
                         onAnswer = app.engine::answer,
                         onHangUp = app.engine::hangUp,
                         onOpenDoor = { app.engine.sendDtmf(cfg.dtmfCode) },

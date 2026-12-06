@@ -1,5 +1,6 @@
 package io.github.isatten.doorbellus.sip
 
+import android.view.Surface
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -11,6 +12,18 @@ interface SipEngine {
     val registration: StateFlow<RegistrationState>
     val call: StateFlow<CallState>
 
+    /**
+     * Size of the SIP video once its first picture has been decoded; null while there is
+     * none. The UI keeps showing RTSP until this turns non-null (seamless hand-over).
+     */
+    val videoSize: StateFlow<VideoSize?>
+
+    /**
+     * Where to draw the SIP video. Pass null when the view goes away; [onDetached] runs
+     * once the engine no longer draws into the old surface, so it can be released.
+     */
+    fun setVideoSurface(surface: Surface?, onDetached: () -> Unit = {})
+
     fun start(account: SipAccount)
     fun stop()
 
@@ -20,7 +33,7 @@ interface SipEngine {
      */
     fun refresh(networkChanged: Boolean = false)
 
-    /** Accept the call (send 200 OK). Audio flows only from this moment on. */
+    /** Accept the call (send 200 OK). Audio and SIP video flow only from this moment on. */
     fun answer()
 
     /** Decline while ringing, or end the call once answered. */
@@ -30,6 +43,8 @@ interface SipEngine {
     /** Back to [CallState.Idle] once the UI has shown the [CallState.Ended] state. */
     fun acknowledgeEnded()
 }
+
+data class VideoSize(val width: Int, val height: Int)
 
 data class SipAccount(
     val server: String,
