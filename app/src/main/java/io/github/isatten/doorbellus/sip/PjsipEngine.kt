@@ -12,6 +12,7 @@ import org.pjsip.pjsua2.Call
 import org.pjsip.pjsua2.CallOpParam
 import org.pjsip.pjsua2.Endpoint
 import org.pjsip.pjsua2.EpConfig
+import org.pjsip.pjsua2.IpChangeParam
 import org.pjsip.pjsua2.LogEntry
 import org.pjsip.pjsua2.LogWriter
 import org.pjsip.pjsua2.OnCallMediaStateParam
@@ -62,6 +63,19 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     override fun stop() = post { unregister() }
+
+    override fun refresh(networkChanged: Boolean) = post {
+        val ep = endpoint ?: return@post
+        val acc = account ?: return@post
+        if (networkChanged) {
+            Log.i(TAG, "Network changed: rebuilding transport and registering again")
+            ep.handleIpChange(IpChangeParam())
+        } else if (_registration.value !is RegistrationState.Registered) {
+            Log.i(TAG, "Not registered (${_registration.value}): registering again")
+            _registration.value = RegistrationState.Registering
+            acc.setRegistration(true)
+        }
+    }
 
     override fun answer() = post {
         val call = current ?: return@post
@@ -164,6 +178,9 @@ class PjsipEngine(context: Context) : SipEngine {
         val cfg = AccountConfig().apply {
             idUri = "sip:${sip.username}@${sip.server}"
             regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
+            // PJSIP waits 300 s after a failed REGISTER by default: far too long for a doorbell.
+            regConfig.firstRetryIntervalSec = 5
+            regConfig.retryIntervalSec = 30
             sipConfig.authCreds.add(AuthCredInfo("digest", "*", sip.username, 0, sip.password))
             videoConfig.autoTransmitOutgoing = false // we never send video
             videoConfig.autoShowIncoming = false

@@ -14,6 +14,12 @@ interface SipEngine {
     fun start(account: SipAccount)
     fun stop()
 
+    /**
+     * Registers again now if we are not registered (the app came back to the foreground).
+     * With [networkChanged] the SIP socket is also rebuilt, for a new Wi-Fi, mobile data or VPN.
+     */
+    fun refresh(networkChanged: Boolean = false)
+
     /** Accept the call (send 200 OK). Audio flows only from this moment on. */
     fun answer()
 

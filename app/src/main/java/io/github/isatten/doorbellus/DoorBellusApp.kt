@@ -1,6 +1,8 @@
 package io.github.isatten.doorbellus
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
@@ -35,5 +37,17 @@ class DoorBellusApp : Application() {
                 if (account == null) engine.stop() else engine.start(account)
             }
         }
+        watchNetwork()
+    }
+
+    /** Wi-Fi, mobile data or VPN changes leave the SIP socket on a dead route: rebuild it. */
+    private fun watchNetwork() {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        var first = true
+        cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (first) first = false else engine.refresh(networkChanged = true)
+            }
+        })
     }
 }
