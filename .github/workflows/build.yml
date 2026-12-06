@@ -1,6 +1,7 @@
-# Builds the debug APK on every pull request and on every push to main, so code that
-# does not compile is visible before it is merged. The APK is attached to the run
-# ("Artifacts") so anyone can test a pull request on a phone without building it.
+# Runs the unit tests and builds the debug APK on every pull request and on every push
+# to main, so code that does not compile or breaks a test is visible before it is
+# merged. The APK is attached to the run ("Artifacts") so anyone can test a pull
+# request on a phone without building it.
 name: Build
 
 on:
@@ -26,6 +27,9 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
@@ -33,4 +37,12 @@ jobs:
         with:
           name: doorbellus-debug-${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.ref_name }}
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: unit-test-report-${{ github.run_id }}
+          path: app/build/reports/tests/testDebugUnitTest/
           retention-days: 14
