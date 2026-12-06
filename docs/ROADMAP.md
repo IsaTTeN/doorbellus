@@ -27,14 +27,16 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
    - [x] Integrar PJSIP 2.18 (pjsua2) para Android, compilado ya con vídeo activado
          (`third_party/pjsip/build-android.sh` → módulo `:pjsip`).
    - [x] Motor `PjsipEngine`, pantalla de llamada, ajustes SIP y código DTMF.
-   - [ ] Registrar una cuenta SIP contra el Asterisk.
-   - [ ] Recibir la llamada del portero y mostrar el **RTSP mientras suena**.
-   - [ ] Contestar con audio bidireccional y buen manos libres (eco).
-   - [ ] Abrir la puerta por DTMF.
+   - [x] Registrar una cuenta SIP contra el Asterisk (extensión propia).
+   - [x] Recibir la llamada del portero y mostrar el **RTSP mientras suena**.
+   - [x] Contestar con audio bidireccional; manos libres sin eco apreciable.
+   - [x] Abrir la puerta por DTMF (la coma es una pausa de 500 ms, como en Wadophone).
+   - [x] Re-registrar al volver a la app o cambiar de red (salía 503 al volver).
    - [ ] "Contestado en otro teléfono": cerrar vídeo y pantalla al recibir CANCEL.
 3. Vídeo SIP tras descolgar
    - [ ] Vídeo H.264 de Asterisk tras contestar, con relevo RTSP → SIP sin corte.
-   - [ ] Prueba de sincronía (palmadas) frente a Wadophone.
+   - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
+         contestar el vídeo iba ~4 s por detrás del audio SIP: hace falta el paso 3.
 
 Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphone).
 

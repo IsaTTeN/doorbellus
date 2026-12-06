@@ -1,6 +1,14 @@
 package io.github.isatten.doorbellus.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -98,8 +105,8 @@ fun CallScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    RoundButton(stringResource(R.string.decline), Red, onHangUp)
-                    RoundButton(stringResource(R.string.answer), Green, onAnswer)
+                    RoundButton(stringResource(R.string.decline), R.drawable.ic_call_end, Red, onHangUp)
+                    RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer)
                 }
 
                 is CallState.Active -> {
@@ -107,9 +114,13 @@ fun CallScreen(
                         onClick = onOpenDoor,
                         enabled = config.dtmfCode.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Yellow, contentColor = Brand.Night),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.open_door), style = MaterialTheme.typography.titleMedium) }
-                    RoundButton(stringResource(R.string.hang_up), Red, onHangUp)
+                        modifier = Modifier.fillMaxWidth().height(64.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_lock_open), contentDescription = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.open_door), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    }
+                    RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
                 }
 
                 else -> Unit
@@ -125,12 +136,24 @@ fun CallScreen(
     }
 }
 
+/** Phone-style call button: a round icon with its label underneath, on one line. */
 @Composable
-private fun RoundButton(label: String, color: Color, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
-        modifier = Modifier.size(96.dp),
-    ) { Text(label) }
+private fun RoundButton(label: String, @DrawableRes icon: Int, color: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = Color.White),
+            modifier = Modifier.size(72.dp),
+        ) { Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(32.dp)) }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            label,
+            color = Color.White,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
 }
