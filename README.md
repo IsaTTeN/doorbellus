@@ -7,33 +7,87 @@ the doorbell's live video **before you answer**, lets you talk to them and opens
 the door with one tap. No group chats, no conferences, no hundred-option settings
 screens, just a doorbell.
 
-> **Status:** early development (Phase 1, engine spike). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** Phase 1 (technical prototype) works on a real doorbell: ring with
+> live preview, answer with two-way audio and 720p video, open the door. The app
+> must stay open to receive calls for now. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Goals
+## What works today
 
-- **Video before answering**: the incoming call screen shows the doorbell
-  camera from the first ring (SIP early media).
-- **One-tap door opening**, configurable per doorbell: DTMF during the call,
-  HTTP request to the doorbell, or an action on the PBX (e.g. Asterisk).
-- **Call history with snapshots** of who rang.
+- **Video before answering.** Many doorbells send no SIP video until the call
+  is answered, so while it rings DoorBellus shows the doorbell camera over
+  **RTSP** (about 1.3 s to the first picture on the sub stream).
+- **Video after answering over SIP**, in sync with the audio: on answer the
+  picture switches from RTSP to the call's own H.264 video (about 2 s, no black
+  gap).
+- **Two-way audio** on the loudspeaker, using the phone's echo cancellation.
+  Nothing from the phone's microphone is sent before you answer.
+- **One-tap door opening by DTMF**, with optional pauses (`1,2,3`: a comma
+  waits 500 ms).
+- **"Answered on another phone"**: when someone else in the house answers, the
+  call screen and its video close on the other phones.
 - **Live view** of the doorbell camera without a call.
-- **Works on a private network**: designed for a local SIP server that is not
-  exposed to the internet.
-- Android first; iPhone planned.
+- **Works through NAT and VPN** (tested from abroad over WireGuard).
+
+## Planned
+
+- Receive calls with the app closed and the phone locked (foreground service,
+  full-screen call screen).
+- Call history with a snapshot of who rang.
+- Recording of each call to a folder of your choice: the doorbell while it
+  rings, and both voices with the video once answered.
+- Door opening by HTTP request to the doorbell or by an action on the PBX.
+- Several doorbells, H.265 video, push notifications through a small home
+  gateway, iPhone.
+
+## Requirements
+
+- A SIP server on your network (developed with **Asterisk**, PJSIP channel) with
+  one extension for DoorBellus. To get video after answering, the extension
+  needs `allow=ulaw` and `allow=h264`, and `direct_media=no` so Asterisk relays
+  the media.
+- For the preview while ringing, the doorbell's RTSP address and a user that
+  can view it.
+- Android 9 or newer, 64-bit ARM (`arm64-v8a`).
+- Outside home, a VPN to your network: DoorBellus is designed for a SIP server
+  that is **not** exposed to the internet.
 
 ## Tested hardware
 
-| Doorbell | Status |
-|---|---|
-| Dahua VTO series | primary target, in development |
+| Doorbell | Firmware | Status |
+|---|---|---|
+| Dahua VTO2311R-WP | V4.810 | primary target, Phase 1 working |
+
+Measured behaviour of this doorbell (SIP, RTSP, snapshots, timings) is in
+[docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md).
 
 DoorBellus is an independent project and is not affiliated with or endorsed by
 any doorbell manufacturer.
+
+## Building
+
+Kotlin + Jetpack Compose, Gradle wrapper included. With JDK 17 and the Android
+SDK installed:
+
+```bash
+./gradlew assembleDebug
+```
+
+The SIP engine is [PJSIP](https://www.pjsip.org/) 2.18 (pjsua2), shipped
+prebuilt in the `pjsip` module (`libpjsua2.so` and its Java bindings), so no NDK
+is needed to build the app. To rebuild it from source (NDK r30 and SWIG):
+
+```bash
+third_party/pjsip/build-android.sh
+```
+
+Release builds are signed only if a `keystore.properties` file exists in the
+project root; it is never committed.
 
 ## Documentation
 
 - [Architecture and technical decisions](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Doorbell notes: Dahua VTO](docs/DOORBELL-DAHUA.md)
 
 ## License
 
