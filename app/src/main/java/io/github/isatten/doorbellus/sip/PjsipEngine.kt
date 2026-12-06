@@ -240,7 +240,7 @@ class PjsipEngine(context: Context) : SipEngine {
 
     /**
      * Picks PJSIP's colour-bar generator as the only video source (never the camera),
-     * makes the H.264 we send tiny (176x144 at 2 fps, ~32 kbps) and lets the decoder
+     * makes the H.264 we send tiny (176x144 at 10 fps of a still picture) and lets the decoder
      * take up to 1080p.
      */
     private fun setUpFillerVideo(ep: Endpoint) {
@@ -260,7 +260,11 @@ class PjsipEngine(context: Context) : SipEngine {
             prm.encFmt = prm.encFmt.apply {
                 width = 176
                 height = 144
-                fpsNum = 2
+                // Asterisk switches its RTP target only after a few packets in a row from
+                // the new address (strictrtp probation): at 2 fps that took ~2 s and the
+                // key frame we asked for on answer was sent nowhere. 10 fps of a still
+                // picture is still only a few kbps.
+                fpsNum = 10
                 fpsDenum = 1
                 avgBps = 32_000
                 maxBps = 48_000
@@ -367,8 +371,10 @@ class PjsipEngine(context: Context) : SipEngine {
                     // Like Wadophone: ask for a key frame right away instead of waiting
                     // for the next one (the door station may send one only every few seconds).
                     requestKeyFrame()
-                    delayer.schedule({ post { if (current === this && _videoSize.value == null) requestKeyFrame() } },
-                        1, TimeUnit.SECONDS)
+                    for (sec in 1L..2L) {
+                        delayer.schedule({ post { if (current === this && _videoSize.value == null) requestKeyFrame() } },
+                            sec, TimeUnit.SECONDS)
+                    }
                 }
             }
         }

@@ -37,7 +37,14 @@ sealed interface RtspStatus {
  * Live RTSP view of the doorbell, tuned for low latency. Reconnects by itself
  * after an error. The codec is not fixed: whatever the doorbell sends (H.264
  * today, H.265 later) is played if the phone can decode it.
+ *
+ * The picture fills the view: give it the camera's real shape with
+ * [CAMERA_ASPECT]. The sub stream (352x288) is the same 16:9 scene squeezed,
+ * so drawing it as-is would look taller than the SIP video (1280x720).
  */
+/** Shape of the door station's picture (main and sub stream show the same 16:9 scene). */
+const val CAMERA_ASPECT = 16f / 9f
+
 @OptIn(UnstableApi::class)
 @Composable
 fun RtspVideo(
@@ -105,7 +112,7 @@ fun RtspVideo(
         factory = {
             PlayerView(it).apply {
                 useController = false
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
             }
         },
         update = { it.player = player },
