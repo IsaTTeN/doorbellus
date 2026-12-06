@@ -45,6 +45,8 @@ fun RtspVideo(
     listen: Boolean,
     onStatus: (RtspStatus) -> Unit,
     modifier: Modifier = Modifier,
+    /** Close the RTSP session but keep its last picture, freeing bandwidth for SIP video. */
+    frozen: Boolean = false,
 ) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
@@ -92,9 +94,13 @@ fun RtspVideo(
             .build()
     }
 
+    LaunchedEffect(player, frozen) {
+        if (frozen) player.stop()
+    }
+
     // Retry 2 s after an error.
     LaunchedEffect(failed) {
-        if (failed) {
+        if (failed && !frozen) {
             delay(2_000)
             attempt++
         }
@@ -105,6 +111,7 @@ fun RtspVideo(
         factory = {
             PlayerView(it).apply {
                 useController = false
+                setKeepContentOnPlayerReset(true) // frozen: keep the last picture
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             }
         },

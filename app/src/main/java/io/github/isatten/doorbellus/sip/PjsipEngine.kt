@@ -11,6 +11,7 @@ import org.pjsip.pjsua2.AccountConfig
 import org.pjsip.pjsua2.AuthCredInfo
 import org.pjsip.pjsua2.Call
 import org.pjsip.pjsua2.CallOpParam
+import org.pjsip.pjsua2.CallSendRequestParam
 import org.pjsip.pjsua2.Endpoint
 import org.pjsip.pjsua2.EpConfig
 import org.pjsip.pjsua2.IpChangeParam
@@ -21,6 +22,7 @@ import org.pjsip.pjsua2.OnCallMediaStateParam
 import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
+import org.pjsip.pjsua2.SipTxOption
 import org.pjsip.pjsua2.TransportConfig
 import org.pjsip.pjsua2.VideoWindow
 import org.pjsip.pjsua2.VideoWindowHandle
@@ -127,6 +129,15 @@ class PjsipEngine(context: Context) : SipEngine {
         } else {
             attachVideo()
         }
+    }
+
+    override fun videoRendered() = post {
+        if (_videoSize.value != null) return@post
+        val size = videoWindow?.info?.size
+        val w = size?.w?.toInt() ?: 0
+        val h = size?.h?.toInt() ?: 0
+        Log.i(TAG, "First SIP picture on screen (${w}x$h)")
+        _videoSize.value = if (w > 0 && h > 0) VideoSize(w, h) else VideoSize(16, 9)
     }
 
     override fun acknowledgeEnded() {
@@ -308,7 +319,30 @@ class PjsipEngine(context: Context) : SipEngine {
                     Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
                     videoWindow = VideoWindow(m.videoIncomingWindowId)
                     attachVideo()
+                    // Like Wadophone: ask for a key frame right away instead of waiting
+                    // for the next one (the door station may send one only every few seconds).
+                    requestKeyFrame()
+                    delayer.schedule({ post { if (current === this && _videoSize.value == null) requestKeyFrame() } },
+                        1, TimeUnit.SECONDS)
                 }
+            }
+        }
+
+        /** SIP INFO picture_fast_update: the door station sends a key frame at once. */
+        fun requestKeyFrame() {
+            try {
+                sendRequest(CallSendRequestParam().apply {
+                    method = "INFO"
+                    txOption = SipTxOption().apply {
+                        contentType = "application/media_control+xml"
+                        msgBody = "<?xml version=\"1.0\" encoding=\"utf-8\" ?>" +
+                            "<media_control><vc_primitive><to_encoder><picture_fast_update/>" +
+                            "</to_encoder></vc_primitive></media_control>"
+                    }
+                })
+                Log.i(TAG, "Key frame requested (SIP INFO)")
+            } catch (e: Exception) {
+                Log.w(TAG, "Key frame request failed", e)
             }
         }
 
@@ -319,7 +353,9 @@ class PjsipEngine(context: Context) : SipEngine {
                 pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
                     val fmt = ev.data.fmtChanged
                     Log.i(TAG, "SIP video ${fmt.newWidth}x${fmt.newHeight}")
-                    if (fmt.newWidth > 0 && fmt.newHeight > 0) {
+                    // Only a size change once the picture is shown: the hand-over waits for
+                    // a picture actually drawn (videoRendered).
+                    if (_videoSize.value != null && fmt.newWidth > 0 && fmt.newHeight > 0) {
                         _videoSize.value = VideoSize(fmt.newWidth.toInt(), fmt.newHeight.toInt())
                     }
                 }

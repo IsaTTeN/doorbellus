@@ -59,6 +59,7 @@ fun CallScreen(
     config: DoorbellConfig,
     sipVideoSize: VideoSize?,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
+    onVideoRendered: () -> Unit,
     onAnswer: () -> Unit,
     onHangUp: () -> Unit,
     onOpenDoor: () -> Unit,
@@ -70,50 +71,56 @@ fun CallScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // After answering, video comes by SIP with the audio (lip sync). Its view sits
-        // under the RTSP one, which goes away once the first SIP picture is decoded.
-        if (call is CallState.Active) {
-            val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: (16f / 9f)
-            SipVideo(
-                onSurface = onVideoSurface,
-                modifier = Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(ratio),
-            )
+    val title = when (call) {
+        is CallState.Incoming -> stringResource(R.string.ringing, call.from)
+        is CallState.Active -> stringResource(R.string.in_call, call.from)
+        is CallState.Ended -> when (call.reason) {
+            EndReason.ANSWERED_ELSEWHERE -> stringResource(R.string.answered_elsewhere)
+            EndReason.MISSED -> stringResource(R.string.missed)
+            EndReason.HUNG_UP -> stringResource(R.string.call_ended)
         }
-        val sipVideoShown = call is CallState.Active && sipVideoSize != null
-        if (call !is CallState.Ended && config.isCameraComplete && !sipVideoShown) {
-            RtspVideo(
-                url = config.rtspUrl(),
-                listen = config.listen && call is CallState.Incoming,
-                onStatus = {},
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        CallState.Idle -> ""
+    }
 
-        val title = when (call) {
-            is CallState.Incoming -> stringResource(R.string.ringing, call.from)
-            is CallState.Active -> stringResource(R.string.in_call, call.from)
-            is CallState.Ended -> when (call.reason) {
-                EndReason.ANSWERED_ELSEWHERE -> stringResource(R.string.answered_elsewhere)
-                EndReason.MISSED -> stringResource(R.string.missed)
-                EndReason.HUNG_UP -> stringResource(R.string.call_ended)
-            }
-            CallState.Idle -> ""
-        }
+    // Title, video and buttons stacked: nothing covers the picture (the camera's clock
+    // sits on its edges).
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
         Text(
             title,
             color = Color.White,
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier
-                .align(Alignment.TopCenter)
+                .align(Alignment.CenterHorizontally)
                 .statusBarsPadding()
-                .padding(24.dp)
-                .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(16.dp),
         )
 
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // After answering, video comes by SIP with the audio (lip sync). Its view sits
+            // under the RTSP one, which is closed at once (frozen on its last picture, to
+            // free the bandwidth) and removed when the first SIP picture is drawn.
+            if (call is CallState.Active) {
+                val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: (16f / 9f)
+                SipVideo(
+                    onSurface = onVideoSurface,
+                    onFirstFrame = onVideoRendered,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
+                )
+            }
+            val sipVideoShown = call is CallState.Active && sipVideoSize != null
+            if (call !is CallState.Ended && config.isCameraComplete && !sipVideoShown) {
+                RtspVideo(
+                    url = config.rtspUrl(),
+                    listen = config.listen && call is CallState.Incoming,
+                    onStatus = {},
+                    frozen = call is CallState.Active,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
         Column(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(32.dp).fillMaxWidth(),
+            Modifier.navigationBarsPadding().padding(24.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

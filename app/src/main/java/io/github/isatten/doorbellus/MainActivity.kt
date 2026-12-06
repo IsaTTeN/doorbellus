@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                         config = cfg,
                         sipVideoSize = videoSize,
                         onVideoSurface = app.engine::setVideoSurface,
+                        onVideoRendered = app.engine::videoRendered,
                         onAnswer = app.engine::answer,
                         onHangUp = app.engine::hangUp,
                         onOpenDoor = { app.engine.sendDtmf(cfg.dtmfCode) },

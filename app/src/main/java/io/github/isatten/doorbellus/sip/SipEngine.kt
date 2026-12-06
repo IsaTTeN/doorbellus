@@ -13,10 +13,13 @@ interface SipEngine {
     val call: StateFlow<CallState>
 
     /**
-     * Size of the SIP video once its first picture has been decoded; null while there is
-     * none. The UI keeps showing RTSP until this turns non-null (seamless hand-over).
+     * Size of the SIP video once its first picture is on screen; null while there is
+     * none. The UI keeps showing RTSP until this turns non-null (hand-over).
      */
     val videoSize: StateFlow<VideoSize?>
+
+    /** The SIP video view drew its first picture. */
+    fun videoRendered()
 
     /**
      * Where to draw the SIP video. Pass null when the view goes away; [onDetached] runs
