@@ -133,18 +133,17 @@ fun CallScreen(
                     RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer)
                 }
 
-                is CallState.Active -> {
-                    Button(
-                        onClick = onOpenDoor,
-                        enabled = config.dtmfCode.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Brand.Yellow, contentColor = Brand.Night),
-                        modifier = Modifier.fillMaxWidth().height(64.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_lock_open), contentDescription = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.open_door), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    }
+                // Same places as while ringing, so nothing moves: hang up where "decline"
+                // was, open the door where "answer" was.
+                is CallState.Active -> Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
                     RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
+                    RoundButton(
+                        stringResource(R.string.open_door), R.drawable.ic_lock_open, Brand.Yellow, onOpenDoor,
+                        contentColor = Brand.Night, enabled = config.dtmfCode.isNotBlank(),
+                    )
                 }
 
                 else -> Unit
@@ -162,11 +161,19 @@ fun CallScreen(
 
 /** Phone-style call button: a round icon with its label underneath, on one line. */
 @Composable
-private fun RoundButton(label: String, @DrawableRes icon: Int, color: Color, onClick: () -> Unit) {
+private fun RoundButton(
+    label: String,
+    @DrawableRes icon: Int,
+    color: Color,
+    onClick: () -> Unit,
+    contentColor: Color = Color.White,
+    enabled: Boolean = true,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconButton(
             onClick = onClick,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = Color.White),
+            enabled = enabled,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = contentColor),
             modifier = Modifier.size(72.dp),
         ) { Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(32.dp)) }
         Spacer(Modifier.height(8.dp))
