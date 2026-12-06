@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus.sip
 
 import android.content.Context
 import android.util.Log
+import android.view.Surface
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +16,15 @@ import org.pjsip.pjsua2.EpConfig
 import org.pjsip.pjsua2.IpChangeParam
 import org.pjsip.pjsua2.LogEntry
 import org.pjsip.pjsua2.LogWriter
+import org.pjsip.pjsua2.OnCallMediaEventParam
 import org.pjsip.pjsua2.OnCallMediaStateParam
 import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
 import org.pjsip.pjsua2.TransportConfig
+import org.pjsip.pjsua2.VideoWindow
+import org.pjsip.pjsua2.VideoWindowHandle
+import org.pjsip.pjsua2.pjmedia_event_type
 import org.pjsip.pjsua2.pjmedia_type
 import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
@@ -44,6 +49,8 @@ class PjsipEngine(context: Context) : SipEngine {
     override val registration: StateFlow<RegistrationState> = _registration.asStateFlow()
     private val _call = MutableStateFlow<CallState>(CallState.Idle)
     override val call: StateFlow<CallState> = _call.asStateFlow()
+    private val _videoSize = MutableStateFlow<VideoSize?>(null)
+    override val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
 
     private val audio = AudioRoute(context)
     private val ringer = Ringer(context)
@@ -56,6 +63,8 @@ class PjsipEngine(context: Context) : SipEngine {
     private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
     private var account: DoorAccount? = null
     private var current: DoorCall? = null
+    private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
+    private var surface: Surface? = null // where the UI wants it drawn
 
     override fun start(account: SipAccount) = post {
         val ep = endpoint ?: createEndpoint()
@@ -85,7 +94,7 @@ class PjsipEngine(context: Context) : SipEngine {
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
             opt.audioCount = 1
-            opt.videoCount = 0 // step 3 of Phase 1 turns SIP video on after answer
+            opt.videoCount = 1 // receive only: autoTransmitOutgoing = false, the camera is never opened
         })
     }
 
@@ -105,6 +114,18 @@ class PjsipEngine(context: Context) : SipEngine {
         groups.forEachIndexed { i, group ->
             val send = { if (_call.value is CallState.Active) current?.dialDtmf(group) }
             if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    override fun setVideoSurface(surface: Surface?, onDetached: () -> Unit) = post {
+        val old = this.surface
+        this.surface = surface
+        if (surface == null) {
+            setWindow(null)
+            old?.release()
+            onDetached()
+        } else {
+            attachVideo()
         }
     }
 
@@ -183,7 +204,7 @@ class PjsipEngine(context: Context) : SipEngine {
             regConfig.retryIntervalSec = 30
             sipConfig.authCreds.add(AuthCredInfo("digest", "*", sip.username, 0, sip.password))
             videoConfig.autoTransmitOutgoing = false // we never send video
-            videoConfig.autoShowIncoming = false
+            videoConfig.autoShowIncoming = true // shown only once the UI hands us a surface
         }
         _registration.value = RegistrationState.Registering
         account = DoorAccount(ep).apply { create(cfg) }
@@ -197,6 +218,25 @@ class PjsipEngine(context: Context) : SipEngine {
         }
         account = null
         _registration.value = RegistrationState.Unregistered
+    }
+
+    /** Draws the incoming SIP video into the UI's surface, once both exist. */
+    private fun attachVideo() {
+        if (videoWindow == null || surface == null) return
+        setWindow(surface)
+        videoWindow?.Show(true)
+        Log.i(TAG, "SIP video attached to the screen")
+    }
+
+    private fun setWindow(target: Surface?) {
+        val window = videoWindow ?: return
+        window.setWindow(VideoWindowHandle().apply { handle.setWindow(target) })
+    }
+
+    private fun endVideo() {
+        setWindow(null)
+        videoWindow = null
+        _videoSize.value = null
     }
 
     private inner class DoorAccount(private val ep: Endpoint) : Account() {
@@ -234,6 +274,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
                     ringer.stop()
                     audio.end()
+                    endVideo()
                     val wasRinging = _call.value is CallState.Incoming
                     val elsewhere = info.lastReason.contains("elsewhere", ignoreCase = true)
                     _call.value = CallState.Ended(
@@ -260,7 +301,30 @@ class PjsipEngine(context: Context) : SipEngine {
                     val callAudio = getAudioMedia(i)
                     devices.captureDevMedia.startTransmit(callAudio)
                     callAudio.startTransmit(devices.playbackDevMedia)
+                } else if (m.type == pjmedia_type.PJMEDIA_TYPE_VIDEO &&
+                    m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE &&
+                    m.videoIncomingWindowId >= 0
+                ) {
+                    Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
+                    videoWindow = VideoWindow(m.videoIncomingWindowId)
+                    attachVideo()
                 }
+            }
+        }
+
+        override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
+            val ev = prm.ev
+            when (ev.type) {
+                // The decoder found the picture size: the first frame is decoded.
+                pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
+                    val fmt = ev.data.fmtChanged
+                    Log.i(TAG, "SIP video ${fmt.newWidth}x${fmt.newHeight}")
+                    if (fmt.newWidth > 0 && fmt.newHeight > 0) {
+                        _videoSize.value = VideoSize(fmt.newWidth.toInt(), fmt.newHeight.toInt())
+                    }
+                }
+                // PJSIP asks the door station for a key frame itself (SIP INFO / RTCP PLI).
+                pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING -> Log.i(TAG, "SIP video: waiting for a key frame")
             }
         }
     }

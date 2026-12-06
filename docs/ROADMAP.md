@@ -34,7 +34,8 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
    - [x] Re-registrar al volver a la app o cambiar de red (salía 503 al volver).
    - [ ] "Contestado en otro teléfono": cerrar vídeo y pantalla al recibir CANCEL.
 3. Vídeo SIP tras descolgar
-   - [ ] Vídeo H.264 de Asterisk tras contestar, con relevo RTSP → SIP sin corte.
+   - [x] Vídeo H.264 de Asterisk tras contestar (solo recepción, cámara del móvil nunca
+         abierta), con relevo RTSP → SIP al decodificar la primera imagen. Por probar.
    - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
          contestar el vídeo iba ~4 s por detrás del audio SIP: hace falta el paso 3.
 
