@@ -74,12 +74,29 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Instrucciones de acceso para revisores (Google necesitará poder probarla).
 
 ## Fase 4: extras
-- [ ] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
+- [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
 - [ ] Vídeo H.265 (RTSP primero; SIP si portero, Asterisk y PJSIP lo permiten).
-- [ ] Pasarela de push (FCM) en la red de casa.
+- [ ] Opción avanzada por portero, "Vídeo antes de contestar: RTSP / SIP / ninguno".
+      En modo SIP se responde 183 con SDP (audio solo recibir, el micrófono nunca
+      sale antes de contestar) y no hay relevo al contestar. El portero del usuario
+      no envía vídeo antes del 200 OK, y `Dial()` a varios destinos no reenvía
+      medios del llamante: probar solo con un portero que lo soporte (RTSP por defecto).
+
+## Fase 5: push (opcional, de lo último)
+Alternativa o complemento al servicio en primer plano. Duda del usuario: el aviso
+tarda más (push, despertar, registro y marcación), así que medir antes de decidir.
+- [ ] Pasarela de push en casa (LXC en Proxmox o la máquina de Asterisk), solo
+      conexiones salientes: FCM (Firebase, gratis) para Android.
+- [ ] Dialplan: avisar a la pasarela (`CURL()`), esperar a que los móviles se
+      registren y marcar o reintentar (Asterisk 22 no trae push integrado).
 - [ ] Notificación "Han llamado" con foto aunque estés fuera de casa.
 - [ ] Grabación en casa (pasarela) para no perder visitas con todos los móviles apagados.
+- Fuera de casa hace falta WireGuard siempre activo (el usuario ya lo tiene).
 
-## Fase 5: iPhone
-- [ ] PushKit + CallKit usando la misma pasarela de push (APNs).
+## Fase 6: iPhone
+- [ ] Apple Developer Program, compilación en Mac (o Mac en la nube) y TestFlight.
+- [ ] PushKit + CallKit con la misma pasarela, enviando directo a APNs (FCM no
+      sirve para push VoIP).
+- [ ] Límite de iOS: la llamada entrante usa la pantalla del sistema (CallKit), sin
+      vídeo antes de contestar en la pantalla de bloqueo.
 - [ ] Valorar Kotlin Multiplatform para compartir la lógica.
