@@ -84,7 +84,9 @@ class PjsipEngine(context: Context) : SipEngine {
         if (networkChanged) {
             Log.i(TAG, "Network changed: rebuilding transport and registering again")
             ep.handleIpChange(IpChangeParam())
-        } else if (_registration.value !is RegistrationState.Registered) {
+        } else if (_registration.value !is RegistrationState.Registered &&
+            _registration.value !is RegistrationState.Registering // PJSIP_EBUSY otherwise
+        ) {
             Log.i(TAG, "Not registered (${_registration.value}): registering again")
             _registration.value = RegistrationState.Registering
             acc.setRegistration(true)
