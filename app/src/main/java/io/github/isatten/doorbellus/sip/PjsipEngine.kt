@@ -33,6 +33,7 @@ import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
 import org.pjsip.pjsua2.pjsip_transport_type_e
 import org.pjsip.pjsua2.pjsua_call_media_status
+import java.lang.ref.Reference
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -364,9 +365,12 @@ class PjsipEngine(context: Context) : SipEngine {
                 Log.e(TAG, "Starting SIP video failed", e)
             }
             try {
-                val media = info.media
+                // Keep the CallInfo in a variable: the media vector lives inside it, and if
+                // the GC frees it mid-loop the vector reads garbage ("index out of range").
+                val ci = info
+                val media = ci.media
                 val devices = ep.audDevManager()
-                for (i in media.indices) {
+                for (i in 0 until media.size) {
                     val m = media[i]
                     if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
                         m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
@@ -376,6 +380,7 @@ class PjsipEngine(context: Context) : SipEngine {
                         callAudio.startTransmit(devices.playbackDevMedia)
                     }
                 }
+                Reference.reachabilityFence(ci)
             } catch (e: Exception) {
                 Log.e(TAG, "Starting call audio failed", e)
             }
@@ -387,13 +392,17 @@ class PjsipEngine(context: Context) : SipEngine {
          */
         fun startVideo() {
             if (videoWindow != null || current !== this) return
-            val m = info.media.firstOrNull {
+            val ci = info // keep alive while its media vector is read (see onCallMediaState)
+            // Read the id while ci is alive: vector items may point into its memory.
+            val windowId = ci.media.firstOrNull {
                 it.type == pjmedia_type.PJMEDIA_TYPE_VIDEO &&
                     it.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE &&
                     it.videoIncomingWindowId >= 0
-            } ?: return
-            Log.i(TAG, "SIP video stream active (window ${m.videoIncomingWindowId})")
-            videoWindow = VideoWindow(m.videoIncomingWindowId)
+            }?.videoIncomingWindowId
+            Reference.reachabilityFence(ci)
+            if (windowId == null) return
+            Log.i(TAG, "SIP video stream active (window $windowId)")
+            videoWindow = VideoWindow(windowId)
             attachVideo()
             // Like Wadophone: ask for a key frame right away instead of waiting for the
             // next scheduled one, and again while there is still no picture.
