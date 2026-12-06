@@ -255,8 +255,15 @@ class PjsipEngine(context: Context) : SipEngine {
             if (!codec.codecId.startsWith("H264", ignoreCase = true)) continue
             val prm = ep.getVideoCodecParam(codec.codecId)
             prm.encFmt = prm.encFmt.apply {
-                width = 176
-                height = 144
+                // Keep 352x288 (PJSIP's default), not smaller: PJSIP sizes the buffer that
+                // collects the RTP packets of each *incoming* frame from the encoder size
+                // (w*h*4 / PJMEDIA_MAX_MRU * 2, min 100). At 176x144 the limit was 100
+                // packets, and the door station's 720p key frames (85-120 packets) got
+                // truncated, freezing the picture until the next key frame. 352x288
+                // gives ~400 packets, together with the raised frame size cap in
+                // third_party/pjsip/config_site.h (default cap: 130 packets at most).
+                width = 352
+                height = 288
                 // Asterisk switches its RTP target only after a few packets in a row from
                 // the new address (strictrtp probation): at 2 fps that took ~2 s and the
                 // key frame we asked for on answer was sent nowhere. 10 fps of a still
