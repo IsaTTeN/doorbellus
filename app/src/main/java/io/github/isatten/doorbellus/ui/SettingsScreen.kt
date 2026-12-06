@@ -42,11 +42,12 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Section(stringResource(R.string.section_camera))
+        Help(stringResource(R.string.camera_help))
         Field(stringResource(R.string.doorbell_address), c.host, KeyboardType.Uri) { c = c.copy(host = it) }
-        Field(stringResource(R.string.username), c.username) { c = c.copy(username = it) }
-        Field(stringResource(R.string.password), c.password, password = true) { c = c.copy(password = it) }
+        Field(stringResource(R.string.doorbell_user), c.username) { c = c.copy(username = it) }
+        Field(stringResource(R.string.doorbell_password), c.password, password = true) { c = c.copy(password = it) }
         SwitchRow(stringResource(R.string.high_quality), c.highQuality) { c = c.copy(highQuality = it) }
-        SwitchRow(stringResource(R.string.listen), c.listen) { c = c.copy(listen = it) }
+        SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { c = c.copy(listen = it) }
 
         Section(stringResource(R.string.section_sip))
         Field(stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri) { c = c.copy(sipServer = it) }
@@ -93,10 +94,24 @@ private fun Field(
     )
 }
 
+/** Short explanation under a section title or a switch. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Help(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, help: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label)
+            if (help != null) Help(help)
+        }
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }

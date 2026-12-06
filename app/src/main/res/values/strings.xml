@@ -2,14 +2,17 @@
     <string name="app_name">DoorBellus</string>
     <string name="settings">Settings</string>
     <string name="save">Save</string>
-    <string name="section_camera">Doorbell camera</string>
+    <string name="section_camera">Doorbell video (RTSP)</string>
+    <string name="camera_help">To see the doorbell while it rings and in Watch live. This is not your SIP extension. Create a view-only user in the doorbell\'s web page; don\'t use admin.</string>
     <string name="section_sip">Phone line (SIP)</string>
     <string name="section_door">Door</string>
     <string name="doorbell_address">Doorbell address (IP)</string>
-    <string name="username">User</string>
+    <string name="doorbell_user">Doorbell user</string>
+    <string name="doorbell_password">Doorbell password</string>
     <string name="password">Password</string>
     <string name="high_quality">High quality (720p)</string>
-    <string name="listen">Listen to the doorbell before answering</string>
+    <string name="listen">Hear the doorbell while it rings</string>
+    <string name="listen_help">Also in Watch live. The doorbell hears nothing from your home until you answer.</string>
     <string name="sip_server">SIP server (IP or IP:port)</string>
     <string name="sip_user">Extension</string>
     <string name="dtmf_code">Door opening code (DTMF, comma = pause)</string>
