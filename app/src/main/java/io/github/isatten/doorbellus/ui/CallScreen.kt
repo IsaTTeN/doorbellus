@@ -58,6 +58,7 @@ fun CallScreen(
     call: CallState,
     config: DoorbellConfig,
     sipVideoSize: VideoSize?,
+    hasSipVideo: Boolean,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onVideoRendered: () -> Unit,
     onAnswer: () -> Unit,
@@ -113,7 +114,7 @@ fun CallScreen(
                     url = config.rtspUrl(),
                     listen = config.listen && call is CallState.Incoming,
                     onStatus = {},
-                    frozen = call is CallState.Active,
+                    frozen = call is CallState.Active && hasSipVideo,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
