@@ -44,6 +44,25 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
 - Asterisk only allows `ulaw` today; enabling `g722` on the doorbell and phones
   would give wideband audio (the doorbell offers it).
 
+## SIP video in DoorBellus (2026-12-06, phone in Finland over WireGuard)
+- **Behind NAT/VPN the phone must send video RTP**, or Asterisk (`rtp_symmetric`)
+  never learns where to send the door's video: the SDP address is the phone's
+  private LAN address, unreachable from Asterisk. Audio worked only because the
+  phone sends microphone audio. DoorBellus sends PJSIP's colour-bar generator
+  (never the camera) at 176x144, 2 fps, ~5 kbps actual. Linphone does the same
+  with its static picture, which is why Wadophone worked.
+- SIP video from the door station: H.264 1280x720, 25 fps, ~1 Mbps.
+- PJSIP's decoded-picture buffer is sized from the codec's `decFmt` (352x288 by
+  default): with 720p ~22 of 25 frames/s failed ("frame too short") until it
+  was raised to 1920x1080.
+- Answer → first SIP picture ~5 s: ~1 s media set-up, then **~4 s waiting for a
+  key frame**. Two SIP INFO `picture_fast_update` (Asterisk answers 200) did not
+  bring one sooner: the door station seems to ignore them and send the next
+  scheduled key frame. Fix on the device: main-stream I-frame interval = fps.
+- A call originated from the Asterisk CLI (`channel originate PJSIP/7010 ...`)
+  carries **no video** (audio-only offer). To test video without pressing the
+  button use a call file with `Codecs: ulaw,h264`.
+
 ## Still to verify on the device
 - [x] RTSP works (tested with ffplay over TCP, 2026-12-05):
       `rtsp://<user>:<pass>@<ip>:554/cam/realmonitor?channel=1&subtype=1` gives
