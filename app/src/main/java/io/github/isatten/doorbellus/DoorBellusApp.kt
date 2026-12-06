@@ -3,12 +3,14 @@ package io.github.isatten.doorbellus
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
+import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -32,11 +34,7 @@ class DoorBellusApp : Application() {
         super.onCreate()
         settings = DoorbellSettings(this)
         engine = PjsipEngine(this)
-        scope.launch {
-            settings.config.map { it.sipAccount() }.distinctUntilChanged().collect { account ->
-                if (account == null) engine.stop() else engine.start(account)
-            }
-        }
+        scope.launch { followSipSettings(settings.config, engine) }
         watchNetwork()
     }
 
@@ -49,5 +47,15 @@ class DoorBellusApp : Application() {
                 if (first) first = false else engine.refresh(networkChanged = true)
             }
         })
+    }
+}
+
+/**
+ * Registers with the SIP account of the settings, again only when that account changes
+ * (not on every settings save), and unregisters when it is removed or incomplete.
+ */
+internal suspend fun followSipSettings(config: Flow<DoorbellConfig>, engine: SipEngine) {
+    config.map { it.sipAccount() }.distinctUntilChanged().collect { account ->
+        if (account == null) engine.stop() else engine.start(account)
     }
 }

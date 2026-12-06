@@ -84,9 +84,7 @@ class PjsipEngine(context: Context) : SipEngine {
         if (networkChanged) {
             Log.i(TAG, "Network changed: rebuilding transport and registering again")
             ep.handleIpChange(IpChangeParam())
-        } else if (_registration.value !is RegistrationState.Registered &&
-            _registration.value !is RegistrationState.Registering // PJSIP_EBUSY otherwise
-        ) {
+        } else if (needsReRegister(_registration.value)) {
             Log.i(TAG, "Not registered (${_registration.value}): registering again")
             _registration.value = RegistrationState.Registering
             acc.setRegistration(true)
@@ -117,8 +115,7 @@ class PjsipEngine(context: Context) : SipEngine {
      * [DTMF_PAUSE_MS], sends 2, and so on. Some door stations miss digits sent back to back.
      */
     override fun sendDtmf(digits: String) {
-        val groups = digits.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        groups.forEachIndexed { i, group ->
+        dtmfGroups(digits).forEachIndexed { i, group ->
             val send = { if (_call.value is CallState.Active) current?.dialDtmf(group) }
             if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
         }
@@ -142,13 +139,10 @@ class PjsipEngine(context: Context) : SipEngine {
         val w = size?.w?.toInt() ?: 0
         val h = size?.h?.toInt() ?: 0
         Log.i(TAG, "First SIP picture on screen (${w}x$h)")
-        _videoSize.value = if (w > 0 && h > 0) VideoSize(w, h) else VideoSize(16, 9)
+        _videoSize.value = firstVideoSize(w, h)
     }
 
-    override fun acknowledgeEnded() {
-        val ended = _call.value
-        if (ended is CallState.Ended) _call.compareAndSet(ended, CallState.Idle)
-    }
+    override fun acknowledgeEnded() = _call.acknowledgeEnded()
 
     // ---- pjsip thread -------------------------------------------------------
 
@@ -307,11 +301,7 @@ class PjsipEngine(context: Context) : SipEngine {
     private inner class DoorAccount(private val ep: Endpoint) : Account() {
         override fun onRegState(prm: OnRegStateParam) {
             val info = info
-            _registration.value = when {
-                info.regIsActive -> RegistrationState.Registered
-                prm.code / 100 == 2 -> RegistrationState.Unregistered // unregistered OK
-                else -> RegistrationState.Failed("${prm.code} ${prm.reason}")
-            }
+            _registration.value = registrationState(info.regIsActive, prm.code, prm.reason)
         }
 
         override fun onIncomingCall(prm: OnIncomingCallParam) {
@@ -341,14 +331,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     audio.end()
                     endVideo()
                     val wasRinging = _call.value is CallState.Incoming
-                    val elsewhere = info.lastReason.contains("elsewhere", ignoreCase = true)
-                    _call.value = CallState.Ended(
-                        when {
-                            wasRinging && elsewhere -> EndReason.ANSWERED_ELSEWHERE
-                            wasRinging -> EndReason.MISSED
-                            else -> EndReason.HUNG_UP
-                        },
-                    )
+                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason))
                     if (current === this) current = null
                     post { delete() } // never delete inside its own callback
                 }
@@ -459,12 +442,5 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private companion object {
         const val TAG = "DoorBellus"
-        const val DTMF_PAUSE_MS = 500L
-
-        /** `"Doorbell" <sip:7010@host>` -> `Doorbell`; falls back to the user part. */
-        fun displayName(uri: String): String =
-            Regex("^\\s*\"([^\"]+)\"").find(uri)?.groupValues?.get(1)
-                ?: Regex("sip:([^@>]+)").find(uri)?.groupValues?.get(1)
-                ?: uri
     }
 }
