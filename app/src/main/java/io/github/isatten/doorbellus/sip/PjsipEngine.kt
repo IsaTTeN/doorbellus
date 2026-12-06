@@ -284,7 +284,6 @@ class PjsipEngine(context: Context) : SipEngine {
     private fun attachVideo() {
         if (videoWindow == null || surface == null) return
         setWindow(surface)
-        videoWindow?.Show(true)
         Log.i(TAG, "SIP video attached to the screen")
     }
 
@@ -293,8 +292,11 @@ class PjsipEngine(context: Context) : SipEngine {
         window.setWindow(VideoWindowHandle().apply { handle.setWindow(target) })
     }
 
+    /**
+     * Forget the call's video window. Never touch it here: PJSIP has already destroyed
+     * it with the call's media, and using it aborts the app (vid_port.c assertion).
+     */
     private fun endVideo() {
-        setWindow(null)
         videoWindow = null
         _videoSize.value = null
     }
