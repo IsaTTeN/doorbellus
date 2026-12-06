@@ -30,4 +30,6 @@
     <string name="answered_elsewhere">Contestado en otro teléfono</string>
     <string name="missed">Llamada perdida</string>
     <string name="call_ended">Llamada terminada</string>
+    <string name="show_hidden">Mostrar</string>
+    <string name="hide_hidden">Ocultar</string>
 </resources>
