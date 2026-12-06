@@ -17,6 +17,7 @@
 ## Fase 1: prototipo técnico (spike)
 Objetivo: demostrar que el motor funciona con el Dahua antes de diseñar la UI.
 - [x] Proyecto Android base (Kotlin, Compose, Gradle con versiones fijadas).
+- [x] Tests unitarios (JVM) de ajustes y lógica SIP, ejecutados en cada PR (#11).
 Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
 1. Vídeo RTSP
    - [x] Configuración del portero (IP, usuario, contraseña) y vista RTSP con
@@ -41,6 +42,10 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
          clave; GOP del portero = 50 a 25 fps). Barras de relleno a 10 fps para que
          Asterisk aprenda la dirección enseguida.
    - [x] Estabilidad: 4 llamadas seguidas con vídeo y audio, sin cierres (2026-12-06).
+   - [x] Imágenes clave cortadas (vídeo congelado o a tirones, sobre todo en el Pixel):
+         límite de paquetes por imagen de PJSIP subido de 100 a ~404 (PR #15).
+   - [ ] Confirmarlo con el portero real y movimiento delante, en los dos móviles
+         (sin "array is full" en el log).
    - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
          contestar el vídeo iba ~4 s por detrás del audio SIP: hace falta el paso 3.
 

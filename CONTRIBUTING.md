@@ -33,11 +33,14 @@ pull requests, commit messages, branch names, code comments and docs.
    `fix/bluetooth-audio` (types below).
 4. Work and commit on that branch, with
    [Conventional Commits](#commit-messages-conventional-commits) messages.
+   Before pushing, run the unit tests: `./gradlew testDebugUnitTest`. If you
+   change logic that can be tested without a phone, add or update a test in
+   `app/src/test`.
 5. **Push it** (*Publish branch*) and open a **pull request** to `main`
    (*Create Pull Request*). Give it a Conventional Commits title, and in the
    description write `Closes #<issue number>` plus how you tested it.
-6. GitHub builds it automatically. A red ✗ means it does not build: fix it
-   first.
+6. GitHub runs the tests and builds it automatically. A red ✗ means a test
+   fails or it does not build: fix it first.
 7. The other person reviews and tests it. The APK is in the pull request:
    *Checks → Build → Artifacts*.
 8. Merge it on GitHub (*Squash and merge*) and delete the branch. The issue
