@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
  * Owns the app-wide pieces: settings and the SIP engine, which (re)registers
  * whenever the SIP settings change.
  *
- * Phase 1: the engine lives as long as the app process, so the app must stay
- * open to receive calls. Phase 2 moves it into a foreground service.
+ * The engine lives as long as the app process; the foreground service
+ * (background.CallService) keeps that process alive with the app closed.
  */
 class DoorBellusApp : Application() {
     lateinit var settings: DoorbellSettings

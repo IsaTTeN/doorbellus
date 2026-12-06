@@ -91,6 +91,13 @@ class PjsipEngine(context: Context) : SipEngine {
         }
     }
 
+    override fun renewRegistration() = post {
+        val acc = account ?: return@post
+        if (_registration.value == RegistrationState.Registering) return@post // in flight already
+        Log.i(TAG, "Keep-alive: renewing the registration")
+        acc.setRegistration(true)
+    }
+
     override fun answer() = post {
         val call = current ?: return@post
         if (_call.value !is CallState.Incoming) return@post
@@ -210,6 +217,7 @@ class PjsipEngine(context: Context) : SipEngine {
         val cfg = AccountConfig().apply {
             idUri = "sip:${sip.username}@${sip.server}"
             regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
+            regConfig.timeoutSec = REGISTRATION_EXPIRES_SEC.toLong()
             // PJSIP waits 300 s after a failed REGISTER by default: far too long for a doorbell.
             regConfig.firstRetryIntervalSec = 5
             regConfig.retryIntervalSec = 30

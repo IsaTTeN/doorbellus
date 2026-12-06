@@ -36,6 +36,12 @@ interface SipEngine {
      */
     fun refresh(networkChanged: Boolean = false)
 
+    /**
+     * Sends a REGISTER now even if we are registered. The background service calls it from
+     * a keep-alive alarm: PJSIP's own refresh timer does not run while the phone sleeps.
+     */
+    fun renewRegistration()
+
     /** Accept the call (send 200 OK). Audio and SIP video flow only from this moment on. */
     fun answer()
 

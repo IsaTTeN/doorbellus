@@ -1,0 +1,73 @@
+package io.github.isatten.doorbellus.background
+
+import android.content.pm.ServiceInfo
+import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
+import io.github.isatten.doorbellus.sip.CallState
+
+/*
+ * Pure decisions of the background service, kept apart from Android so they can be unit
+ * tested on the JVM. CallService, CallActivity and the receivers call these.
+ */
+
+/** What the phone shows and holds for a call state. */
+internal sealed interface CallAlert {
+    /** Nothing going on: no call notification, no wake lock. */
+    data object Quiet : CallAlert
+
+    /** Ringing: call notification (full screen when locked), CPU kept awake. */
+    data class Ring(val from: String) : CallAlert
+
+    /** Answered: no ringing notification, CPU kept awake, microphone allowed in background. */
+    data class InCall(val from: String) : CallAlert
+}
+
+internal fun callAlert(state: CallState): CallAlert = when (state) {
+    is CallState.Incoming -> CallAlert.Ring(state.from)
+    is CallState.Active -> CallAlert.InCall(state.from)
+    is CallState.Ended, CallState.Idle -> CallAlert.Quiet
+}
+
+/** The CPU must not sleep while a call rings or is in progress. */
+internal val CallAlert.keepsCpuAwake: Boolean get() = this !is CallAlert.Quiet
+
+/**
+ * Foreground service types. Waiting is `specialUse`: Android 15+ does not let `phoneCall`
+ * or `microphone` services start at boot. During an answered call `microphone` is added,
+ * so the other side still hears us if the call screen goes to the background; only when
+ * the microphone permission is granted, or Android refuses the start.
+ */
+internal fun serviceTypes(alert: CallAlert, micGranted: Boolean): Int {
+    val waiting = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+    return if (alert is CallAlert.InCall && micGranted) {
+        waiting or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    } else {
+        waiting
+    }
+}
+
+/** The service runs only while there is a SIP account to keep registered. */
+internal fun shouldRunService(config: DoorbellConfig): Boolean = config.sipAccount() != null
+
+/** The call screen closes once the engine is idle again (the end was already shown). */
+internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle
+
+/**
+ * Period of the keep-alive alarm that renews the registration. In Doze, Android runs
+ * while-idle alarms at most about every 9 minutes, and PJSIP's own refresh timer does not
+ * run while the CPU sleeps: the alarm renews well within [REGISTRATION_EXPIRES_SEC].
+ */
+internal const val KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000L
+
+/** What still stops the doorbell from ringing with the app closed, in the order to fix it. */
+enum class BackgroundIssue { NOTIFICATIONS_OFF, FULL_SCREEN_OFF, BATTERY_OPTIMIZED }
+
+internal fun backgroundIssues(
+    notificationsAllowed: Boolean,
+    fullScreenAllowed: Boolean,
+    batteryUnrestricted: Boolean,
+): List<BackgroundIssue> = buildList {
+    if (!notificationsAllowed) add(BackgroundIssue.NOTIFICATIONS_OFF)
+    if (!fullScreenAllowed) add(BackgroundIssue.FULL_SCREEN_OFF)
+    if (!batteryUnrestricted) add(BackgroundIssue.BATTERY_OPTIMIZED)
+}

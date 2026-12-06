@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Pause between the comma-separated groups of the door code. */
 internal const val DTMF_PAUSE_MS = 500L
 
+/**
+ * How long the PBX keeps our registration. The background service renews it every
+ * 10 minutes (KEEP_ALIVE_INTERVAL_MS), also in Doze: three missed renewals before it expires.
+ */
+internal const val REGISTRATION_EXPIRES_SEC = 30 * 60
+
 /** `"Doorbell" <sip:9001@host>` -> `Doorbell`; falls back to the user part. */
 internal fun displayName(uri: String): String =
     Regex("^\\s*\"([^\"]+)\"").find(uri)?.groupValues?.get(1)
