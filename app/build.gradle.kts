@@ -31,6 +31,15 @@ android {
     }
 
     signingConfigs {
+        // Shared debug key, committed on purpose: not a secret, only for test builds
+        // (Play never accepts it). Same key on every PC and in CI, so test APKs from
+        // anyone install over each other without uninstalling.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePropertiesFile.exists()) {
             create("release") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))

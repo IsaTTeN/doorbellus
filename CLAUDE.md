@@ -16,8 +16,20 @@ Lee antes de trabajar:
 - Prioridad: Android. iPhone más adelante (requiere push).
 - El usuario prueba en sus dispositivos y con el portero real: Claude no tiene
   acceso a su red. Trabajar en ciclos: compilar → el usuario prueba → logs.
-- Claude no puede hacer `git push` desde este PC (sin credenciales de GitHub):
-  hacer commits locales y que el usuario haga el push.
+  Con el móvil conectado por USB, Claude puede instalar y leer logs con
+  `~/Android/Sdk/platform-tools/adb` (no está en el PATH).
+- Equipo: el dueño (IsaTTeN, en Finlandia, prueba por VPN) y su hermano (mismo
+  portero, prueba en su LAN). Cada uno con su Asterisk y sus credenciales, que
+  nunca van al repo.
+- En el PC del dueño Claude no puede hacer `git push` (sin credenciales de
+  GitHub): commits locales y el usuario hace el push. En otros PCs, preguntar.
+
+## Flujo de trabajo en equipo (ver CONTRIBUTING.md)
+- `main` está protegida: **nunca commits directos a `main`**. Antes de empezar una
+  tarea, `git switch main && git pull` y crear una rama (`git switch -c <tarea>`).
+  Si al empezar estás en `main` con cambios, muévelos a una rama nueva.
+- Una rama por tarea, corta; se fusiona por pull request. GitHub Actions compila
+  cada PR y deja el APK de depuración como artefacto.
 
 ## Decisiones fijadas (no re-litigar sin motivo nuevo)
 - Kotlin + Jetpack Compose + Material 3.
@@ -32,7 +44,9 @@ Lee antes de trabajar:
 ## Reglas del proyecto
 - Versiones de dependencias **exactas**, nunca rangos (`+`).
 - Secretos fuera del repo: `keystore.properties`, `*.jks`, `*.keystore`,
-  `local.properties`, credenciales de porteros.
+  `local.properties`, credenciales, IP y extensiones de porteros y Asterisk.
+  Única excepción: `app/debug.keystore`, clave de depuración compartida a
+  propósito (no es secreta, solo firma versiones de prueba).
 - No usar marcas de terceros (Dahua, etc.) en el nombre, icono o ficha de Play.
 
 ## Entorno de compilación (este PC, Linux)
