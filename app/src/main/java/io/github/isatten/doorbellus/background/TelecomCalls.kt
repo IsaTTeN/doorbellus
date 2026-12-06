@@ -1,0 +1,103 @@
+package io.github.isatten.doorbellus.background
+
+import android.content.Context
+import android.net.Uri
+import android.telecom.DisconnectCause
+import android.util.Log
+import androidx.core.telecom.CallAttributesCompat
+import androidx.core.telecom.CallControlResult
+import androidx.core.telecom.CallsManager
+import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.SipEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+
+/**
+ * Tells Android about each doorbell call (Telecom, self-managed, through core-telecom), as
+ * Linphone does with its ConnectionService. Android then knows a call is going on: a phone
+ * call arriving at the same time, Bluetooth headsets and watches (answer / hang up) and the
+ * phoneCall foreground service type all work with it.
+ *
+ * The engine stays the only source of truth: this mirrors its call state into Telecom, and
+ * turns Telecom's requests (answer, hang up) into engine calls. Our own notification and call
+ * screen are unchanged. If Telecom is not available, calls simply work without it.
+ */
+internal class TelecomCalls(context: Context, private val engine: SipEngine) {
+    private val manager = CallsManager(context)
+
+    /** Runs until cancelled (the service stops). */
+    suspend fun run() {
+        try {
+            manager.registerAppWithTelecom(CallsManager.CAPABILITY_SUPPORTS_VIDEO_CALLING)
+        } catch (e: Exception) {
+            Log.w(TAG, "Telecom not available: calls work without it", e)
+            return
+        }
+        // One Telecom call per doorbell call: a new one only once the previous one is over.
+        engine.call.filter { it is CallState.Incoming }.collect { incoming ->
+            mirror((incoming as CallState.Incoming).from)
+        }
+    }
+
+    /** Adds the ringing call to Telecom and follows it until it ends. Returns when it is over. */
+    private suspend fun mirror(from: String) {
+        val attributes = CallAttributesCompat(
+            displayName = from,
+            address = Uri.fromParts("sip", from, null),
+            direction = CallAttributesCompat.DIRECTION_INCOMING,
+            callType = CallAttributesCompat.CALL_TYPE_VIDEO_CALL,
+            callCapabilities = 0, // no hold: a door station call cannot wait
+        )
+        var answeredBySystem = false
+        try {
+            manager.addCall(
+                attributes,
+                onAnswer = {
+                    Log.i(TAG, "Telecom: answer (headset, watch, car...)")
+                    answeredBySystem = true
+                    engine.answer()
+                },
+                onDisconnect = {
+                    Log.i(TAG, "Telecom: disconnect (${it.reason})")
+                    engine.hangUp()
+                },
+                onSetActive = {},
+                // Another call took over (e.g. the user answered a phone call): end ours.
+                onSetInactive = {
+                    Log.i(TAG, "Telecom: set inactive, hanging up the doorbell")
+                    engine.hangUp()
+                },
+            ) {
+                Log.i(TAG, "Telecom: call added ($from)")
+                launch {
+                    engine.call
+                        .takeWhile { it is CallState.Incoming || it is CallState.Active }
+                        .collect {
+                            if (it is CallState.Active && !answeredBySystem) {
+                                answeredBySystem = true // tell Telecom only once
+                                log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
+                            }
+                        }
+                    // The call ended (or was already over when Telecom took it).
+                    val cause = telecomDisconnectCause(engine.call.value)
+                    log("disconnect", disconnect(DisconnectCause(cause)))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Telecom: could not add the call, ringing without it", e)
+        }
+    }
+
+    private fun log(what: String, result: CallControlResult) {
+        if (result is CallControlResult.Error) Log.w(TAG, "Telecom: $what failed (${result.errorCode})")
+    }
+
+    private companion object {
+        const val TAG = "DoorBellus"
+    }
+}

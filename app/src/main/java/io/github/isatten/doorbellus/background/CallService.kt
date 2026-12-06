@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.IBinder
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
@@ -31,7 +30,8 @@ import kotlinx.coroutines.launch
 /**
  * Keeps the app alive with the SIP account registered while the app is closed, and turns
  * the engine's call state into what the phone shows: the call notification, full screen
- * over the lock screen, and a wake lock while a call rings or goes on.
+ * over the lock screen, and the call in Telecom (TelecomCalls). The engine itself keeps the
+ * phone awake during a call (CPU and Wi-Fi locks), from the moment the INVITE arrives.
  *
  * It does not own the engine: DoorBellusApp does, and registers whenever the SIP settings
  * change. This service only keeps the process (and so the registration) running, renews
@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: CallNotifications
-    private var wakeLock: PowerManager.WakeLock? = null
     private var types = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -78,6 +77,7 @@ class CallService : Service() {
                 .distinctUntilChanged()
                 .collect { (registration, alert) -> setForeground(registration, alert) }
         }
+        scope.launch { TelecomCalls(this@CallService, app.engine).run() }
         scheduleKeepAlive(this)
     }
 
@@ -88,7 +88,6 @@ class CallService : Service() {
         scope.cancel()
         cancelKeepAlive(this)
         notifications.cancelIncoming()
-        releaseWakeLock()
         Log.i(TAG, "Background service stopped")
         super.onDestroy()
     }
@@ -96,40 +95,35 @@ class CallService : Service() {
     private fun onAlert(alert: CallAlert) {
         Log.i(TAG, "Call alert: $alert")
         if (alert is CallAlert.Ring) notifications.showIncoming(alert.from) else notifications.cancelIncoming()
-        if (alert.keepsCpuAwake) acquireWakeLock() else releaseWakeLock()
     }
 
-    /** (Re)posts the service notification, adding or dropping the microphone type. */
+    /**
+     * (Re)posts the service notification with the types for [alert]. If Android refuses them
+     * (the microphone needs the app visible), it tries without the microphone, then waiting only.
+     */
     private fun setForeground(registration: RegistrationState, alert: CallAlert) {
         val micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        val wanted = serviceTypes(alert, micGranted)
         val notification = notifications.waiting(registration, alert)
-        try {
-            ServiceCompat.startForeground(this, CallNotifications.ID_SERVICE, notification, wanted)
-            types = wanted
-        } catch (e: Exception) {
-            // Android refuses the microphone type unless the app is visible: keep waiting-only.
-            Log.w(TAG, "Foreground service type $wanted refused, keeping $types", e)
-            ServiceCompat.startForeground(this, CallNotifications.ID_SERVICE, notification, serviceTypes(CallAlert.Quiet, false))
+        val choices = listOf(
+            serviceTypes(alert, micGranted),
+            serviceTypes(alert, micGranted = false),
+            serviceTypes(CallAlert.Quiet, micGranted = false),
+        ).distinct()
+        for (wanted in choices) {
+            try {
+                ServiceCompat.startForeground(this, CallNotifications.ID_SERVICE, notification, wanted)
+                if (wanted != types) Log.i(TAG, "Foreground service types: $wanted")
+                types = wanted
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Foreground service types $wanted refused", e)
+            }
         }
-    }
-
-    private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DoorBellus:call")
-            .apply { acquire(MAX_CALL_MS) }
-    }
-
-    private fun releaseWakeLock() {
-        wakeLock?.let { if (it.isHeld) it.release() }
-        wakeLock = null
     }
 
     companion object {
         private const val TAG = "DoorBellus"
-        private const val MAX_CALL_MS = 60 * 60 * 1000L // safety net if a call never ends
         private const val ENDED_SHOWN_MS = 5_000L // the call screen clears it after 2 s
 
         /** Whether the service is running in this process (the keep-alive alarm stops otherwise). */

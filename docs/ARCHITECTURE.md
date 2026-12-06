@@ -83,25 +83,35 @@ A verificar con el modelo y firmware reales:
   Google Play sobre servicios `specialUse`.
 
 Implementado (diciembre 2026, paquete `background`):
-- `CallService`: tipo `specialUse` mientras espera; se añade `microphone` al
-  contestar para que el otro lado nos siga oyendo si se sale de la pantalla de
-  llamada. No es `phoneCall` porque Android 15+ no deja arrancar servicios
-  `phoneCall` ni `microphone` desde `BOOT_COMPLETED`, y Play solo los acepta
-  durante una llamada real.
+- `CallService`: tipo `specialUse` mientras espera, como el servicio *keep alive*
+  de Linphone 6 para cuentas sin push. Mientras suena o dura una llamada se añade
+  `phoneCall`, y al contestar también `microphone`, para que el otro lado nos siga
+  oyendo si se sale de la pantalla de llamada. No espera como `phoneCall` porque
+  Android 15+ no deja arrancar servicios `phoneCall` ni `microphone` desde
+  `BOOT_COMPLETED`, y Play solo los acepta durante una llamada real.
 - El motor sigue siendo de `DoorBellusApp` (registra al cambiar los ajustes); el
   servicio solo mantiene vivo el proceso, enseña las llamadas y renueva el registro.
 - Arranca desde la app, al encender el móvil y tras actualizar la app, solo si hay
   cuenta SIP; se para al borrarla.
 - Llamada entrante: notificación `CallStyle` (Contestar / Rechazar) con
   `fullScreenIntent` a `CallActivity`, la **única** pantalla que se ve sobre la de
-  bloqueo (los ajustes tienen contraseñas). Wake lock mientras suena o dura la llamada.
+  bloqueo (los ajustes tienen contraseñas).
+- El motor bloquea el sueño del procesador (wake lock) **en cuanto llega el INVITE** y
+  hasta que acaba la llamada, como hace liblinphone durante sus transacciones SIP: el
+  móvil puede haber despertado solo por ese paquete. También bloquea el ahorro de
+  energía del Wi-Fi durante la llamada (en Android 14+ solo actúa con la pantalla
+  encendida, que es el caso de la pantalla de llamada).
 - Con el móvil dormido (Doze) el temporizador de PJSIP no corre: una alarma
-  *while-idle* renueva el REGISTER cada 10 min y el registro dura 30 min.
+  *while-idle* renueva el REGISTER cada 10 min y el registro dura 30 min. Linphone no
+  lo hace (registro de 1 h y renueva cuando el móvil despierta por otro motivo, p. ej.
+  los OPTIONS de Asterisk); aquí se prefiere no depender de eso.
 - La pantalla de inicio pide lo que falte: notificaciones, pantalla completa y
   quitar la optimización de batería.
-- Siguiente paso: Telecom / `core-telecom` (`ConnectionService`) para la integración
-  con el sistema (Bluetooth, llamadas a la vez con el teléfono). No hace falta para
-  que suene ni para la pantalla de bloqueo.
+- `TelecomCalls`: cada llamada se registra en Telecom (autogestionada, con
+  `core-telecom`), como Linphone con su `ConnectionService`. Android sabe que hay una
+  llamada: auriculares Bluetooth y relojes pueden contestar o colgar, y si se contesta
+  una llamada de teléfono, la del portero se cuelga (no admite espera). El motor sigue
+  siendo la única fuente de verdad; sin Telecom, la llamada funciona igual.
 - Encaje del push (Fase 5): el `FirebaseMessagingService` solo tendría que arrancar
   `CallService` al recibir el aviso (un push de prioridad alta permite arrancar un
   servicio en primer plano); el registro, la notificación y la pantalla son los mismos.

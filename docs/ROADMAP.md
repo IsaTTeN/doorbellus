@@ -49,7 +49,7 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 ## Fase 2: app usable (MVP)
 - [ ] Servicio en primer plano para recibir llamadas con la app cerrada.
 - [ ] Pantalla de llamada entrante a pantalla completa, también con el móvil bloqueado.
-- [ ] Integración con Telecom / `ConnectionService`.
+- [ ] Integración con Telecom / `ConnectionService` (`core-telecom`; falta probarla).
 - [ ] Configuración de uno o varios porteros (cuenta SIP, extensión, método de apertura).
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
 - [ ] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado

@@ -1,9 +1,11 @@
 package io.github.isatten.doorbellus.background
 
 import android.content.pm.ServiceInfo
+import android.telecom.DisconnectCause
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.EndReason
 
 /*
  * Pure decisions of the background service, kept apart from Android so they can be unit
@@ -12,13 +14,13 @@ import io.github.isatten.doorbellus.sip.CallState
 
 /** What the phone shows and holds for a call state. */
 internal sealed interface CallAlert {
-    /** Nothing going on: no call notification, no wake lock. */
+    /** Nothing going on: no call notification. */
     data object Quiet : CallAlert
 
-    /** Ringing: call notification (full screen when locked), CPU kept awake. */
+    /** Ringing: call notification (full screen when locked). */
     data class Ring(val from: String) : CallAlert
 
-    /** Answered: no ringing notification, CPU kept awake, microphone allowed in background. */
+    /** Answered: no ringing notification, microphone allowed in background. */
     data class InCall(val from: String) : CallAlert
 }
 
@@ -28,22 +30,31 @@ internal fun callAlert(state: CallState): CallAlert = when (state) {
     is CallState.Ended, CallState.Idle -> CallAlert.Quiet
 }
 
-/** The CPU must not sleep while a call rings or is in progress. */
-internal val CallAlert.keepsCpuAwake: Boolean get() = this !is CallAlert.Quiet
-
 /**
  * Foreground service types. Waiting is `specialUse`: Android 15+ does not let `phoneCall`
- * or `microphone` services start at boot. During an answered call `microphone` is added,
- * so the other side still hears us if the call screen goes to the background; only when
- * the microphone permission is granted, or Android refuses the start.
+ * or `microphone` services start at boot. While a call rings or goes on, `phoneCall` is
+ * added (the call is registered with Telecom); once answered also `microphone`, so the
+ * other side still hears us if the call screen goes to the background, only when the
+ * microphone permission is granted, or Android refuses the start.
  */
 internal fun serviceTypes(alert: CallAlert, micGranted: Boolean): Int {
-    val waiting = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-    return if (alert is CallAlert.InCall && micGranted) {
-        waiting or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-    } else {
-        waiting
+    var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+    if (alert !is CallAlert.Quiet) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+    if (alert is CallAlert.InCall && micGranted) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    return types
+}
+
+/**
+ * Why the call left Telecom (only LOCAL, REMOTE, MISSED and REJECTED are accepted). The
+ * engine does not tell who hung up an answered call, nor a decline from a miss.
+ */
+internal fun telecomDisconnectCause(state: CallState): Int = when (state) {
+    is CallState.Ended -> when (state.reason) {
+        EndReason.MISSED -> DisconnectCause.MISSED
+        EndReason.ANSWERED_ELSEWHERE -> DisconnectCause.REMOTE
+        EndReason.HUNG_UP -> DisconnectCause.LOCAL
     }
+    else -> DisconnectCause.LOCAL
 }
 
 /** The service runs only while there is a SIP account to keep registered. */

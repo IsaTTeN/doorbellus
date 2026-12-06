@@ -1,6 +1,9 @@
 package io.github.isatten.doorbellus.sip
 
 import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import android.view.Surface
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +60,7 @@ class PjsipEngine(context: Context) : SipEngine {
     override val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
 
     private val audio = AudioRoute(context)
+    private val awake = CallLocks(context)
     private val ringer = Ringer(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
@@ -313,6 +317,9 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         override fun onIncomingCall(prm: OnIncomingCallParam) {
+            // First thing: the phone may have woken up just for this INVITE and would fall
+            // asleep again before it rings.
+            if (current == null) awake.acquire()
             val call = DoorCall(this, ep, prm.callId)
             if (current != null) {
                 call.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
@@ -338,6 +345,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     ringer.stop()
                     audio.end()
                     endVideo()
+                    if (current === this) awake.release()
                     val wasRinging = _call.value is CallState.Incoming
                     _call.value = CallState.Ended(endReason(wasRinging, info.lastReason))
                     if (current === this) current = null
@@ -450,5 +458,38 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private companion object {
         const val TAG = "DoorBellus"
+    }
+}
+
+/**
+ * Keeps the phone awake from the moment an INVITE arrives until the call ends, like
+ * liblinphone does around its SIP transactions: the CPU, so it rings even if the phone
+ * woke up only for that packet, and Wi-Fi out of power save, so audio and video do not stall.
+ */
+private class CallLocks(context: Context) {
+    private val cpu = context.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DoorBellus:call")
+        .apply { setReferenceCounted(false) }
+
+    // Since Android 14 a HIGH_PERF lock is turned into LOW_LATENCY, which only acts with the
+    // screen on and the app in front: true for the call screen, which keeps the screen on.
+    private val wifi = context.getSystemService(WifiManager::class.java).createWifiLock(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+        "DoorBellus:call",
+    ).apply { setReferenceCounted(false) }
+
+    fun acquire() {
+        cpu.acquire(MAX_CALL_MS)
+        wifi.acquire()
+    }
+
+    fun release() {
+        if (cpu.isHeld) cpu.release()
+        if (wifi.isHeld) wifi.release()
+    }
+
+    private companion object {
+        const val MAX_CALL_MS = 60 * 60 * 1000L // safety net if a call never ends
     }
 }

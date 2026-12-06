@@ -1,7 +1,9 @@
 package io.github.isatten.doorbellus.background
 
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+import android.telecom.DisconnectCause
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
@@ -23,24 +25,40 @@ class BackgroundRulesTest {
         EndReason.entries.forEach { assertEquals(CallAlert.Quiet, callAlert(CallState.Ended(it))) }
     }
 
-    @Test fun `cpu stays awake only while a call rings or goes on`() {
-        assertTrue(CallAlert.Ring("Door").keepsCpuAwake)
-        assertTrue(CallAlert.InCall("Door").keepsCpuAwake)
-        assertFalse(CallAlert.Quiet.keepsCpuAwake)
-    }
-
-    @Test fun `waiting is special use only`() {
+    @Test fun `waiting is special use only`() =
         assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Quiet, micGranted = true))
-        assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Ring("Door"), micGranted = true))
-    }
 
-    @Test fun `an answered call adds the microphone`() = assertEquals(
-        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_MICROPHONE,
+    @Test fun `ringing adds phone call but never the microphone`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL,
+        serviceTypes(CallAlert.Ring("Door"), micGranted = true),
+    )
+
+    @Test fun `an answered call adds phone call and the microphone`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL or FOREGROUND_SERVICE_TYPE_MICROPHONE,
         serviceTypes(CallAlert.InCall("Door"), micGranted = true),
     )
 
-    @Test fun `no microphone type without the permission`() =
-        assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.InCall("Door"), micGranted = false))
+    @Test fun `no microphone type without the permission`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL,
+        serviceTypes(CallAlert.InCall("Door"), micGranted = false),
+    )
+
+    @Test fun `telecom hears missed calls as missed`() =
+        assertEquals(DisconnectCause.MISSED, telecomDisconnectCause(CallState.Ended(EndReason.MISSED)))
+
+    @Test fun `telecom hears a call answered elsewhere as ended remotely`() =
+        assertEquals(DisconnectCause.REMOTE, telecomDisconnectCause(CallState.Ended(EndReason.ANSWERED_ELSEWHERE)))
+
+    @Test fun `telecom hears a hung up call as local`() =
+        assertEquals(DisconnectCause.LOCAL, telecomDisconnectCause(CallState.Ended(EndReason.HUNG_UP)))
+
+    @Test fun `telecom hears an already cleared call as local`() =
+        assertEquals(DisconnectCause.LOCAL, telecomDisconnectCause(CallState.Idle))
+
+    @Test fun `telecom only gets the causes it accepts`() {
+        val accepted = setOf(DisconnectCause.LOCAL, DisconnectCause.REMOTE, DisconnectCause.MISSED, DisconnectCause.REJECTED)
+        EndReason.entries.forEach { assertTrue(telecomDisconnectCause(CallState.Ended(it)) in accepted) }
+    }
 
     @Test fun `the service runs only with a complete sip account`() {
         assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002")))
