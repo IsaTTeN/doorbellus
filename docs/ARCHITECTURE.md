@@ -82,6 +82,30 @@ A verificar con el modelo y firmware reales:
 - Contras: batería, fabricantes que matan apps en segundo plano y escrutinio de
   Google Play sobre servicios `specialUse`.
 
+Implementado (diciembre 2026, paquete `background`):
+- `CallService`: tipo `specialUse` mientras espera; se añade `microphone` al
+  contestar para que el otro lado nos siga oyendo si se sale de la pantalla de
+  llamada. No es `phoneCall` porque Android 15+ no deja arrancar servicios
+  `phoneCall` ni `microphone` desde `BOOT_COMPLETED`, y Play solo los acepta
+  durante una llamada real.
+- El motor sigue siendo de `DoorBellusApp` (registra al cambiar los ajustes); el
+  servicio solo mantiene vivo el proceso, enseña las llamadas y renueva el registro.
+- Arranca desde la app, al encender el móvil y tras actualizar la app, solo si hay
+  cuenta SIP; se para al borrarla.
+- Llamada entrante: notificación `CallStyle` (Contestar / Rechazar) con
+  `fullScreenIntent` a `CallActivity`, la **única** pantalla que se ve sobre la de
+  bloqueo (los ajustes tienen contraseñas). Wake lock mientras suena o dura la llamada.
+- Con el móvil dormido (Doze) el temporizador de PJSIP no corre: una alarma
+  *while-idle* renueva el REGISTER cada 10 min y el registro dura 30 min.
+- La pantalla de inicio pide lo que falte: notificaciones, pantalla completa y
+  quitar la optimización de batería.
+- Siguiente paso: Telecom / `core-telecom` (`ConnectionService`) para la integración
+  con el sistema (Bluetooth, llamadas a la vez con el teléfono). No hace falta para
+  que suene ni para la pantalla de bloqueo.
+- Encaje del push (Fase 5): el `FirebaseMessagingService` solo tendría que arrancar
+  `CallService` al recibir el aviso (un push de prioridad alta permite arrancar un
+  servicio en primer plano); el registro, la notificación y la pantalla son los mismos.
+
 ### Fase 2: pasarela de push
 - Pieza pequeña en la red de casa: Asterisk la avisa cuando llama el portero y
   ella envía el push (FCM en Android, APNs/PushKit en iOS). Solo hace
