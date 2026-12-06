@@ -37,7 +37,10 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
    - [x] Vídeo H.264 de Asterisk tras contestar (solo recepción, cámara del móvil nunca
          abierta), con relevo RTSP → SIP al dibujarse la primera imagen. Probado por VPN:
          fluido, 720p. Tras NAT hay que enviar vídeo de relleno (barras de color).
-   - [ ] Relevo más rápido (~5 s hoy): intervalo de imágenes clave del portero = fps.
+   - [x] Relevo rápido: ~2 s de contestar a imagen SIP (4 s si toca esperar la imagen
+         clave; GOP del portero = 50 a 25 fps). Barras de relleno a 10 fps para que
+         Asterisk aprenda la dirección enseguida.
+   - [x] Estabilidad: 4 llamadas seguidas con vídeo y audio, sin cierres (2026-12-06).
    - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
          contestar el vídeo iba ~4 s por detrás del audio SIP: hace falta el paso 3.
 
