@@ -58,7 +58,6 @@ fun CallScreen(
     call: CallState,
     config: DoorbellConfig,
     sipVideoSize: VideoSize?,
-    hasSipVideo: Boolean,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onVideoRendered: () -> Unit,
     onAnswer: () -> Unit,
@@ -98,8 +97,7 @@ fun CallScreen(
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             // After answering, video comes by SIP with the audio (lip sync). Its view sits
-            // under the RTSP one, which is closed at once (frozen on its last picture, to
-            // free the bandwidth) and removed when the first SIP picture is drawn.
+            // under the RTSP one, which keeps playing until the first SIP picture is drawn.
             if (call is CallState.Active) {
                 val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: (16f / 9f)
                 SipVideo(
@@ -114,7 +112,6 @@ fun CallScreen(
                     url = config.rtspUrl(),
                     listen = config.listen && call is CallState.Incoming,
                     onStatus = {},
-                    frozen = call is CallState.Active && hasSipVideo,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

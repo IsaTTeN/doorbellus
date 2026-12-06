@@ -50,7 +50,6 @@ class MainActivity : ComponentActivity() {
                 val registration by app.engine.registration.collectAsStateWithLifecycle()
                 val call by app.engine.call.collectAsStateWithLifecycle()
                 val videoSize by app.engine.videoSize.collectAsStateWithLifecycle()
-                val hasSipVideo by app.engine.hasSipVideo.collectAsStateWithLifecycle()
                 var screen by remember { mutableStateOf(Screen.Home) }
                 val scope = rememberCoroutineScope()
 
@@ -65,7 +64,6 @@ class MainActivity : ComponentActivity() {
                         call = call,
                         config = cfg,
                         sipVideoSize = videoSize,
-                        hasSipVideo = hasSipVideo,
                         onVideoSurface = app.engine::setVideoSurface,
                         onVideoRendered = app.engine::videoRendered,
                         onAnswer = app.engine::answer,
