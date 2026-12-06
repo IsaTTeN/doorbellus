@@ -1,59 +1,115 @@
-# Cómo trabajamos en DoorBellus
+# How we work on DoorBellus
 
-Somos dos personas con el mismo portero. Estas reglas evitan que nos pisemos y que
-`main` se rompa.
+We are two people with the same doorbell. These rules keep us from stepping on
+each other and keep `main` working.
 
-## Primera vez
+**Language:** everything in the repository is written in **English**: issues,
+pull requests, commit messages, branch names, code comments and docs.
 
-1. Acepta la invitación de GitHub al repositorio (llega por correo).
-2. Clona el repositorio: en GitHub Desktop, *File → Clone repository* y elige
+## First time
+
+1. Accept the GitHub invitation to the repository (it arrives by email).
+2. Clone it: in GitHub Desktop, *File → Clone repository* and pick
    `IsaTTeN/doorbellus`.
-3. Para compilar necesitas JDK 17 y el SDK de Android (lo más fácil: instalar
-   Android Studio). Después:
+3. To build you need JDK 17 and the Android SDK (easiest: install Android
+   Studio). Then:
    ```bash
    ./gradlew assembleDebug
    ```
-   El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. No hace falta el
-   NDK: PJSIP ya va compilado en el repositorio.
-4. En tu Asterisk, crea una extensión para DoorBellus con `allow=ulaw`,
-   `allow=h264` y `direct_media=no` (ver README).
+   The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`. No NDK is
+   needed: PJSIP is already built and committed.
+4. On your Asterisk, create an extension for DoorBellus with `allow=ulaw`,
+   `allow=h264` and `direct_media=no` (see the README).
 
-## Cada tarea
+## Every task
 
-1. **Parte de lo último:** cambia a `main` y trae los cambios (*Fetch origin* →
-   *Pull origin* en GitHub Desktop).
-2. **Crea una rama** para la tarea (*Current branch → New branch*), con un nombre
-   claro: `servicio-primer-plano`, `fix-audio-bluetooth`…
-3. Trabaja y haz commits en esa rama.
-4. **Súbela** (*Publish branch*) y abre una **pull request** hacia `main`
-   (*Create Pull Request*). Explica qué cambia y cómo lo has probado.
-5. GitHub la compila solo. Si sale una ✗ roja, no compila: arréglalo antes.
-6. El otro la revisa y la prueba. El APK está en la PR: *Checks → Build →
-   Artifacts*.
-7. Se fusiona en GitHub (*Squash and merge*) y se borra la rama.
+1. **Issue first.** Find or open an issue for the task (*Issues → New issue*,
+   pick a template) and assign it to yourself, so we never do the same thing
+   twice.
+2. **Start from the latest code:** switch to `main` and get the changes
+   (*Fetch origin* → *Pull origin* in GitHub Desktop).
+3. **Create a branch** for the task (*Current branch → New branch*), named
+   `<type>/<short-description>`, for example `feat/foreground-service` or
+   `fix/bluetooth-audio` (types below).
+4. Work and commit on that branch, with
+   [Conventional Commits](#commit-messages-conventional-commits) messages.
+5. **Push it** (*Publish branch*) and open a **pull request** to `main`
+   (*Create Pull Request*). Give it a Conventional Commits title, and in the
+   description write `Closes #<issue number>` plus how you tested it.
+6. GitHub builds it automatically. A red ✗ means it does not build: fix it
+   first.
+7. The other person reviews and tests it. The APK is in the pull request:
+   *Checks → Build → Artifacts*.
+8. Merge it on GitHub (*Squash and merge*) and delete the branch. The issue
+   closes by itself.
+9. Back in GitHub Desktop: switch to `main` and *Pull origin*.
 
-Consejos:
-- Ramas **cortas** (pocos días). Cuanto más vive una rama, más conflictos.
-- Antes de empezar algo, mira o crea un **Issue** y asígnatelo, para no hacer los
-  dos lo mismo.
-- Si GitHub dice que tu rama está desactualizada, actualízala desde `main`
-  (*Branch → Update from main* en GitHub Desktop).
+Tips:
+- Keep branches **short** (a few days). The longer a branch lives, the more
+  conflicts.
+- If GitHub says your branch is out of date, update it from `main`
+  (*Branch → Update from main* in GitHub Desktop).
+- To fix the issue number or text of a pull request after creating it: on the
+  web, *··· → Edit* on the description.
 
-## Lo que nunca se sube
+## Commit messages (Conventional Commits)
 
-- Contraseñas, IP, extensiones o números de serie de tu casa: van en los Ajustes
-  de la app en tu móvil, no en el código.
-- La clave de firma de Google Play (`keystore.properties`, `*.jks`): solo la
-  tiene el dueño del proyecto.
-- `app/debug.keystore` **sí** está en el repositorio a propósito: es la clave de
-  pruebas compartida, para que un APK de prueba de cualquiera de los dos se
-  instale encima de otro sin desinstalar. No sirve para Google Play.
+We follow [Conventional Commits 1.0](https://www.conventionalcommits.org/):
 
-## Pruebas y registros
+```
+<type>(<optional scope>): <short summary in the imperative, lower case, no period>
 
-Para ver qué pasa en el móvil durante una llamada (depuración USB activada):
+<optional body: what and why, wrapped at ~72 characters>
+
+<optional footer: Closes #12, BREAKING CHANGE: ...>
+```
+
+Types:
+
+| Type | Use it for |
+|---|---|
+| `feat` | a new feature for the user |
+| `fix` | a bug fix |
+| `docs` | documentation only |
+| `refactor` | code change that neither fixes a bug nor adds a feature |
+| `perf` | faster or lighter, same behaviour |
+| `test` | tests only |
+| `build` | Gradle, dependencies, PJSIP build |
+| `ci` | GitHub Actions |
+| `chore` | anything else (cleanup, tooling) |
+
+Scopes (optional, pick the part of the app): `sip`, `video`, `call`, `ui`,
+`settings`, `door`, `pjsip`, `release`.
+
+Examples:
+```
+feat(call): record calls to a user-chosen folder
+fix(sip): re-register when returning to the app
+docs(settings): explain RTSP user and the listen switch
+build: update AGP to 9.2.2
+```
+
+**Pull request titles use the same format.** With *Squash and merge*, the
+whole pull request becomes one commit on `main` whose message is the pull
+request title, so the title is what stays in the history. Commits inside a
+branch can be less tidy.
+
+## Never commit
+
+- Passwords, IPs, extensions or serial numbers from your home: they go in the
+  app's Settings on your phone, not in the code, nor in issues or logs you
+  paste (edit them out first).
+- The Google Play signing key (`keystore.properties`, `*.jks`): only the
+  project owner has it.
+- `app/debug.keystore` **is** in the repository on purpose: it is the shared
+  test key, so a test APK from either of us installs over the other's without
+  uninstalling. It is useless for Google Play.
+
+## Testing and logs
+
+To see what happens on the phone during a call (USB debugging enabled):
 ```bash
 adb logcat -s DoorBellus PJSIP
 ```
-Lo aprendido sobre el portero (tiempos, fallos y sus causas) va en
-[docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md), para que lo tengamos los dos.
+What we learn about the doorbell (timings, failures and their causes) goes in
+[docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md), so we both have it.

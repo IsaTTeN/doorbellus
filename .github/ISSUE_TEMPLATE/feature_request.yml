@@ -1,0 +1,23 @@
+name: Feature or improvement
+description: A new feature, or a change to how something works or reads.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please write in English. Check docs/ROADMAP.md first, it may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should the app do? Texts, screens, settings.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Other doorbells or PBXs it affects, alternatives, links.

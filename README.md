@@ -88,7 +88,7 @@ project root; it is never committed.
 - [Architecture and technical decisions](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Doorbell notes: Dahua VTO](docs/DOORBELL-DAHUA.md)
-- [How we work (contributing, in Spanish)](CONTRIBUTING.md)
+- [How we work (contributing)](CONTRIBUTING.md)
 
 ## License
 

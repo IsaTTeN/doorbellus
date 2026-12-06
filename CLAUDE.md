@@ -30,6 +30,12 @@ Lee antes de trabajar:
   Si al empezar estás en `main` con cambios, muévelos a una rama nueva.
 - Una rama por tarea, corta; se fusiona por pull request. GitHub Actions compila
   cada PR y deja el APK de depuración como artefacto.
+- **Todo lo del repositorio en inglés** (issues, PR, commits, ramas, comentarios,
+  docs nuevas), aunque con el usuario se hable en español.
+- **Conventional Commits** en commits y títulos de PR (`feat(call): ...`,
+  `fix(sip): ...`, `docs: ...`); tipos y ámbitos en CONTRIBUTING.md. Ramas
+  `<tipo>/<descripcion>`. La PR lleva `Closes #N`; se fusiona con *Squash and
+  merge*, así que el título de la PR es el mensaje final en `main`.
 
 ## Decisiones fijadas (no re-litigar sin motivo nuevo)
 - Kotlin + Jetpack Compose + Material 3.

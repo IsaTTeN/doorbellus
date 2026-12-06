@@ -1,0 +1,46 @@
+name: Bug report
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. Never paste passwords, IPs, extensions or serial numbers: replace them with `xxx`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: App build
+      description: Commit, pull request number or "main of <date>".
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: e.g. OPPO CPH2791, Android 17
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options:
+        - Home Wi-Fi (same LAN as the doorbell)
+        - VPN from outside
+        - Mobile data without VPN
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `adb logcat -s DoorBellus PJSIP` around the problem, with private data removed.
+      render: text
