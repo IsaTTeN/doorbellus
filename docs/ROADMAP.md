@@ -54,8 +54,12 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
 - [ ] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
       (contestada aquí / en otro teléfono / perdida).
-- [ ] Grabación de cada llamada, desde que suena hasta que se cuelga, en MP4 sin
-      recodificar (flujo RTSP: vídeo + audio del portero; la voz de casa no se graba).
+- [ ] Grabación de cada llamada, desde que suena hasta que se cuelga, en un MP4:
+      - Mientras suena (y llamadas perdidas): vídeo + audio del portero por RTSP.
+      - Tras contestar: vídeo SIP (recodificado con el codificador del móvil) y
+        **las dos voces** mezcladas en el puente de audio de PJSIP, como hace
+        Wadophone (liblinphone `call.startRecording()`, MKV, solo desde que contesta).
+      - Paso intermedio posible: grabar solo desde que se contesta.
       - Carpeta elegida por el usuario (selector de carpetas de Android).
       - Reproducir la grabación al tocar la entrada del historial.
       - Borrado automático pasados N días.
