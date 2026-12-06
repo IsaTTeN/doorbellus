@@ -52,12 +52,20 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Integración con Telecom / `ConnectionService`.
 - [ ] Configuración de uno o varios porteros (cuenta SIP, extensión, método de apertura).
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
-- [ ] Historial de llamadas con foto (`snapshot.cgi`).
+- [ ] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
+      (contestada aquí / en otro teléfono / perdida).
+- [ ] Grabación de cada llamada, desde que suena hasta que se cuelga, en MP4 sin
+      recodificar (flujo RTSP: vídeo + audio del portero; la voz de casa no se graba).
+      - Carpeta elegida por el usuario (selector de carpetas de Android).
+      - Reproducir la grabación al tocar la entrada del historial.
+      - Borrado automático pasados N días.
+      - Medir: ¿720p o flujo secundario? (RTSP 720p + SIP 720p se atascan por VPN).
+      - Depende del servicio en primer plano: solo se graba si la app está en marcha.
 - [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
 - [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play
-- [ ] Ficha de Play, capturas, política de privacidad.
+- [ ] Ficha de Play, capturas, política de privacidad (incluir grabaciones e historial).
 - [ ] Justificación del servicio en primer plano y de los permisos.
 - [ ] Instrucciones de acceso para revisores (Google necesitará poder probarla).
 
@@ -66,6 +74,7 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Vídeo H.265 (RTSP primero; SIP si portero, Asterisk y PJSIP lo permiten).
 - [ ] Pasarela de push (FCM) en la red de casa.
 - [ ] Notificación "Han llamado" con foto aunque estés fuera de casa.
+- [ ] Grabación en casa (pasarela) para no perder visitas con todos los móviles apagados.
 
 ## Fase 5: iPhone
 - [ ] PushKit + CallKit usando la misma pasarela de push (APNs).
