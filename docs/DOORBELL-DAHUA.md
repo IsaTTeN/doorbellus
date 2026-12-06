@@ -49,16 +49,28 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
   never learns where to send the door's video: the SDP address is the phone's
   private LAN address, unreachable from Asterisk. Audio worked only because the
   phone sends microphone audio. DoorBellus sends PJSIP's colour-bar generator
-  (never the camera) at 176x144, 2 fps, ~5 kbps actual. Linphone does the same
-  with its static picture, which is why Wadophone worked.
+  (never the camera) at 352x288, 10 fps, ~5-7 kbps actual. Linphone does the
+  same with its static picture, which is why Wadophone worked. At 2 fps Asterisk's
+  strictrtp probation took ~2 s and the key frame asked for on answer was lost.
 - SIP video from the door station: H.264 1280x720, 25 fps, ~1 Mbps.
 - PJSIP's decoded-picture buffer is sized from the codec's `decFmt` (352x288 by
   default): with 720p ~22 of 25 frames/s failed ("frame too short") until it
   was raised to 1920x1080.
-- Answer → first SIP picture ~5 s: ~1 s media set-up, then **~4 s waiting for a
-  key frame**. Two SIP INFO `picture_fast_update` (Asterisk answers 200) did not
-  bring one sooner: the door station seems to ignore them and send the next
-  scheduled key frame. Fix on the device: main-stream I-frame interval = fps.
+- **Key frames were truncated** (fixed 2026-12-06, PR #15): PJSIP sizes the array
+  that collects the RTP packets of each *incoming* frame from the *encoder*
+  format (w*h*4 bytes, capped at `PJMEDIA_MAX_VIDEO_ENC_FRAME_SIZE`, divided by
+  `PJMEDIA_MAX_MRU` = 2000, doubled). With the 176x144 filler the limit was 100
+  packets, and the door station's 720p key frames are 85-120 packets (more with
+  motion): "Discarding N frames because array is full!", frozen or laggy picture
+  until the next good key frame. Now: 352x288 filler and a 512 KiB cap in
+  `third_party/pjsip/config_site.h` = ~404 packets. Found on a Pixel 9 Pro XL,
+  where it looked like a slow software decoder (issue #10); the OPPO had it too
+  (key frames of 101-104 packets).
+- Answer → first SIP picture: ~2 s (up to ~4 s when the next key frame is far).
+  The door station's GOP is 50 at 25 fps (one key frame every 2 s). SIP INFO
+  `picture_fast_update` is sent on answer and again at 1 s and 2 s; Asterisk
+  answers 200 but the door station seems to ignore it and send the next
+  scheduled key frame.
 - A call originated from the Asterisk CLI (`channel originate PJSIP/7010 ...`)
   carries **no video** (audio-only offer). To test video without pressing the
   button use a call file with `Codecs: ulaw,h264`.
