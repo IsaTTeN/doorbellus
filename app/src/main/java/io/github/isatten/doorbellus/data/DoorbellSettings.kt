@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -49,7 +50,9 @@ private val Context.dataStore by preferencesDataStore(name = "doorbell")
 
 // TODO(before release): encrypt the passwords with an Android Keystore key.
 // Today they sit in the app's private storage (no backup: allowBackup=false).
-class DoorbellSettings(private val context: Context) {
+class DoorbellSettings(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.dataStore)
+
     private object Keys {
         val host = stringPreferencesKey("host")
         val username = stringPreferencesKey("username")
@@ -62,10 +65,10 @@ class DoorbellSettings(private val context: Context) {
         val dtmfCode = stringPreferencesKey("dtmf_code")
     }
 
-    val config: Flow<DoorbellConfig> = context.dataStore.data.map { it.toConfig() }
+    val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
 
     suspend fun save(config: DoorbellConfig) {
-        context.dataStore.edit {
+        store.edit {
             it[Keys.host] = config.host.trim()
             it[Keys.username] = config.username.trim()
             it[Keys.password] = config.password
