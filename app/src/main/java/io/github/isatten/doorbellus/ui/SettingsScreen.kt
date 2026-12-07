@@ -31,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
@@ -144,9 +147,16 @@ private fun SecretField(
             keyboardType = if (keyboard == KeyboardType.Text) KeyboardType.Password else keyboard,
             autoCorrectEnabled = false,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        // The secure field gives its real text to accessibility services even when
+        // hidden and "speak passwords" is off (#21). Expose dots instead while hidden,
+        // as Android's own password fields do; the field stays marked as a password.
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { if (!revealed) editableText = AnnotatedString(MASK.repeat(state.text.length)) },
     )
 }
+
+private const val MASK = "\u2022"
 
 /** Short explanation under a section title or a switch. */
 @Composable
