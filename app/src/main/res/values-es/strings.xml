@@ -35,6 +35,7 @@
     <string name="channel_service">Esperando al portero</string>
     <string name="channel_service_help">Mantiene la línea conectada para que el portero suene con la app cerrada. Puedes ocultarla.</string>
     <string name="channel_calls">Llamadas del portero</string>
+    <string name="channel_ongoing">Llamada del portero en curso</string>
     <string name="service_ready">Esperando al portero</string>
     <string name="ringing">Llama %1$s</string>
     <string name="in_call">En llamada con %1$s</string>

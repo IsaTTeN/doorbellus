@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +22,9 @@ import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
  */
 class CallActivity : ComponentActivity() {
     private val app get() = application as DoorBellusApp
+
+    /** Answer tapped on the notification: done in onResume, once this screen is visible. */
+    private var pendingAnswer: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,8 +50,8 @@ class CallActivity : ComponentActivity() {
                     onVideoRendered = app.engine::videoRendered,
                     onAnswer = { call.callId?.let(app.engine::answer) },
                     onHangUp = { call.callId?.let(app.engine::hangUp) },
-                    onOpenDoor = { app.engine.sendDtmf(cfg.dtmfCode) },
-                    onEndedShown = app.engine::acknowledgeEnded,
+                    onOpenDoor = { call.callId?.let { app.engine.sendDtmf(it, cfg.dtmfCode) } },
+                    onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
                 )
             }
         }
@@ -58,11 +62,18 @@ class CallActivity : ComponentActivity() {
         handle(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Answer only now: visible, the app may use the microphone (Android 17 silences a
+        // call answered from the background, e.g. right after a restart).
+        pendingAnswer?.let(app.engine::answer) // ignored if that call is over
+        pendingAnswer = null
+    }
+
     /** "Answer" on the call notification opens this screen and answers that call (once). */
     private fun handle(intent: Intent?) {
         if (intent?.action != ACTION_ANSWER) return
-        val callId = intent.getLongExtra(EXTRA_CALL_ID, -1)
-        if (callId >= 0) app.engine.answer(callId) // ignored if that call is over
+        pendingAnswer = intent.getLongExtra(EXTRA_CALL_ID, -1).takeIf { it >= 0 }
         setIntent(Intent(intent).setAction(Intent.ACTION_VIEW))
     }
 
@@ -74,7 +85,13 @@ class CallActivity : ComponentActivity() {
         fun intent(context: Context, callId: Long? = null, answer: Boolean = false): Intent =
             Intent(context, CallActivity::class.java)
                 .setAction(if (answer) ACTION_ANSWER else Intent.ACTION_VIEW)
-                .apply { if (callId != null) putExtra(EXTRA_CALL_ID, callId) }
+                .apply {
+                    if (callId != null) {
+                        putExtra(EXTRA_CALL_ID, callId)
+                        // Part of the PendingIntent's identity: one per call and action.
+                        data = Uri.parse("doorbellus://call/$callId/${if (answer) "answer" else "show"}")
+                    }
+                }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

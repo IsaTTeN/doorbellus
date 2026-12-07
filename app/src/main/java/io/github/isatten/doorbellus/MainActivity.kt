@@ -56,14 +56,15 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as DoorBellusApp
     private var issues by mutableStateOf(emptyList<BackgroundIssue>())
 
+    /** Local network access last time we looked; null before the first look. */
+    private var localNetworkGranted: Boolean? = null
+
     /** The "Allow" button of the local network card: ask again, or settings once Android won't. */
     private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            app.engine.refresh(networkChanged = true) // register now, the socket was blocked
-        } else if (!shouldShowRequestPermissionRationale(LOCAL_NETWORK)) {
+        if (!granted && !shouldShowRequestPermissionRationale(LOCAL_NETWORK)) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
-        issues = currentIssues()
+        updateIssues()
     }
 
     override fun onStart() {
@@ -74,7 +75,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        issues = currentIssues() // the user may come back from the system settings
+        updateIssues() // the user may come back from the system settings
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,10 +112,7 @@ class MainActivity : ComponentActivity() {
 
                 val permissions = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
-                ) { result ->
-                    if (result[LOCAL_NETWORK] == true) app.engine.refresh(networkChanged = true)
-                    issues = currentIssues()
-                }
+                ) { updateIssues() }
                 LaunchedEffect(Unit) { permissions.launch(runtimePermissions()) }
 
                 // The call screen takes over: close the live view (it holds its own RTSP stream).
@@ -158,9 +156,20 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
 
-    private fun currentIssues(): List<BackgroundIssue> = backgroundIssues(
-        localNetworkAllowed = Build.VERSION.SDK_INT < ANDROID_17 ||
-            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED,
+    /**
+     * Rechecks what blocks background calls. When local network access has just been granted
+     * (dialog or system settings), registers again at once: until now every packet was refused.
+     */
+    private fun updateIssues() {
+        val granted = Build.VERSION.SDK_INT < ANDROID_17 ||
+            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+        if (localNetworkGranted == false && granted) app.engine.refresh(networkChanged = true)
+        localNetworkGranted = granted
+        issues = currentIssues(granted)
+    }
+
+    private fun currentIssues(localNetworkAllowed: Boolean): List<BackgroundIssue> = backgroundIssues(
+        localNetworkAllowed = localNetworkAllowed,
         notificationsAllowed = NotificationManagerCompat.from(this).areNotificationsEnabled() &&
             !CallNotifications(this).callsChannelBlocked(),
         fullScreenAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||

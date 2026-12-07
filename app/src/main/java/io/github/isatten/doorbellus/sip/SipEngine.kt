@@ -51,10 +51,11 @@ interface SipEngine {
 
     /** Decline call [callId] while ringing, or end it once answered (ignored if not current). */
     fun hangUp(callId: Long)
-    fun sendDtmf(digits: String)
+    /** Sends the door code in call [callId]; groups still pending are dropped if it ends. */
+    fun sendDtmf(callId: Long, digits: String)
 
-    /** Back to [CallState.Idle] once the UI has shown the [CallState.Ended] state. */
-    fun acknowledgeEnded()
+    /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
+    fun acknowledgeEnded(callId: Long)
 }
 
 data class VideoSize(val width: Int, val height: Int)

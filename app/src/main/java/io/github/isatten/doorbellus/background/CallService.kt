@@ -68,7 +68,7 @@ class CallService : Service() {
             app.engine.call.collectLatest {
                 if (it is CallState.Ended) {
                     delay(ENDED_SHOWN_MS)
-                    if (app.engine.call.value == it) app.engine.acknowledgeEnded() // still that call
+                    app.engine.acknowledgeEnded(it.id) // only that call's end
                 }
             }
         }

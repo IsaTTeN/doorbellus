@@ -62,10 +62,10 @@ internal fun firstVideoSize(width: Int, height: Int): VideoSize =
     if (width > 0 && height > 0) VideoSize(width, height) else VideoSize(16, 9)
 
 /**
- * [CallState.Ended] -> [CallState.Idle], once the UI has shown it. Any other state is
- * left alone, also a new call that arrived in between (compare-and-set).
+ * [CallState.Ended] of call [callId] -> [CallState.Idle], once it was shown. Any other
+ * state is left alone, also a new call that arrived (or ended) in between (compare-and-set).
  */
-internal fun MutableStateFlow<CallState>.acknowledgeEnded() {
+internal fun MutableStateFlow<CallState>.acknowledgeEnded(callId: Long) {
     val ended = value
-    if (ended is CallState.Ended) compareAndSet(ended, CallState.Idle)
+    if (ended is CallState.Ended && ended.id == callId) compareAndSet(ended, CallState.Idle)
 }

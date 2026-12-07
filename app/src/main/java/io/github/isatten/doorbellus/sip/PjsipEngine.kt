@@ -70,7 +70,9 @@ class PjsipEngine(context: Context) : SipEngine {
     private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
     private var account: DoorAccount? = null
     private var current: DoorCall? = null
-    private var lastCallId = 0L
+    // Starts from the clock so ids never repeat across process restarts either: a call
+    // notification left over from a killed process must not match a new call.
+    private var lastCallId = System.currentTimeMillis()
     private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
     private var surface: Surface? = null // where the UI wants it drawn
     private var fillerDevice = -1 // colour bars we send so the server learns our video address
@@ -124,9 +126,12 @@ class PjsipEngine(context: Context) : SipEngine {
      * Sends the door code. A comma is a pause, as in Wadophone: "1,2,3" sends 1, waits
      * [DTMF_PAUSE_MS], sends 2, and so on. Some door stations miss digits sent back to back.
      */
-    override fun sendDtmf(digits: String) {
+    override fun sendDtmf(callId: Long, digits: String) {
         dtmfGroups(digits).forEachIndexed { i, group ->
-            val send = { if (_call.value is CallState.Active) current?.dialDtmf(group) }
+            val send = {
+                val call = current?.takeIf { it.id == callId }
+                if (call != null && _call.value is CallState.Active) call.dialDtmf(group)
+            }
             if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
         }
     }
@@ -152,7 +157,7 @@ class PjsipEngine(context: Context) : SipEngine {
         _videoSize.value = firstVideoSize(w, h)
     }
 
-    override fun acknowledgeEnded() = _call.acknowledgeEnded()
+    override fun acknowledgeEnded(callId: Long) = _call.acknowledgeEnded(callId)
 
     // ---- pjsip thread -------------------------------------------------------
 
@@ -327,18 +332,25 @@ class PjsipEngine(context: Context) : SipEngine {
             }
             // First thing: the phone may have woken up just for this INVITE and would fall
             // asleep again before it rings. The ringtone is the notification's (CallService).
-            awake.acquire()
+            var call: DoorCall? = null
             try {
-                val call = DoorCall(this, ep, prm.callId, ++lastCallId)
+                awake.acquire()
+                call = DoorCall(this, ep, prm.callId, ++lastCallId)
                 current = call
-                _call.value = CallState.Incoming(displayName(call.info.remoteUri), call.id)
-                // 180 without SDP: ringing, no media yet.
+                // 180 without SDP: ringing, no media yet. Sent before telling the app, so a
+                // failure here never shows a call.
                 call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
+                _call.value = CallState.Incoming(displayName(call.info.remoteUri), call.id)
             } catch (e: Exception) {
                 Log.e(TAG, "Incoming call setup failed", e)
                 current = null
                 awake.release()
-                _call.value = CallState.Idle
+                // End the half-set-up call now; its DISCONNECTED is ignored (not current).
+                try {
+                    call?.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_INTERNAL_SERVER_ERROR })
+                } catch (e2: Exception) {
+                    Log.w(TAG, "Could not end the failed call", e2)
+                }
             }
         }
     }
@@ -364,15 +376,13 @@ class PjsipEngine(context: Context) : SipEngine {
                 pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
                     current = null
-                    try {
-                        audio.end()
-                        endVideo()
-                    } finally {
-                        awake.release()
-                    }
-                    val wasRinging = _call.value is CallState.Incoming
-                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason), id)
                     post { delete() } // never delete inside its own callback
+                    val wasRinging = _call.value is CallState.Incoming
+                    // Each step on its own: a failing one must not skip the rest.
+                    runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
+                    runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
+                    awake.release()
+                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason), id)
                 }
             }
         }
@@ -383,6 +393,7 @@ class PjsipEngine(context: Context) : SipEngine {
          * on 2 of 4 calls).
          */
         override fun onCallMediaState(prm: OnCallMediaStateParam) {
+            if (current !== this) return // a call turned away as busy has no media of ours
             try {
                 startVideo()
             } catch (e: Exception) {
@@ -456,6 +467,7 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
+            if (current !== this) return
             try {
                 startVideo()
             } catch (e: Exception) {
@@ -504,12 +516,13 @@ private class CallLocks(context: Context) {
 
     fun acquire() {
         cpu.acquire(MAX_CALL_MS)
-        wifi.acquire()
+        // Best effort: the call works without it.
+        runCatching { wifi.acquire() }.onFailure { Log.w("DoorBellus", "No Wi-Fi lock", it) }
     }
 
     fun release() {
-        if (cpu.isHeld) cpu.release()
-        if (wifi.isHeld) wifi.release()
+        runCatching { if (cpu.isHeld) cpu.release() }
+        runCatching { if (wifi.isHeld) wifi.release() }
     }
 
     private companion object {

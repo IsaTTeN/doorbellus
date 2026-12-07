@@ -159,26 +159,26 @@ class AcknowledgeEndedTest {
     @Test fun `ended goes back to idle`() {
         for (reason in EndReason.entries) {
             val call = MutableStateFlow<CallState>(CallState.Ended(reason))
-            call.acknowledgeEnded()
+            call.acknowledgeEnded(0)
             assertEquals(CallState.Idle, call.value)
         }
     }
 
     @Test fun `idle stays idle`() {
         val call = MutableStateFlow<CallState>(CallState.Idle)
-        call.acknowledgeEnded()
+        call.acknowledgeEnded(0)
         assertEquals(CallState.Idle, call.value)
     }
 
     @Test fun `a ringing call is not dropped`() {
         val call = MutableStateFlow<CallState>(CallState.Incoming("Doorbell"))
-        call.acknowledgeEnded()
+        call.acknowledgeEnded(0)
         assertEquals(CallState.Incoming("Doorbell"), call.value)
     }
 
     @Test fun `an answered call is not dropped`() {
         val call = MutableStateFlow<CallState>(CallState.Active("Doorbell"))
-        call.acknowledgeEnded()
+        call.acknowledgeEnded(0)
         assertEquals(CallState.Active("Doorbell"), call.value)
     }
 
@@ -190,14 +190,22 @@ class AcknowledgeEndedTest {
                 get() = real.value.also { real.value = CallState.Incoming("Doorbell") }
                 set(v) { real.value = v }
         }
-        racing.acknowledgeEnded()
+        racing.acknowledgeEnded(0)
         assertEquals(CallState.Incoming("Doorbell"), real.value)
+    }
+
+    @Test fun `only the end of that call is cleared`() {
+        val call = MutableStateFlow<CallState>(CallState.Ended(EndReason.MISSED, 2))
+        call.acknowledgeEnded(1) // the screen of call 1 finished showing it, call 2 ended since
+        assertEquals(CallState.Ended(EndReason.MISSED, 2), call.value)
+        call.acknowledgeEnded(2)
+        assertEquals(CallState.Idle, call.value)
     }
 
     @Test fun `acknowledging twice is harmless`() {
         val call = MutableStateFlow<CallState>(CallState.Ended(EndReason.MISSED))
-        call.acknowledgeEnded()
-        call.acknowledgeEnded()
+        call.acknowledgeEnded(0)
+        call.acknowledgeEnded(0)
         assertEquals(CallState.Idle, call.value)
     }
 }

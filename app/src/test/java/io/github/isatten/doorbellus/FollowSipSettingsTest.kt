@@ -28,8 +28,8 @@ private class FakeSipEngine : SipEngine {
     override fun renewRegistration() = Unit
     override fun answer(callId: Long) = Unit
     override fun hangUp(callId: Long) = Unit
-    override fun sendDtmf(digits: String) = Unit
-    override fun acknowledgeEnded() = Unit
+    override fun sendDtmf(callId: Long, digits: String) = Unit
+    override fun acknowledgeEnded(callId: Long) = Unit
 }
 
 class FollowSipSettingsTest {

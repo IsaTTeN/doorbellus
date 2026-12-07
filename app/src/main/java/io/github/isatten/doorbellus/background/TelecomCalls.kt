@@ -11,8 +11,9 @@ import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -36,15 +37,23 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
             Log.w(TAG, "Telecom not available: calls work without it", e)
             return
         }
-        // One Telecom call per doorbell call, bound to its id: a new one only once the
-        // previous one is over (the engine rings one call at a time).
-        engine.call.filter { it is CallState.Incoming }.collect { mirror(it as CallState.Incoming) }
+        // One Telecom call per doorbell call, bound to its id, one at a time (as the engine).
+        // A live call is picked up even if already answered: one that arrived while Telecom
+        // was still closing the previous one.
+        engine.call
+            .filter { it.isLive }
+            .distinctUntilChangedBy { it.callId }
+            .collect { mirror(it) }
     }
 
-    /** Adds the ringing call to Telecom and follows it until it ends. Returns when it is over. */
-    private suspend fun mirror(incoming: CallState.Incoming) {
-        val from = incoming.from
-        val id = incoming.id
+    /** Adds the live call to Telecom and follows it until it ends. Returns when it is over. */
+    private suspend fun mirror(live: CallState) {
+        val id = live.callId ?: return
+        val from = when (live) {
+            is CallState.Incoming -> live.from
+            is CallState.Active -> live.from
+            else -> return
+        }
         val attributes = CallAttributesCompat(
             displayName = from,
             address = Uri.fromParts("sip", from, null),
@@ -74,16 +83,18 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
             ) {
                 Log.i(TAG, "Telecom: call added ($from)")
                 launch {
+                    var last: CallState = live
                     engine.call
-                        .takeWhile { it.callId == id && (it is CallState.Incoming || it is CallState.Active) }
+                        .transformWhile { emit(it); it.callId == id && it.isLive }
                         .collect {
-                            if (it is CallState.Active && !answeredBySystem) {
+                            last = it
+                            if (it is CallState.Active && it.id == id && !answeredBySystem) {
                                 answeredBySystem = true // tell Telecom only once
                                 log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
                             }
                         }
-                    // The call ended (or was already over when Telecom took it).
-                    val cause = engine.call.value.let { if (it.callId == id) telecomDisconnectCause(it) else DisconnectCause.LOCAL }
+                    // How it ended, if we saw its end (a newer call may have replaced it).
+                    val cause = if (last.callId == id) telecomDisconnectCause(last) else DisconnectCause.LOCAL
                     log("disconnect", disconnect(DisconnectCause(cause)))
                 }
             }
@@ -102,3 +113,6 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
         const val TAG = "DoorBellus"
     }
 }
+
+/** Ringing or answered. */
+private val CallState.isLive: Boolean get() = this is CallState.Incoming || this is CallState.Active

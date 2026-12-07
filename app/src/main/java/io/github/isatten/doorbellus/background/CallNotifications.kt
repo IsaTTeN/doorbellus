@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import io.github.isatten.doorbellus.CallActivity
@@ -21,9 +22,10 @@ import io.github.isatten.doorbellus.sip.RegistrationState
  *   becomes the ongoing call (with Hang up) while a call is answered, and
  * - the incoming call, full screen over the lock screen.
  *
- * The ringtone is the incoming call channel's sound, repeated until the notification goes
- * (FLAG_INSISTENT). The system plays it: since Android 17 an app's own playback from a
- * background service (e.g. started at boot) is silenced unless it has while-in-use access.
+ * The ringtone is the incoming call channel's sound, repeated (FLAG_INSISTENT) until the
+ * notification goes or the user opens the notification shade. The system plays it: since
+ * Android 17 an app's own playback from a background service (e.g. started at boot) is
+ * silenced unless it has while-in-use access.
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -46,6 +48,14 @@ internal class CallNotifications(private val context: Context) {
                 )
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 800, 800)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
+        // Answered calls: a channel of their own that never rings nor pops up again.
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
@@ -79,13 +89,13 @@ internal class CallNotifications(private val context: Context) {
     }
 
     private fun ongoing(alert: CallAlert.InCall): Notification =
-        NotificationCompat.Builder(context, CHANNEL_CALLS)
+        NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.in_call, alert.from))
             .setStyle(NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId)))
             .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
             .setOngoing(true)
-            .setSilent(true) // same channel as the ringing call, but this one never rings
+            .setSilent(true)
             .setUsesChronometer(true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -119,20 +129,23 @@ internal class CallNotifications(private val context: Context) {
 
     private fun caller(name: String) = Person.Builder().setName(name).setImportant(true).build()
 
-    /**
-     * Each call gets its own PendingIntents (request code from the call id): one tapped on a
-     * stale notification still names its own call, and the engine ignores it.
+    /*
+     * Each call gets its own PendingIntents: the call id is in the intent's data, part of a
+     * PendingIntent's identity, so one tapped on a stale notification still names its own
+     * call (and the engine ignores it), never the next caller.
      */
     private fun callScreen(callId: Long, request: Int, answer: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
-            context, requestCode(callId, request),
+            context, request,
             CallActivity.intent(context, callId, answer),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
     private fun hangUp(callId: Long): PendingIntent = PendingIntent.getBroadcast(
-        context, requestCode(callId, REQUEST_HANG_UP),
-        Intent(context, HangUpReceiver::class.java).putExtra(HangUpReceiver.EXTRA_CALL_ID, callId),
+        context, REQUEST_HANG_UP,
+        Intent(context, HangUpReceiver::class.java)
+            .setData(Uri.parse("doorbellus://call/$callId/hangup"))
+            .putExtra(HangUpReceiver.EXTRA_CALL_ID, callId),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -142,13 +155,12 @@ internal class CallNotifications(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun requestCode(callId: Long, request: Int): Int = (callId % 100_000).toInt() * 10 + request
-
     companion object {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
         private const val CHANNEL_SERVICE = "service"
         private const val CHANNEL_CALLS = "calls"
+        private const val CHANNEL_ONGOING = "ongoing"
         private const val REQUEST_OPEN = 0
         private const val REQUEST_SHOW = 1
         private const val REQUEST_FULL_SCREEN = 2

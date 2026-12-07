@@ -96,7 +96,10 @@ Implementado (diciembre 2026, paquete `background`):
 - Llamada entrante: notificación `CallStyle` (Contestar / Rechazar) con
   `fullScreenIntent` a `CallActivity`, la **única** pantalla que se ve sobre la de
   bloqueo (los ajustes tienen contraseñas). Contestada, la notificación del servicio
-  pasa a ser la de llamada en curso (`CallStyle` con Colgar).
+  pasa a ser la de llamada en curso (`CallStyle` con Colgar, canal propio sin sonido).
+  El "Contestar" de la notificación se ejecuta al mostrarse la pantalla de llamada
+  (`onResume`), no antes: así la app puede usar el micrófono aunque arrancara en segundo
+  plano.
 - **El timbre es el sonido del canal de llamadas** (tono del móvil, repetido con
   `FLAG_INSISTENT`), no lo reproduce la app: desde Android 17 el audio de un servicio
   sin permiso "mientras se usa" (p. ej. arrancado al encender el móvil) se silencia.
