@@ -48,9 +48,14 @@ class KeepAliveReceiver : BroadcastReceiver() {
     }
 }
 
-/** "Decline" on the call notification. */
-class DeclineReceiver : BroadcastReceiver() {
+/** "Decline" or "Hang up" on a call notification: only for the call it was shown for. */
+class HangUpReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        (context.applicationContext as DoorBellusApp).engine.hangUp()
+        val callId = intent.getLongExtra(EXTRA_CALL_ID, -1)
+        if (callId >= 0) (context.applicationContext as DoorBellusApp).engine.hangUp(callId)
+    }
+
+    companion object {
+        const val EXTRA_CALL_ID = "call_id"
     }
 }

@@ -26,8 +26,8 @@ private class FakeSipEngine : SipEngine {
     override fun stop() { calls += null }
     override fun refresh(networkChanged: Boolean) = Unit
     override fun renewRegistration() = Unit
-    override fun answer() = Unit
-    override fun hangUp() = Unit
+    override fun answer(callId: Long) = Unit
+    override fun hangUp(callId: Long) = Unit
     override fun sendDtmf(digits: String) = Unit
     override fun acknowledgeEnded() = Unit
 }

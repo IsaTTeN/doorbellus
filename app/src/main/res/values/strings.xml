@@ -25,6 +25,8 @@
     <string name="reg_none">SIP line not configured</string>
     <string name="reg_failed">SIP registration failed: %1$s</string>
     <string name="background_ok">The doorbell will ring even with the app closed and the phone locked.</string>
+    <string name="issue_local_network">DoorBellus cannot reach your home network (PBX and doorbell): allow access to nearby devices.</string>
+    <string name="fix_local_network">Allow</string>
     <string name="issue_notifications">Notifications are off: the doorbell cannot ring with the app closed.</string>
     <string name="fix_notifications">Turn on notifications</string>
     <string name="issue_full_screen">Calls cannot open over the lock screen: you would only see a notification.</string>

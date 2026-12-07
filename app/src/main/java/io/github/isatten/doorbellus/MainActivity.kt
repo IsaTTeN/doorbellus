@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -26,11 +27,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.isatten.doorbellus.background.BackgroundIssue
+import io.github.isatten.doorbellus.background.CallNotifications
 import io.github.isatten.doorbellus.background.CallService
 import io.github.isatten.doorbellus.background.backgroundIssues
 import io.github.isatten.doorbellus.background.shouldRunService
@@ -52,6 +55,16 @@ private enum class Screen { Home, Settings, Live }
 class MainActivity : ComponentActivity() {
     private val app get() = application as DoorBellusApp
     private var issues by mutableStateOf(emptyList<BackgroundIssue>())
+
+    /** The "Allow" button of the local network card: ask again, or settings once Android won't. */
+    private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            app.engine.refresh(networkChanged = true) // register now, the socket was blocked
+        } else if (!shouldShowRequestPermissionRationale(LOCAL_NETWORK)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
+        issues = currentIssues()
+    }
 
     override fun onStart() {
         super.onStart()
@@ -98,7 +111,10 @@ class MainActivity : ComponentActivity() {
 
                 val permissions = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
-                ) { issues = currentIssues() }
+                ) { result ->
+                    if (result[LOCAL_NETWORK] == true) app.engine.refresh(networkChanged = true)
+                    issues = currentIssues()
+                }
                 LaunchedEffect(Unit) { permissions.launch(runtimePermissions()) }
 
                 // The call screen takes over: close the live view (it holds its own RTSP stream).
@@ -137,12 +153,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun runtimePermissions(): Array<String> = buildList {
+        if (Build.VERSION.SDK_INT >= ANDROID_17) add(LOCAL_NETWORK)
         add(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
 
     private fun currentIssues(): List<BackgroundIssue> = backgroundIssues(
-        notificationsAllowed = NotificationManagerCompat.from(this).areNotificationsEnabled(),
+        localNetworkAllowed = Build.VERSION.SDK_INT < ANDROID_17 ||
+            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED,
+        notificationsAllowed = NotificationManagerCompat.from(this).areNotificationsEnabled() &&
+            !CallNotifications(this).callsChannelBlocked(),
         fullScreenAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
         batteryUnrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
@@ -152,6 +172,11 @@ class MainActivity : ComponentActivity() {
     private fun fix(issue: BackgroundIssue) {
         val packageUri = Uri.fromParts("package", packageName, null)
         val intent = when (issue) {
+            BackgroundIssue.LOCAL_NETWORK_OFF -> {
+                localNetwork.launch(LOCAL_NETWORK)
+                return
+            }
+
             BackgroundIssue.NOTIFICATIONS_OFF -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
 
@@ -171,5 +196,12 @@ class MainActivity : ComponentActivity() {
             Log.w("DoorBellus", "No settings screen for $issue", e)
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
         }
+    }
+
+    private companion object {
+        const val ANDROID_17 = 37
+
+        /** Android 17+, runtime ("nearby devices"): without it the home network is blocked. */
+        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     }
 }

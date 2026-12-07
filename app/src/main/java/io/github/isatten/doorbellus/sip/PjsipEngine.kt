@@ -61,7 +61,6 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private val audio = AudioRoute(context)
     private val awake = CallLocks(context)
-    private val ringer = Ringer(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
     private var thread: Thread? = null
@@ -71,6 +70,7 @@ class PjsipEngine(context: Context) : SipEngine {
     private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
     private var account: DoorAccount? = null
     private var current: DoorCall? = null
+    private var lastCallId = 0L
     private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
     private var surface: Surface? = null // where the UI wants it drawn
     private var fillerDevice = -1 // colour bars we send so the server learns our video address
@@ -102,10 +102,9 @@ class PjsipEngine(context: Context) : SipEngine {
         acc.setRegistration(true)
     }
 
-    override fun answer() = post {
-        val call = current ?: return@post
+    override fun answer(callId: Long) = post {
+        val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
-        ringer.stop()
         audio.begin()
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
@@ -114,8 +113,8 @@ class PjsipEngine(context: Context) : SipEngine {
         })
     }
 
-    override fun hangUp() = post {
-        val call = current ?: return@post
+    override fun hangUp(callId: Long) = post {
+        val call = current?.takeIf { it.id == callId } ?: return@post
         call.hangup(CallOpParam(true).apply {
             if (_call.value is CallState.Incoming) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
         })
@@ -314,41 +313,65 @@ class PjsipEngine(context: Context) : SipEngine {
         override fun onRegState(prm: OnRegStateParam) {
             val info = info
             _registration.value = registrationState(info.regIsActive, prm.code, prm.reason)
+            // The PBX may grant less than we ask (REGISTRATION_EXPIRES_SEC): the keep-alive
+            // alarm must stay well within it.
+            if (info.regIsActive) Log.i(TAG, "Registered for ${info.regExpiresSec} s")
         }
 
         override fun onIncomingCall(prm: OnIncomingCallParam) {
-            // First thing: the phone may have woken up just for this INVITE and would fall
-            // asleep again before it rings.
-            if (current == null) awake.acquire()
-            val call = DoorCall(this, ep, prm.callId)
             if (current != null) {
-                call.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
+                // Busy: never touches the call in progress (see onCallState).
+                DoorCall(this, ep, prm.callId, ++lastCallId)
+                    .hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
                 return
             }
-            current = call
-            _call.value = CallState.Incoming(displayName(call.info.remoteUri))
-            // 180 without SDP: ringing, no media yet.
-            call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
-            ringer.start()
+            // First thing: the phone may have woken up just for this INVITE and would fall
+            // asleep again before it rings. The ringtone is the notification's (CallService).
+            awake.acquire()
+            try {
+                val call = DoorCall(this, ep, prm.callId, ++lastCallId)
+                current = call
+                _call.value = CallState.Incoming(displayName(call.info.remoteUri), call.id)
+                // 180 without SDP: ringing, no media yet.
+                call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
+            } catch (e: Exception) {
+                Log.e(TAG, "Incoming call setup failed", e)
+                current = null
+                awake.release()
+                _call.value = CallState.Idle
+            }
         }
     }
 
-    private inner class DoorCall(acc: Account, private val ep: Endpoint, callId: Int) : Call(acc, callId) {
+    private inner class DoorCall(
+        acc: Account,
+        private val ep: Endpoint,
+        pjsipCallId: Int,
+        /** Ours, never reused (PJSIP reuses its call ids). */
+        val id: Long,
+    ) : Call(acc, pjsipCallId) {
         override fun onCallState(prm: OnCallStateParam) {
             val info = info
+            if (current !== this) {
+                // A call we turned away as busy: it owns no media, state or locks.
+                if (info.state == pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED) post { delete() }
+                return
+            }
             when (info.state) {
                 pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED ->
-                    _call.value = CallState.Active(displayName(info.remoteUri))
+                    _call.value = CallState.Active(displayName(info.remoteUri), id)
 
                 pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
-                    ringer.stop()
-                    audio.end()
-                    endVideo()
-                    if (current === this) awake.release()
+                    current = null
+                    try {
+                        audio.end()
+                        endVideo()
+                    } finally {
+                        awake.release()
+                    }
                     val wasRinging = _call.value is CallState.Incoming
-                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason))
-                    if (current === this) current = null
+                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason), id)
                     post { delete() } // never delete inside its own callback
                 }
             }

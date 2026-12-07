@@ -9,8 +9,8 @@ import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallsManager
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
+import io.github.isatten.doorbellus.sip.callId
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
@@ -36,14 +36,15 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
             Log.w(TAG, "Telecom not available: calls work without it", e)
             return
         }
-        // One Telecom call per doorbell call: a new one only once the previous one is over.
-        engine.call.filter { it is CallState.Incoming }.collect { incoming ->
-            mirror((incoming as CallState.Incoming).from)
-        }
+        // One Telecom call per doorbell call, bound to its id: a new one only once the
+        // previous one is over (the engine rings one call at a time).
+        engine.call.filter { it is CallState.Incoming }.collect { mirror(it as CallState.Incoming) }
     }
 
     /** Adds the ringing call to Telecom and follows it until it ends. Returns when it is over. */
-    private suspend fun mirror(from: String) {
+    private suspend fun mirror(incoming: CallState.Incoming) {
+        val from = incoming.from
+        val id = incoming.id
         val attributes = CallAttributesCompat(
             displayName = from,
             address = Uri.fromParts("sip", from, null),
@@ -58,23 +59,23 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
                 onAnswer = {
                     Log.i(TAG, "Telecom: answer (headset, watch, car...)")
                     answeredBySystem = true
-                    engine.answer()
+                    engine.answer(id)
                 },
                 onDisconnect = {
                     Log.i(TAG, "Telecom: disconnect (${it.reason})")
-                    engine.hangUp()
+                    engine.hangUp(id)
                 },
                 onSetActive = {},
                 // Another call took over (e.g. the user answered a phone call): end ours.
                 onSetInactive = {
                     Log.i(TAG, "Telecom: set inactive, hanging up the doorbell")
-                    engine.hangUp()
+                    engine.hangUp(id)
                 },
             ) {
                 Log.i(TAG, "Telecom: call added ($from)")
                 launch {
                     engine.call
-                        .takeWhile { it is CallState.Incoming || it is CallState.Active }
+                        .takeWhile { it.callId == id && (it is CallState.Incoming || it is CallState.Active) }
                         .collect {
                             if (it is CallState.Active && !answeredBySystem) {
                                 answeredBySystem = true // tell Telecom only once
@@ -82,7 +83,7 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
                             }
                         }
                     // The call ended (or was already over when Telecom took it).
-                    val cause = telecomDisconnectCause(engine.call.value)
+                    val cause = engine.call.value.let { if (it.callId == id) telecomDisconnectCause(it) else DisconnectCause.LOCAL }
                     log("disconnect", disconnect(DisconnectCause(cause)))
                 }
             }

@@ -17,16 +17,16 @@ internal sealed interface CallAlert {
     /** Nothing going on: no call notification. */
     data object Quiet : CallAlert
 
-    /** Ringing: call notification (full screen when locked). */
-    data class Ring(val from: String) : CallAlert
+    /** Ringing: call notification with the ringtone (full screen when locked). */
+    data class Ring(val from: String, val callId: Long) : CallAlert
 
-    /** Answered: no ringing notification, microphone allowed in background. */
-    data class InCall(val from: String) : CallAlert
+    /** Answered: ongoing call notification, microphone allowed in background. */
+    data class InCall(val from: String, val callId: Long) : CallAlert
 }
 
 internal fun callAlert(state: CallState): CallAlert = when (state) {
-    is CallState.Incoming -> CallAlert.Ring(state.from)
-    is CallState.Active -> CallAlert.InCall(state.from)
+    is CallState.Incoming -> CallAlert.Ring(state.from, state.id)
+    is CallState.Active -> CallAlert.InCall(state.from, state.id)
     is CallState.Ended, CallState.Idle -> CallAlert.Quiet
 }
 
@@ -71,13 +71,20 @@ internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle
 internal const val KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000L
 
 /** What still stops the doorbell from ringing with the app closed, in the order to fix it. */
-enum class BackgroundIssue { NOTIFICATIONS_OFF, FULL_SCREEN_OFF, BATTERY_OPTIMIZED }
+enum class BackgroundIssue { LOCAL_NETWORK_OFF, NOTIFICATIONS_OFF, FULL_SCREEN_OFF, BATTERY_OPTIMIZED }
 
+/**
+ * @param localNetworkAllowed Android 17+ blocks the home network (the PBX, the door station)
+ *   to apps targeting it until the user allows "nearby devices / local network".
+ * @param notificationsAllowed for the app and for the doorbell calls channel.
+ */
 internal fun backgroundIssues(
+    localNetworkAllowed: Boolean,
     notificationsAllowed: Boolean,
     fullScreenAllowed: Boolean,
     batteryUnrestricted: Boolean,
 ): List<BackgroundIssue> = buildList {
+    if (!localNetworkAllowed) add(BackgroundIssue.LOCAL_NETWORK_OFF)
     if (!notificationsAllowed) add(BackgroundIssue.NOTIFICATIONS_OFF)
     if (!fullScreenAllowed) add(BackgroundIssue.FULL_SCREEN_OFF)
     if (!batteryUnrestricted) add(BackgroundIssue.BATTERY_OPTIMIZED)

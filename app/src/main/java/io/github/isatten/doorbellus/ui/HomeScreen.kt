@@ -65,6 +65,7 @@ fun HomeScreen(
 @Composable
 private fun IssueCard(issue: BackgroundIssue, onFix: () -> Unit) {
     val (text, action) = when (issue) {
+        BackgroundIssue.LOCAL_NETWORK_OFF -> R.string.issue_local_network to R.string.fix_local_network
         BackgroundIssue.NOTIFICATIONS_OFF -> R.string.issue_notifications to R.string.fix_notifications
         BackgroundIssue.FULL_SCREEN_OFF -> R.string.issue_full_screen to R.string.fix_full_screen
         BackgroundIssue.BATTERY_OPTIMIZED -> R.string.issue_battery to R.string.fix_battery

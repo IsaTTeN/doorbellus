@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.isatten.doorbellus.background.callScreenDone
+import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.ui.CallScreen
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
 
@@ -26,7 +27,7 @@ class CallActivity : ComponentActivity() {
         enableEdgeToEdge()
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        handle(intent)
+        if (savedInstanceState == null) handle(intent) // not again when recreated (rotation)
 
         setContent {
             DoorBellusTheme {
@@ -43,8 +44,8 @@ class CallActivity : ComponentActivity() {
                     sipVideoSize = videoSize,
                     onVideoSurface = app.engine::setVideoSurface,
                     onVideoRendered = app.engine::videoRendered,
-                    onAnswer = app.engine::answer,
-                    onHangUp = app.engine::hangUp,
+                    onAnswer = { call.callId?.let(app.engine::answer) },
+                    onHangUp = { call.callId?.let(app.engine::hangUp) },
                     onOpenDoor = { app.engine.sendDtmf(cfg.dtmfCode) },
                     onEndedShown = app.engine::acknowledgeEnded,
                 )
@@ -57,17 +58,23 @@ class CallActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** "Answer" on the call notification opens this screen and answers. */
+    /** "Answer" on the call notification opens this screen and answers that call (once). */
     private fun handle(intent: Intent?) {
-        if (intent?.action == ACTION_ANSWER) app.engine.answer()
+        if (intent?.action != ACTION_ANSWER) return
+        val callId = intent.getLongExtra(EXTRA_CALL_ID, -1)
+        if (callId >= 0) app.engine.answer(callId) // ignored if that call is over
+        setIntent(Intent(intent).setAction(Intent.ACTION_VIEW))
     }
 
     companion object {
         private const val ACTION_ANSWER = "io.github.isatten.doorbellus.ANSWER"
+        private const val EXTRA_CALL_ID = "call_id"
 
-        fun intent(context: Context, answer: Boolean = false): Intent =
+        /** The call screen; with [answer], it also answers call [callId]. */
+        fun intent(context: Context, callId: Long? = null, answer: Boolean = false): Intent =
             Intent(context, CallActivity::class.java)
                 .setAction(if (answer) ACTION_ANSWER else Intent.ACTION_VIEW)
+                .apply { if (callId != null) putExtra(EXTRA_CALL_ID, callId) }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

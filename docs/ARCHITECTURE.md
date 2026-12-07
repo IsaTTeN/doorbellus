@@ -95,7 +95,17 @@ Implementado (diciembre 2026, paquete `background`):
   cuenta SIP; se para al borrarla.
 - Llamada entrante: notificación `CallStyle` (Contestar / Rechazar) con
   `fullScreenIntent` a `CallActivity`, la **única** pantalla que se ve sobre la de
-  bloqueo (los ajustes tienen contraseñas).
+  bloqueo (los ajustes tienen contraseñas). Contestada, la notificación del servicio
+  pasa a ser la de llamada en curso (`CallStyle` con Colgar).
+- **El timbre es el sonido del canal de llamadas** (tono del móvil, repetido con
+  `FLAG_INSISTENT`), no lo reproduce la app: desde Android 17 el audio de un servicio
+  sin permiso "mientras se usa" (p. ej. arrancado al encender el móvil) se silencia.
+- Cada llamada lleva un **identificador propio** (`CallState.id`): notificaciones,
+  pantalla y Telecom actúan solo sobre su llamada; un Contestar viejo nunca coge la
+  siguiente. Un segundo INVITE mientras hay llamada se rechaza (486) sin tocar la primera.
+- **Android 17 (target 37) bloquea la red local** sin el permiso en tiempo de ejecución
+  `ACCESS_LOCAL_NETWORK` (grupo "dispositivos cercanos"), también para entrar: sin él
+  no llegan ni el REGISTER ni el INVITE. Se pide al abrir la app y el inicio lo avisa.
 - El motor bloquea el sueño del procesador (wake lock) **en cuanto llega el INVITE** y
   hasta que acaba la llamada, como hace liblinphone durante sus transacciones SIP: el
   móvil puede haber despertado solo por ese paquete. También bloquea el ahorro de
@@ -112,9 +122,16 @@ Implementado (diciembre 2026, paquete `background`):
   llamada: auriculares Bluetooth y relojes pueden contestar o colgar, y si se contesta
   una llamada de teléfono, la del portero se cuelga (no admite espera). El motor sigue
   siendo la única fuente de verdad; sin Telecom, la llamada funciona igual.
-- Encaje del push (Fase 5): el `FirebaseMessagingService` solo tendría que arrancar
-  `CallService` al recibir el aviso (un push de prioridad alta permite arrancar un
-  servicio en primer plano); el registro, la notificación y la pantalla son los mismos.
+  Pendiente de probar: que Telecom y `AudioRoute` no se pisen (modo de audio, altavoz
+  frente a auriculares Bluetooth); si chocan, con Telecom el audio se pide con
+  `requestEndpointChange()` y Telecom manda en el modo.
+- Pendiente para Play (Fase 3): un interruptor para dejar de escuchar en segundo plano
+  sin borrar la cuenta.
+- Encaje del push (Fase 5): la presentación (notificación, pantalla, Telecom) se
+  reutiliza tal cual. Hará falta una **política de registro** explícita: "siempre
+  registrado" (hoy) o "registrarse al recibir el push" (sin alarma de renovación). El
+  `FirebaseMessagingService` arrancaría `CallService` en este segundo modo, y la pasarela
+  de casa reintentaría el INVITE mientras el móvil despierta y se registra.
 
 ### Fase 2: pasarela de push
 - Pieza pequeña en la red de casa: Asterisk la avisa cuando llama el portero y

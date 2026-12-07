@@ -24,6 +24,8 @@
     <string name="reg_none">Línea SIP sin configurar</string>
     <string name="reg_failed">Fallo al registrar en SIP: %1$s</string>
     <string name="background_ok">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</string>
+    <string name="issue_local_network">DoorBellus no puede llegar a tu red de casa (centralita y portero): permite el acceso a dispositivos cercanos.</string>
+    <string name="fix_local_network">Permitir</string>
     <string name="issue_notifications">Las notificaciones están desactivadas: el portero no puede sonar con la app cerrada.</string>
     <string name="fix_notifications">Activar notificaciones</string>
     <string name="issue_full_screen">Las llamadas no pueden abrirse sobre la pantalla de bloqueo: solo verías una notificación.</string>

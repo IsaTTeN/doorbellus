@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import io.github.isatten.doorbellus.CallActivity
@@ -14,12 +16,14 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.sip.RegistrationState
 
 /**
- * The two notifications of the background service:
- * - the persistent one of the foreground service (minimum importance, folded away), and
+ * The notifications of the background service:
+ * - the persistent one of the foreground service (minimum importance, folded away), which
+ *   becomes the ongoing call (with Hang up) while a call is answered, and
  * - the incoming call, full screen over the lock screen.
  *
- * The ringtone is played by the engine (Ringer), not by the channel, so it loops for as
- * long as the doorbell rings; the channel only vibrates.
+ * The ringtone is the incoming call channel's sound, repeated until the notification goes
+ * (FLAG_INSISTENT). The system plays it: since Android 17 an app's own playback from a
+ * background service (e.g. started at boot) is silenced unless it has while-in-use access.
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -33,7 +37,13 @@ internal class CallNotifications(private val context: Context) {
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 800, 800)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -41,56 +51,88 @@ internal class CallNotifications(private val context: Context) {
         )
     }
 
-    /** The foreground service's own notification: whether the doorbell can reach us. */
+    /** Whether the user turned the doorbell calls channel off (the app's switch is checked apart). */
+    fun callsChannelBlocked(): Boolean =
+        manager.getNotificationChannel(CHANNEL_CALLS)?.importance == NotificationManager.IMPORTANCE_NONE
+
+    /**
+     * The foreground service's own notification: whether the doorbell can reach us, or the
+     * answered call (CallStyle, with Hang up, as Android expects for an ongoing call).
+     */
     fun waiting(registration: RegistrationState, alert: CallAlert): Notification {
-        val text = when {
-            alert is CallAlert.InCall -> context.getString(R.string.in_call, alert.from)
-            registration == RegistrationState.Registered -> context.getString(R.string.service_ready)
-            registration is RegistrationState.Failed -> context.getString(R.string.reg_failed, registration.reason)
+        if (alert is CallAlert.InCall) return ongoing(alert)
+        val text = when (registration) {
+            RegistrationState.Registered -> context.getString(R.string.service_ready)
+            is RegistrationState.Failed -> context.getString(R.string.reg_failed, registration.reason)
             else -> context.getString(R.string.reg_progress)
         }
-        val target = if (alert is CallAlert.InCall) callScreen(REQUEST_SHOW) else openApp()
         return NotificationCompat.Builder(context, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(text)
-            .setContentIntent(target)
+            .setContentIntent(openApp())
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
-            .setCategory(if (alert is CallAlert.InCall) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_SERVICE)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
+    private fun ongoing(alert: CallAlert.InCall): Notification =
+        NotificationCompat.Builder(context, CHANNEL_CALLS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.in_call, alert.from))
+            .setStyle(NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId)))
+            .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
+            .setOngoing(true)
+            .setSilent(true) // same channel as the ringing call, but this one never rings
+            .setUsesChronometer(true)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+
     /** Ringing: Answer / Decline, and the call screen at once when the phone is locked. */
-    fun showIncoming(from: String) {
-        val caller = Person.Builder().setName(from).setImportant(true).build()
-        val decline = PendingIntent.getBroadcast(
-            context, REQUEST_DECLINE,
-            Intent(context, DeclineReceiver::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    fun showIncoming(from: String, callId: Long) {
         val notification = NotificationCompat.Builder(context, CHANNEL_CALLS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.ringing, from))
-            .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, callScreen(REQUEST_ANSWER, answer = true)))
-            .setContentIntent(callScreen(REQUEST_SHOW))
-            .setFullScreenIntent(callScreen(REQUEST_FULL_SCREEN), true)
+            .setStyle(
+                NotificationCompat.CallStyle.forIncomingCall(
+                    caller(from),
+                    hangUp(callId),
+                    callScreen(callId, REQUEST_ANSWER, answer = true),
+                ),
+            )
+            .setContentIntent(callScreen(callId, REQUEST_SHOW))
+            .setFullScreenIntent(callScreen(callId, REQUEST_FULL_SCREEN), true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .build()
-            .apply { flags = flags or Notification.FLAG_INSISTENT } // vibrate until it stops ringing
+            .apply { flags = flags or Notification.FLAG_INSISTENT } // ring until it is gone
         manager.notify(ID_INCOMING, notification)
     }
 
     fun cancelIncoming() = manager.cancel(ID_INCOMING)
 
-    private fun callScreen(request: Int, answer: Boolean = false): PendingIntent = PendingIntent.getActivity(
-        context, request,
-        CallActivity.intent(context, answer),
+    private fun caller(name: String) = Person.Builder().setName(name).setImportant(true).build()
+
+    /**
+     * Each call gets its own PendingIntents (request code from the call id): one tapped on a
+     * stale notification still names its own call, and the engine ignores it.
+     */
+    private fun callScreen(callId: Long, request: Int, answer: Boolean = false): PendingIntent =
+        PendingIntent.getActivity(
+            context, requestCode(callId, request),
+            CallActivity.intent(context, callId, answer),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    private fun hangUp(callId: Long): PendingIntent = PendingIntent.getBroadcast(
+        context, requestCode(callId, REQUEST_HANG_UP),
+        Intent(context, HangUpReceiver::class.java).putExtra(HangUpReceiver.EXTRA_CALL_ID, callId),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -99,6 +141,8 @@ internal class CallNotifications(private val context: Context) {
         Intent(context, MainActivity::class.java),
         PendingIntent.FLAG_IMMUTABLE,
     )
+
+    private fun requestCode(callId: Long, request: Int): Int = (callId % 100_000).toInt() * 10 + request
 
     companion object {
         const val ID_SERVICE = 1
@@ -109,6 +153,6 @@ internal class CallNotifications(private val context: Context) {
         private const val REQUEST_SHOW = 1
         private const val REQUEST_FULL_SCREEN = 2
         private const val REQUEST_ANSWER = 3
-        private const val REQUEST_DECLINE = 4
+        private const val REQUEST_HANG_UP = 4
     }
 }

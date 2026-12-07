@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17+: the PBX and the door station are on the home network (runtime grant). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -53,7 +55,7 @@
             <!-- Explained to Google Play: why this is not phoneCall (see BackgroundRules.kt). -->
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps a SIP registration with the user's own PBX on the home network, so the video doorbell can ring this phone. Push (FCM) cannot reach a PBX that is not on the internet. Android 15+ does not allow phoneCall services to start at boot." />
+                android:value="Keeps a SIP registration with the user's own PBX on the home network, so the video doorbell can ring this phone while the app is closed. The PBX has no push gateway to wake the app, so the app must keep listening; it only runs while a SIP account is configured. Android 15+ does not allow phoneCall services to start at boot." />
         </service>
 
         <receiver
@@ -68,7 +70,7 @@
             android:name=".background.KeepAliveReceiver"
             android:exported="false" />
         <receiver
-            android:name=".background.DeclineReceiver"
+            android:name=".background.HangUpReceiver"
             android:exported="false" />
     </application>
 

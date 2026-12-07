@@ -68,7 +68,7 @@ class CallService : Service() {
             app.engine.call.collectLatest {
                 if (it is CallState.Ended) {
                     delay(ENDED_SHOWN_MS)
-                    app.engine.acknowledgeEnded()
+                    if (app.engine.call.value == it) app.engine.acknowledgeEnded() // still that call
                 }
             }
         }
@@ -94,7 +94,7 @@ class CallService : Service() {
 
     private fun onAlert(alert: CallAlert) {
         Log.i(TAG, "Call alert: $alert")
-        if (alert is CallAlert.Ring) notifications.showIncoming(alert.from) else notifications.cancelIncoming()
+        if (alert is CallAlert.Ring) notifications.showIncoming(alert.from, alert.callId) else notifications.cancelIncoming()
     }
 
     /**
