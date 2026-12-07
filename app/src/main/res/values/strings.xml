@@ -36,4 +36,5 @@
     <string name="call_ended">Call ended</string>
     <string name="show_hidden">Show password</string>
     <string name="hide_hidden">Hide password</string>
+    <string name="sip_server_invalid">Not a valid address. Examples: 192.168.1.10, pbx.local:5070</string>
 </resources>
