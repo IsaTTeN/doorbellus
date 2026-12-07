@@ -70,6 +70,33 @@ class DtmfGroupsTest {
     @Test fun `pause between groups is half a second`() = assertEquals(500L, DTMF_PAUSE_MS)
 }
 
+class PendingDtmfTest {
+    private val first = Any()
+    private val second = Any()
+    private val active = CallState.Active("Doorbell")
+
+    @Test fun `sent to the same call while answered`() =
+        assertTrue(shouldSendPendingDtmf(first, first, active))
+
+    @Test fun `dropped when the call ended and there is no call`() =
+        assertFalse(shouldSendPendingDtmf(first, null, CallState.Ended(EndReason.HUNG_UP)))
+
+    @Test fun `dropped when another call was answered during the pause`() =
+        assertFalse(shouldSendPendingDtmf(first, second, active))
+
+    @Test fun `dropped when another call is ringing during the pause`() =
+        assertFalse(shouldSendPendingDtmf(first, second, CallState.Incoming("Doorbell")))
+
+    @Test fun `dropped when the same call is no longer answered`() =
+        assertFalse(shouldSendPendingDtmf(first, first, CallState.Ended(EndReason.HUNG_UP)))
+
+    @Test fun `equal but different calls are not the same call`() {
+        val a = CallState.Active("x")
+        val b = CallState.Active("x") // equals(a), but another object
+        assertFalse(shouldSendPendingDtmf<Any>(a, b, active))
+    }
+}
+
 class EndReasonTest {
     @Test fun `ringing call that ends is missed`() =
         assertEquals(EndReason.MISSED, endReason(wasRinging = true, lastReason = "Request Terminated"))
