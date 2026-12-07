@@ -113,11 +113,16 @@ class PjsipEngine(context: Context) : SipEngine {
     /**
      * Sends the door code. A comma is a pause, as in Wadophone: "1,2,3" sends 1, waits
      * [DTMF_PAUSE_MS], sends 2, and so on. Some door stations miss digits sent back to back.
+     * Digits still pending when the call that started the code is no longer the current
+     * one are dropped, never sent to a newer call (#13).
      */
-    override fun sendDtmf(digits: String) {
+    override fun sendDtmf(digits: String) = post {
+        val startedOn = current ?: return@post
         dtmfGroups(digits).forEachIndexed { i, group ->
-            val send = { if (_call.value is CallState.Active) current?.dialDtmf(group) }
-            if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+            val send = {
+                if (shouldSendPendingDtmf(startedOn, current, _call.value)) startedOn.dialDtmf(group)
+            }
+            if (i == 0) send() else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
         }
     }
 
