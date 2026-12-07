@@ -59,7 +59,10 @@ fun SettingsScreen(
         SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { c = c.copy(listen = it) }
 
         Section(stringResource(R.string.section_sip))
-        Field(stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri) { c = c.copy(sipServer = it) }
+        Field(
+            stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri,
+            error = if (c.isSipServerInvalid) stringResource(R.string.sip_server_invalid) else null,
+        ) { c = c.copy(sipServer = it) }
         Field(stringResource(R.string.sip_user), c.sipUser) { c = c.copy(sipUser = it) }
         Field(stringResource(R.string.password), c.sipPassword, password = true) { c = c.copy(sipPassword = it) }
 
@@ -90,6 +93,7 @@ private fun Field(
     value: String,
     keyboard: KeyboardType = KeyboardType.Text,
     password: Boolean = false,
+    error: String? = null,
     onChange: (String) -> Unit,
 ) {
     if (password) {
@@ -101,6 +105,8 @@ private fun Field(
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         modifier = Modifier.fillMaxWidth(),
     )
