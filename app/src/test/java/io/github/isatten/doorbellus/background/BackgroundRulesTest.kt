@@ -1,0 +1,113 @@
+package io.github.isatten.doorbellus.background
+
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+import android.telecom.DisconnectCause
+import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.EndReason
+import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Ignore
+import org.junit.Test
+
+@Ignore("Skeleton: enable in step 1, once BackgroundRules.kt has no STUB left")
+class BackgroundRulesTest {
+    @Test fun `ringing shows the call with the caller and its id`() =
+        assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7)))
+
+    @Test fun `an answered call is in call`() =
+        assertEquals(CallAlert.InCall("Door", 7), callAlert(CallState.Active("Door", 7)))
+
+    @Test fun `two calls in a row from the same door are two alerts`() =
+        assertNotEquals(callAlert(CallState.Incoming("Door", 1)), callAlert(CallState.Incoming("Door", 2)))
+
+    @Test fun `idle and every kind of end are quiet`() {
+        assertEquals(CallAlert.Quiet, callAlert(CallState.Idle))
+        EndReason.entries.forEach { assertEquals(CallAlert.Quiet, callAlert(CallState.Ended(it))) }
+    }
+
+    @Test fun `waiting is special use only`() =
+        assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Quiet, micGranted = true))
+
+    @Test fun `ringing adds phone call but never the microphone`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL,
+        serviceTypes(CallAlert.Ring("Door", 7), micGranted = true),
+    )
+
+    @Test fun `an answered call adds phone call and the microphone`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL or FOREGROUND_SERVICE_TYPE_MICROPHONE,
+        serviceTypes(CallAlert.InCall("Door", 7), micGranted = true),
+    )
+
+    @Test fun `no microphone type without the permission`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL,
+        serviceTypes(CallAlert.InCall("Door", 7), micGranted = false),
+    )
+
+    @Test fun `telecom hears missed calls as missed`() =
+        assertEquals(DisconnectCause.MISSED, telecomDisconnectCause(CallState.Ended(EndReason.MISSED)))
+
+    @Test fun `telecom hears a call answered elsewhere as ended remotely`() =
+        assertEquals(DisconnectCause.REMOTE, telecomDisconnectCause(CallState.Ended(EndReason.ANSWERED_ELSEWHERE)))
+
+    @Test fun `telecom hears a hung up call as local`() =
+        assertEquals(DisconnectCause.LOCAL, telecomDisconnectCause(CallState.Ended(EndReason.HUNG_UP)))
+
+    @Test fun `telecom hears an already cleared call as local`() =
+        assertEquals(DisconnectCause.LOCAL, telecomDisconnectCause(CallState.Idle))
+
+    @Test fun `telecom only gets the causes it accepts`() {
+        val accepted = setOf(DisconnectCause.LOCAL, DisconnectCause.REMOTE, DisconnectCause.MISSED, DisconnectCause.REJECTED)
+        EndReason.entries.forEach { assertTrue(telecomDisconnectCause(CallState.Ended(it)) in accepted) }
+    }
+
+    @Test fun `the service runs only with a complete sip account`() {
+        assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002")))
+        assertFalse(shouldRunService(DoorbellConfig()))
+        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example")))
+        assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer")))
+    }
+
+    @Test fun `the call screen stays until the end was shown`() {
+        assertFalse(callScreenDone(CallState.Incoming("Door")))
+        assertFalse(callScreenDone(CallState.Active("Door")))
+        assertFalse(callScreenDone(CallState.Ended(EndReason.MISSED)))
+        assertTrue(callScreenDone(CallState.Idle))
+    }
+
+    @Test fun `registration outlives several missed keep-alives`() =
+        assertTrue(REGISTRATION_EXPIRES_SEC * 1000L >= 3 * KEEP_ALIVE_INTERVAL_MS)
+
+    @Test fun `keep-alive is not faster than doze allows`() =
+        assertTrue(KEEP_ALIVE_INTERVAL_MS >= 9 * 60 * 1000L)
+
+    @Test fun `nothing to fix when everything is allowed`() =
+        assertEquals(emptyList<BackgroundIssue>(), backgroundIssues(true, true, true, true))
+
+    @Test fun `issues come in the order to fix them`() = assertEquals(
+        listOf(
+            BackgroundIssue.LOCAL_NETWORK_OFF,
+            BackgroundIssue.NOTIFICATIONS_OFF,
+            BackgroundIssue.FULL_SCREEN_OFF,
+            BackgroundIssue.BATTERY_OPTIMIZED,
+        ),
+        backgroundIssues(
+            localNetworkAllowed = false,
+            notificationsAllowed = false,
+            fullScreenAllowed = false,
+            batteryUnrestricted = false,
+        ),
+    )
+
+    @Test fun `each issue on its own`() {
+        assertEquals(listOf(BackgroundIssue.LOCAL_NETWORK_OFF), backgroundIssues(false, true, true, true))
+        assertEquals(listOf(BackgroundIssue.NOTIFICATIONS_OFF), backgroundIssues(true, false, true, true))
+        assertEquals(listOf(BackgroundIssue.FULL_SCREEN_OFF), backgroundIssues(true, true, false, true))
+        assertEquals(listOf(BackgroundIssue.BATTERY_OPTIMIZED), backgroundIssues(true, true, true, false))
+    }
+}

@@ -91,7 +91,14 @@ class PjsipEngine(context: Context) : SipEngine {
         }
     }
 
-    override fun answer() = post {
+    // STUB(step 3): renew the REGISTER now (keep-alive alarm); also ask for
+    // REGISTRATION_EXPIRES_SEC in register() and log the expiry the PBX grants.
+    override fun renewRegistration() {
+        Log.i(TAG, "STUB: renewRegistration")
+    }
+
+    // STUB(step 4): answer only if callId is the current call's id.
+    override fun answer(callId: Long) = post {
         val call = current ?: return@post
         if (_call.value !is CallState.Incoming) return@post
         ringer.stop()
@@ -103,7 +110,8 @@ class PjsipEngine(context: Context) : SipEngine {
         })
     }
 
-    override fun hangUp() = post {
+    // STUB(step 4): hang up only if callId is the current call's id.
+    override fun hangUp(callId: Long) = post {
         val call = current ?: return@post
         call.hangup(CallOpParam(true).apply {
             if (_call.value is CallState.Incoming) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
@@ -116,7 +124,8 @@ class PjsipEngine(context: Context) : SipEngine {
      * Digits still pending when the call that started the code is no longer the current
      * one are dropped, never sent to a newer call (#13).
      */
-    override fun sendDtmf(digits: String) = post {
+    // STUB(step 4): send only to call callId.
+    override fun sendDtmf(callId: Long, digits: String) = post {
         val startedOn = current ?: return@post
         dtmfGroups(digits).forEachIndexed { i, group ->
             val send = {
@@ -147,7 +156,7 @@ class PjsipEngine(context: Context) : SipEngine {
         _videoSize.value = firstVideoSize(w, h)
     }
 
-    override fun acknowledgeEnded() = _call.acknowledgeEnded()
+    override fun acknowledgeEnded(callId: Long) = _call.acknowledgeEnded(callId)
 
     // ---- pjsip thread -------------------------------------------------------
 
@@ -312,6 +321,9 @@ class PjsipEngine(context: Context) : SipEngine {
             _registration.value = registrationState(info.regIsActive, prm.code, prm.reason)
         }
 
+        // STUB(step 4): give each call its own id (CallState.Incoming/Active/Ended), take the
+        // CPU and Wi-Fi locks first thing, leave a busy second call out of shared state,
+        // roll back a failed setup, and ring through the notification instead of Ringer.
         override fun onIncomingCall(prm: OnIncomingCallParam) {
             val call = DoorCall(this, ep, prm.callId)
             if (current != null) {

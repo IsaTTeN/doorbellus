@@ -14,12 +14,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextButton
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.background.BackgroundIssue
 import io.github.isatten.doorbellus.sip.RegistrationState
 
 @Composable
 fun HomeScreen(
     registration: RegistrationState,
+    issues: List<BackgroundIssue>,
+    onFix: (BackgroundIssue) -> Unit,
     canWatch: Boolean,
     onWatch: () -> Unit,
     onSettings: () -> Unit,
@@ -38,16 +44,45 @@ fun HomeScreen(
             is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to MaterialTheme.colorScheme.error
         }
         Text(text, color = color, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            stringResource(R.string.keep_open_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (registration == RegistrationState.Registered && issues.isEmpty()) {
+            Text(
+                stringResource(R.string.background_ok),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        issues.forEach { IssueCard(it, onFix = { onFix(it) }) }
         Button(onClick = onWatch, enabled = canWatch, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.watch_live))
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings))
+        }
+    }
+}
+
+/** Something that stops the doorbell from ringing with the app closed, and its fix. */
+@Composable
+private fun IssueCard(issue: BackgroundIssue, onFix: () -> Unit) {
+    val (text, action) = when (issue) {
+        BackgroundIssue.LOCAL_NETWORK_OFF -> R.string.issue_local_network to R.string.fix_local_network
+        BackgroundIssue.NOTIFICATIONS_OFF -> R.string.issue_notifications to R.string.fix_notifications
+        BackgroundIssue.FULL_SCREEN_OFF -> R.string.issue_full_screen to R.string.fix_full_screen
+        BackgroundIssue.BATTERY_OPTIMIZED -> R.string.issue_battery to R.string.fix_battery
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+            Text(
+                stringResource(text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            TextButton(onClick = onFix, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(action))
+            }
         }
     }
 }
