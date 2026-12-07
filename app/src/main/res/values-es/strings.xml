@@ -35,4 +35,5 @@
     <string name="call_ended">Llamada terminada</string>
     <string name="show_hidden">Mostrar contraseña</string>
     <string name="hide_hidden">Ocultar contraseña</string>
+    <string name="sip_server_invalid">Dirección no válida. Ejemplos: 192.168.1.10, pbx.local:5070</string>
 </resources>
