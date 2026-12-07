@@ -43,7 +43,8 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
          Asterisk aprenda la dirección enseguida.
    - [x] Estabilidad: 4 llamadas seguidas con vídeo y audio, sin cierres (2026-12-06).
    - [x] Imágenes clave cortadas (vídeo congelado o a tirones, sobre todo en el Pixel):
-         límite de paquetes por imagen de PJSIP subido de 100 a ~404 (PR #15).
+         PJSIP parcheado para recibir imágenes de hasta 512 paquetes (antes 100;
+         #15 no bastaba con el portero real, ver #10).
    - [ ] Confirmarlo con el portero real y movimiento delante, en los dos móviles
          (sin "array is full" en el log).
    - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
