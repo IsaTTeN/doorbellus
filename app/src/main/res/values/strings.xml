@@ -54,6 +54,7 @@
     <string name="channel_service">Waiting for the doorbell</string>
     <string name="channel_service_help">Keeps the line connected so the doorbell can ring with the app closed. You can hide it.</string>
     <string name="channel_calls">Doorbell calls</string>
+    <string name="channel_calls_on_screen">Doorbell calls, call screen open</string>
     <string name="channel_ongoing">Doorbell call in progress</string>
     <string name="service_ready">Waiting for the doorbell</string>
     <string name="ringing">%1$s is ringing</string>
