@@ -93,7 +93,9 @@ class MainActivity : ComponentActivity() {
         }
         // A call while the app is open: show its screen.
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // STARTED, not RESUMED: the service rings from the app (no heads-up) whenever it
+            // is visible, also under a dialog or in split screen.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.engine.call.collect {
                     if (it is CallState.Incoming || it is CallState.Active) {
                         startActivity(CallActivity.intent(this@MainActivity))

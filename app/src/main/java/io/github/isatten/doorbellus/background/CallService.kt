@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus.background
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -41,7 +42,9 @@ import kotlinx.coroutines.launch
 class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: CallNotifications
+    private lateinit var appRinger: AppRinger
     private var types = 0
+
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,6 +53,7 @@ class CallService : Service() {
         running = true
         val app = application as DoorBellusApp
         notifications = CallNotifications(this).apply { createChannels() }
+        appRinger = AppRinger(this)
         setForeground(app.engine.registration.value, CallAlert.Quiet)
         Log.i(TAG, "Background service started")
 
@@ -59,9 +63,14 @@ class CallService : Service() {
             Log.i(TAG, "No SIP account: stopping the background service")
             stopSelf()
         }
-        scope.launch {
-            app.engine.call.map(::callAlert).distinctUntilChanged().collect(::onAlert)
+        val alerts = app.engine.call.map(::callAlert).distinctUntilChanged()
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        val ringings = combine(alerts, AppInFront.inFront, ViewedCall.id) { alert, inFront, viewedId ->
+            val viewed = alert is CallAlert.Ring && alert.callId == viewedId
+            alert to ringing(alert, inFront, viewed, locked = keyguard.isKeyguardLocked)
         }
+            .distinctUntilChanged()
+        scope.launch { ringings.collectLatest { (alert, ringing) -> onAlert(alert, ringing) } }
         scope.launch {
             // The call screen shows how a call ended, then clears it. If nobody saw it (a
             // missed call with the screen elsewhere), clear it here so the next one starts clean.
@@ -73,9 +82,11 @@ class CallService : Service() {
             }
         }
         scope.launch {
-            combine(app.engine.registration, app.engine.call.map(::callAlert), ::Pair)
+            combine(app.engine.registration, ringings, ::Pair)
                 .distinctUntilChanged()
-                .collect { (registration, alert) -> setForeground(registration, alert) }
+                .collect { (registration, ringing) ->
+                    setForeground(registration, ringing.first, onScreen = ringing.second in setOf(Ringing.APP, Ringing.SCREEN))
+                }
         }
         scope.launch { TelecomCalls(this@CallService, app.engine).run() }
         scheduleKeepAlive(this)
@@ -87,24 +98,40 @@ class CallService : Service() {
         running = false
         scope.cancel()
         cancelKeepAlive(this)
+        appRinger.stop()
         notifications.cancelIncoming()
         Log.i(TAG, "Background service stopped")
         super.onDestroy()
     }
 
-    private fun onAlert(alert: CallAlert) {
-        Log.i(TAG, "Call alert: $alert")
-        if (alert is CallAlert.Ring) notifications.showIncoming(alert.from, alert.callId) else notifications.cancelIncoming()
+    private fun onAlert(alert: CallAlert, ringing: Ringing) {
+        Log.i(TAG, "Call alert: $alert, ringing: $ringing")
+        if (ringing != Ringing.APP) appRinger.stop()
+        if (alert !is CallAlert.Ring) {
+            notifications.cancelIncoming()
+            return
+        }
+        if (ringing == Ringing.APP || ringing == Ringing.SCREEN) {
+            if (ringing == Ringing.SCREEN || appRinger.start(notifications.callsChannel())) {
+                notifications.cancelIncoming()
+            } else {
+                // Better a heads-up over the call screen than a silent doorbell.
+                appRinger.stop()
+                notifications.showIncoming(alert.from, alert.callId)
+            }
+            return
+        }
+        notifications.showIncoming(alert.from, alert.callId)
     }
 
     /**
      * (Re)posts the service notification with the types for [alert]. If Android refuses them
      * (the microphone needs the app visible), it tries without the microphone, then waiting only.
      */
-    private fun setForeground(registration: RegistrationState, alert: CallAlert) {
+    private fun setForeground(registration: RegistrationState, alert: CallAlert, onScreen: Boolean = false) {
         val micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        val notification = notifications.waiting(registration, alert)
+        val notification = notifications.waiting(registration, alert, onScreen)
         val choices = listOf(
             serviceTypes(alert, micGranted),
             serviceTypes(alert, micGranted = false),

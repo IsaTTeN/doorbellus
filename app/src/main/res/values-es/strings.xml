@@ -41,6 +41,7 @@
     <string name="in_call">En llamada con %1$s</string>
     <string name="answer">Contestar</string>
     <string name="decline">Rechazar</string>
+    <string name="view_call">Ver</string>
     <string name="hang_up">Colgar</string>
     <string name="open_door">Abrir puerta</string>
     <string name="answered_elsewhere">Contestado en otro teléfono</string>

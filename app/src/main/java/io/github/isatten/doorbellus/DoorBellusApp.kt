@@ -3,6 +3,7 @@ package io.github.isatten.doorbellus
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
+import io.github.isatten.doorbellus.background.AppInFront
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.sip.PjsipEngine
@@ -32,6 +33,7 @@ class DoorBellusApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         engine = PjsipEngine(this)
         scope.launch { followSipSettings(settings.config, engine) }

@@ -29,6 +29,31 @@ class BackgroundRulesTest {
         EndReason.entries.forEach { assertEquals(CallAlert.Quiet, callAlert(CallState.Ended(it))) }
     }
 
+    @Test fun `a ringing call rings through the notification while the app is not in front`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false))
+
+    @Test fun `a ringing call rings from the app, with no heads-up, while the app is in front`() =
+        assertEquals(Ringing.APP, ringing(CallAlert.Ring("Door", 7), appInFront = true))
+
+    @Test fun `a call screen opened from the notification is silent`() {
+        listOf(true, false).forEach { locked ->
+            assertEquals(Ringing.SCREEN, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true, locked = locked))
+        }
+    }
+
+    @Test fun `over the lock screen the notification keeps ringing under the call screen`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, locked = true))
+
+    @Test fun `a call viewed and left rings through the notification again`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false, viewed = true))
+
+    @Test fun `nothing rings without a ringing call`() {
+        listOf(true, false).forEach { inFront ->
+            assertEquals(Ringing.NONE, ringing(CallAlert.Quiet, inFront))
+            assertEquals(Ringing.NONE, ringing(CallAlert.InCall("Door", 7), inFront))
+        }
+    }
+
     @Test fun `waiting is special use only`() =
         assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Quiet, micGranted = true))
 

@@ -30,6 +30,44 @@ internal fun callAlert(state: CallState): CallAlert = when (state) {
     is CallState.Ended, CallState.Idle -> CallAlert.Quiet
 }
 
+/** How a ringing call shows. */
+internal enum class Ringing {
+    /** No call is ringing. */
+    NONE,
+
+    /**
+     * The incoming call notification, with the ringtone: heads-up when unlocked, full
+     * screen when locked.
+     */
+    NOTIFICATION,
+
+    /**
+     * The call screen alone, with the app's own ringtone: one of the app's screens is in
+     * front (the app opens the call screen) and a heads-up would only cover it. The ringing
+     * call stays in the shade as the service's own silent notification.
+     */
+    APP,
+
+    /**
+     * The call screen alone, silent: the user opened it from the notification (View) to
+     * watch the door, with the door's sound if "listen" is on.
+     */
+    SCREEN,
+}
+
+/**
+ * @param viewed the user opened the call screen for this call from its notification.
+ * @param locked over the lock screen the notification shows no heads-up: it keeps ringing
+ *   under the call screen (handing the ringtone over to the app would restart it).
+ */
+internal fun ringing(alert: CallAlert, appInFront: Boolean, viewed: Boolean = false, locked: Boolean = false): Ringing = when {
+    alert !is CallAlert.Ring -> Ringing.NONE
+    !appInFront -> Ringing.NOTIFICATION
+    viewed -> Ringing.SCREEN
+    locked -> Ringing.NOTIFICATION
+    else -> Ringing.APP
+}
+
 /**
  * Foreground service types. Waiting is `specialUse`: Android 15+ does not let `phoneCall`
  * or `microphone` services start at boot. While a call rings or goes on, `phoneCall` is

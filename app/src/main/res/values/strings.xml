@@ -42,6 +42,7 @@
     <string name="in_call">In call with %1$s</string>
     <string name="answer">Answer</string>
     <string name="decline">Decline</string>
+    <string name="view_call">View</string>
     <string name="hang_up">Hang up</string>
     <string name="open_door">Open door</string>
     <string name="answered_elsewhere">Answered on another phone</string>

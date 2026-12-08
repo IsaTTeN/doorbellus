@@ -100,6 +100,31 @@ Implementado (diciembre 2026, paquete `background`):
   El "Contestar" de la notificación se ejecuta al mostrarse la pantalla de llamada
   (`onResume`), no antes: así la app puede usar el micrófono aunque arrancara en segundo
   plano.
+- **Una sola interfaz por llamada** (`Ringing` en `BackgroundRules.kt`):
+  - Ninguna pantalla de la app delante: notificación de llamada que suena (emergente
+    con el móvil desbloqueado, pantalla completa con el móvil bloqueado).
+  - Una pantalla de la app delante y móvil desbloqueado: solo la pantalla de llamada.
+    La notificación que sonaba se retira (si no, su ventana emergente la tapa), la
+    llamada queda en la del servicio, silenciosa, y suena la propia app (`AppRinger`,
+    con el tono, la vibración y el No molestar del canal).
+  - Bloqueado, con la pantalla de llamada encima: sigue sonando la notificación (sin
+    relevo, que reiniciaría el tono).
+  - Abierta desde la notificación ("Ver" o un toque): pantalla de llamada en silencio,
+    para mirar la puerta; solo se oye el portero si "Escuchar" está activado.
+  - Al salir de la pantalla de llamada mientras suena, vuelve la notificación.
+- **Experimento, retirado: "Siempre a pantalla completa".** Con el móvil desbloqueado
+  y otra app delante, Android convierte la pantalla completa en notificación emergente,
+  por diseño. Se probó (diciembre 2026, Pixel con Android 17) que el servicio abra
+  `CallActivity` directamente con el permiso especial `SYSTEM_ALERT_WINDOW` ("Mostrar
+  sobre otras apps"), que exime del bloqueo de abrir pantallas en segundo plano: abría
+  la pantalla de llamada en unos 50 ms, una vez por llamada, con la notificación de
+  respaldo si no se abría en 1,5 s. Se retiró porque Play solo acepta ese permiso para
+  funciones críticas sin alternativa, y "Ver" ya abre la pantalla con un toque.
+  Alternativa sin permiso nuevo, sin probar: registrar la llamada en Telecom por la vía
+  antigua (`ConnectionService`, forzando `backwardsCompatSdkLevel` en `core-telecom`),
+  porque mientras Telecom está vinculado al servicio la app puede abrir pantallas; la
+  vía nueva de `core-telecom` (`addCall`, Android 14+) no lo permite. Depende de un
+  detalle interno de Android, no de una API documentada.
 - **El timbre es el sonido del canal de llamadas** (tono del móvil, repetido con
   `FLAG_INSISTENT`), no lo reproduce la app: desde Android 17 el audio de un servicio
   sin permiso "mientras se usa" (p. ej. arrancado al encender el móvil) se silencia.

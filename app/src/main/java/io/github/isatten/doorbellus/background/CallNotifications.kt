@@ -26,6 +26,12 @@ import io.github.isatten.doorbellus.sip.RegistrationState
  * notification goes or the user opens the notification shade. The system plays it: since
  * Android 17 an app's own playback from a background service (e.g. started at boot) is
  * silenced unless it has while-in-use access.
+ *
+ * While one of the app's screens is in front and the phone is unlocked, the call screen is
+ * already showing: the incoming call notification would only cover it as a heads-up. Then
+ * the ringing call is the service's own notification instead, on a silent channel, and the
+ * app rings itself (Ringing.APP, AppRinger), or not at all if the user opened the call
+ * screen from the notification to watch the door (Ringing.SCREEN).
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -61,6 +67,9 @@ internal class CallNotifications(private val context: Context) {
         )
     }
 
+    /** The doorbell calls channel as the user left it (sound, vibration), for AppRinger. */
+    fun callsChannel(): NotificationChannel? = manager.getNotificationChannel(CHANNEL_CALLS)
+
     /** Whether the user turned the doorbell calls channel off (the app's switch is checked apart). */
     fun callsChannelBlocked(): Boolean =
         manager.getNotificationChannel(CHANNEL_CALLS)?.importance == NotificationManager.IMPORTANCE_NONE
@@ -69,8 +78,15 @@ internal class CallNotifications(private val context: Context) {
      * The foreground service's own notification: whether the doorbell can reach us, or the
      * answered call (CallStyle, with Hang up, as Android expects for an ongoing call).
      */
-    fun waiting(registration: RegistrationState, alert: CallAlert): Notification {
+    fun waiting(registration: RegistrationState, alert: CallAlert, onScreen: Boolean = false): Notification {
         if (alert is CallAlert.InCall) return ongoing(alert)
+        if (alert is CallAlert.Ring && onScreen) {
+            // Foreground service notification: CallStyle needs no full screen intent here.
+            return incoming(CHANNEL_ONGOING, alert.from, alert.callId)
+                .setSilent(true)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .build()
+        }
         val text = when (registration) {
             RegistrationState.Registered -> context.getString(R.string.service_ready)
             is RegistrationState.Failed -> context.getString(R.string.reg_failed, registration.reason)
@@ -101,9 +117,23 @@ internal class CallNotifications(private val context: Context) {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
-    /** Ringing: Answer / Decline, and the call screen at once when the phone is locked. */
+    /** Ringing: Answer / Decline / View, and the call screen at once when the phone is locked. */
     fun showIncoming(from: String, callId: Long) {
-        val notification = NotificationCompat.Builder(context, CHANNEL_CALLS)
+        val notification = incoming(CHANNEL_CALLS, from, callId)
+            .setFullScreenIntent(callScreen(callId, REQUEST_FULL_SCREEN), true)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .build()
+            .apply { flags = flags or Notification.FLAG_INSISTENT } // ring until it is gone
+        manager.notify(ID_INCOMING, notification)
+    }
+
+    /**
+     * A ringing call: Answer, Decline, and View, which opens the call screen without
+     * answering, to see who is at the door first.
+     */
+    private fun incoming(channel: String, from: String, callId: Long): NotificationCompat.Builder {
+        val show = callScreen(callId, REQUEST_SHOW, viewed = true)
+        return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.ringing, from))
             .setStyle(
@@ -113,16 +143,12 @@ internal class CallNotifications(private val context: Context) {
                     callScreen(callId, REQUEST_ANSWER, answer = true),
                 ),
             )
-            .setContentIntent(callScreen(callId, REQUEST_SHOW))
-            .setFullScreenIntent(callScreen(callId, REQUEST_FULL_SCREEN), true)
+            .addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())
+            .setContentIntent(show)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .build()
-            .apply { flags = flags or Notification.FLAG_INSISTENT } // ring until it is gone
-        manager.notify(ID_INCOMING, notification)
     }
 
     fun cancelIncoming() = manager.cancel(ID_INCOMING)
@@ -134,10 +160,10 @@ internal class CallNotifications(private val context: Context) {
      * PendingIntent's identity, so one tapped on a stale notification still names its own
      * call (and the engine ignores it), never the next caller.
      */
-    private fun callScreen(callId: Long, request: Int, answer: Boolean = false): PendingIntent =
+    private fun callScreen(callId: Long, request: Int, answer: Boolean = false, viewed: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
             context, request,
-            CallActivity.intent(context, callId, answer),
+            CallActivity.intent(context, callId, answer, viewed),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
