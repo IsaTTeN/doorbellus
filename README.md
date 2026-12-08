@@ -8,8 +8,9 @@ the door with one tap. No group chats, no conferences, no hundred-option setting
 screens, just a doorbell.
 
 > **Status:** Phase 1 (technical prototype) works on a real doorbell: ring with
-> live preview, answer with two-way audio and 720p video, open the door. The app
-> must stay open to receive calls for now. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> live preview, answer with two-way audio and 720p video, open the door. It rings
+> with the app closed and the phone locked (foreground service). See
+> [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What works today
 

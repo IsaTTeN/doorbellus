@@ -19,6 +19,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.util.EventLogger
@@ -69,6 +70,7 @@ fun RtspVideo(
             .build()
             // Player events and errors to logcat (tag EventLogger), so they reach the remote logs.
             .apply { addAnalyticsListener(EventLogger()) }
+            .apply { volume = 0f } // unmuted once the screen is visible (LifecycleStartEffect)
     }
 
     DisposableEffect(player) {
@@ -93,6 +95,12 @@ fun RtspVideo(
         player.playWhenReady = true
         player.prepare()
         onDispose { player.release() }
+    }
+
+    // The door's sound only while this screen is visible (it may stay alive in the background).
+    LifecycleStartEffect(player) {
+        player.volume = 1f
+        onStopOrDispose { player.volume = 0f }
     }
 
     // Audio track on/off without reconnecting.

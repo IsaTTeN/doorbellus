@@ -1,6 +1,9 @@
 package io.github.isatten.doorbellus.sip
 
 import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import android.view.Surface
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +60,7 @@ class PjsipEngine(context: Context) : SipEngine {
     override val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
 
     private val audio = AudioRoute(context)
-    private val ringer = Ringer(context)
+    private val awake = CallLocks(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
     private var thread: Thread? = null
@@ -67,6 +70,9 @@ class PjsipEngine(context: Context) : SipEngine {
     private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
     private var account: DoorAccount? = null
     private var current: DoorCall? = null
+    // Starts from the clock so ids never repeat across process restarts either: a call
+    // notification left over from a killed process must not match a new call.
+    private var lastCallId = System.currentTimeMillis()
     private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
     private var surface: Surface? = null // where the UI wants it drawn
     private var fillerDevice = -1 // colour bars we send so the server learns our video address
@@ -91,17 +97,16 @@ class PjsipEngine(context: Context) : SipEngine {
         }
     }
 
-    // STUB(step 3): renew the REGISTER now (keep-alive alarm); also ask for
-    // REGISTRATION_EXPIRES_SEC in register() and log the expiry the PBX grants.
-    override fun renewRegistration() {
-        Log.i(TAG, "STUB: renewRegistration")
+    override fun renewRegistration() = post {
+        val acc = account ?: return@post
+        if (_registration.value == RegistrationState.Registering) return@post // in flight already
+        Log.i(TAG, "Keep-alive: renewing the registration")
+        acc.setRegistration(true)
     }
 
-    // STUB(step 4): answer only if callId is the current call's id.
     override fun answer(callId: Long) = post {
-        val call = current ?: return@post
+        val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
-        ringer.stop()
         audio.begin()
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
@@ -110,9 +115,8 @@ class PjsipEngine(context: Context) : SipEngine {
         })
     }
 
-    // STUB(step 4): hang up only if callId is the current call's id.
     override fun hangUp(callId: Long) = post {
-        val call = current ?: return@post
+        val call = current?.takeIf { it.id == callId } ?: return@post
         call.hangup(CallOpParam(true).apply {
             if (_call.value is CallState.Incoming) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
         })
@@ -124,14 +128,13 @@ class PjsipEngine(context: Context) : SipEngine {
      * Digits still pending when the call that started the code is no longer the current
      * one are dropped, never sent to a newer call (#13).
      */
-    // STUB(step 4): send only to call callId.
-    override fun sendDtmf(callId: Long, digits: String) = post {
-        val startedOn = current ?: return@post
+    override fun sendDtmf(callId: Long, digits: String) {
         dtmfGroups(digits).forEachIndexed { i, group ->
             val send = {
-                if (shouldSendPendingDtmf(startedOn, current, _call.value)) startedOn.dialDtmf(group)
+                val call = current?.takeIf { it.id == callId }
+                if (call != null && _call.value is CallState.Active) call.dialDtmf(group)
             }
-            if (i == 0) send() else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+            if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -224,6 +227,7 @@ class PjsipEngine(context: Context) : SipEngine {
         val cfg = AccountConfig().apply {
             idUri = "sip:${sip.username}@${sip.server}"
             regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
+            regConfig.timeoutSec = REGISTRATION_EXPIRES_SEC.toLong()
             // PJSIP waits 300 s after a failed REGISTER by default: far too long for a doorbell.
             regConfig.firstRetryIntervalSec = 5
             regConfig.retryIntervalSec = 30
@@ -319,41 +323,71 @@ class PjsipEngine(context: Context) : SipEngine {
         override fun onRegState(prm: OnRegStateParam) {
             val info = info
             _registration.value = registrationState(info.regIsActive, prm.code, prm.reason)
+            // The PBX may grant less than we ask (REGISTRATION_EXPIRES_SEC): the keep-alive
+            // alarm must stay well within it.
+            if (info.regIsActive) Log.i(TAG, "Registered for ${info.regExpiresSec} s")
         }
 
-        // STUB(step 4): give each call its own id (CallState.Incoming/Active/Ended), take the
-        // CPU and Wi-Fi locks first thing, leave a busy second call out of shared state,
-        // roll back a failed setup, and ring through the notification instead of Ringer.
         override fun onIncomingCall(prm: OnIncomingCallParam) {
-            val call = DoorCall(this, ep, prm.callId)
             if (current != null) {
-                call.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
+                // Busy: never touches the call in progress (see onCallState).
+                DoorCall(this, ep, prm.callId, ++lastCallId)
+                    .hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
                 return
             }
-            current = call
-            _call.value = CallState.Incoming(displayName(call.info.remoteUri))
-            // 180 without SDP: ringing, no media yet.
-            call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
-            ringer.start()
+            // First thing: the phone may have woken up just for this INVITE and would fall
+            // asleep again before it rings. The ringtone is the notification's (CallService).
+            var call: DoorCall? = null
+            try {
+                awake.acquire()
+                call = DoorCall(this, ep, prm.callId, ++lastCallId)
+                current = call
+                // 180 without SDP: ringing, no media yet. Sent before telling the app, so a
+                // failure here never shows a call.
+                call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
+                _call.value = CallState.Incoming(displayName(call.info.remoteUri), call.id)
+            } catch (e: Exception) {
+                Log.e(TAG, "Incoming call setup failed", e)
+                current = null
+                awake.release()
+                // End the half-set-up call now; its DISCONNECTED is ignored (not current).
+                try {
+                    call?.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_INTERNAL_SERVER_ERROR })
+                } catch (e2: Exception) {
+                    Log.w(TAG, "Could not end the failed call", e2)
+                }
+            }
         }
     }
 
-    private inner class DoorCall(acc: Account, private val ep: Endpoint, callId: Int) : Call(acc, callId) {
+    private inner class DoorCall(
+        acc: Account,
+        private val ep: Endpoint,
+        pjsipCallId: Int,
+        /** Ours, never reused (PJSIP reuses its call ids). */
+        val id: Long,
+    ) : Call(acc, pjsipCallId) {
         override fun onCallState(prm: OnCallStateParam) {
             val info = info
+            if (current !== this) {
+                // A call we turned away as busy: it owns no media, state or locks.
+                if (info.state == pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED) post { delete() }
+                return
+            }
             when (info.state) {
                 pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED ->
-                    _call.value = CallState.Active(displayName(info.remoteUri))
+                    _call.value = CallState.Active(displayName(info.remoteUri), id)
 
                 pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
-                    ringer.stop()
-                    audio.end()
-                    endVideo()
-                    val wasRinging = _call.value is CallState.Incoming
-                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason))
-                    if (current === this) current = null
+                    current = null
                     post { delete() } // never delete inside its own callback
+                    val wasRinging = _call.value is CallState.Incoming
+                    // Each step on its own: a failing one must not skip the rest.
+                    runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
+                    runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
+                    awake.release()
+                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason), id)
                 }
             }
         }
@@ -364,6 +398,7 @@ class PjsipEngine(context: Context) : SipEngine {
          * on 2 of 4 calls).
          */
         override fun onCallMediaState(prm: OnCallMediaStateParam) {
+            if (current !== this) return // a call turned away as busy has no media of ours
             try {
                 startVideo()
             } catch (e: Exception) {
@@ -437,6 +472,7 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
+            if (current !== this) return
             try {
                 startVideo()
             } catch (e: Exception) {
@@ -462,5 +498,39 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private companion object {
         const val TAG = "DoorBellus"
+    }
+}
+
+/**
+ * Keeps the phone awake from the moment an INVITE arrives until the call ends, like
+ * liblinphone does around its SIP transactions: the CPU, so it rings even if the phone
+ * woke up only for that packet, and Wi-Fi out of power save, so audio and video do not stall.
+ */
+private class CallLocks(context: Context) {
+    private val cpu = context.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DoorBellus:call")
+        .apply { setReferenceCounted(false) }
+
+    // Since Android 14 a HIGH_PERF lock is turned into LOW_LATENCY, which only acts with the
+    // screen on and the app in front: true for the call screen, which keeps the screen on.
+    private val wifi = context.getSystemService(WifiManager::class.java).createWifiLock(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+        "DoorBellus:call",
+    ).apply { setReferenceCounted(false) }
+
+    fun acquire() {
+        cpu.acquire(MAX_CALL_MS)
+        // Best effort: the call works without it.
+        runCatching { wifi.acquire() }.onFailure { Log.w("DoorBellus", "No Wi-Fi lock", it) }
+    }
+
+    fun release() {
+        runCatching { if (cpu.isHeld) cpu.release() }
+        runCatching { if (wifi.isHeld) wifi.release() }
+    }
+
+    private companion object {
+        const val MAX_CALL_MS = 60 * 60 * 1000L // safety net if a call never ends
     }
 }

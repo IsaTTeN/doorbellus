@@ -3,6 +3,7 @@ package io.github.isatten.doorbellus
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
+import io.github.isatten.doorbellus.background.AppInFront
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.log.RemoteLogs
@@ -35,6 +36,7 @@ class DoorBellusApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         remoteLogs = RemoteLogs(this)
         scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }

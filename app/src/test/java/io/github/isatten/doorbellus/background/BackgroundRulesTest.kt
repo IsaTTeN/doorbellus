@@ -29,6 +29,49 @@ class BackgroundRulesTest {
         EndReason.entries.forEach { assertEquals(CallAlert.Quiet, callAlert(CallState.Ended(it))) }
     }
 
+    @Test fun `a ringing call rings through the notification while the app is not in front`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false))
+
+    @Test fun `a ringing call rings from the app, with no heads-up, while the app is in front`() =
+        assertEquals(Ringing.APP, ringing(CallAlert.Ring("Door", 7), appInFront = true))
+
+    @Test fun `a call screen opened from the notification is silent`() {
+        listOf(true, false).forEach { locked ->
+            assertEquals(Ringing.SCREEN, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true, locked = locked))
+        }
+    }
+
+    @Test fun `over the lock screen the notification keeps ringing under the call screen`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, locked = true))
+
+    @Test fun `a call viewed and left rings through the notification again`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false, viewed = true))
+
+    @Test fun `nothing rings without a ringing call`() {
+        listOf(true, false).forEach { inFront ->
+            assertEquals(Ringing.NONE, ringing(CallAlert.Quiet, inFront))
+            assertEquals(Ringing.NONE, ringing(CallAlert.InCall("Door", 7), inFront))
+        }
+    }
+
+    @Test fun `the call shows the PBX's caller unless the doorbell has a name`() {
+        assertEquals("Door", callLook(DoorbellConfig()).caller("Door"))
+        assertEquals("Street door", callLook(DoorbellConfig(doorbellName = " Street door ")).caller("Door"))
+        assertEquals("Door", callLook(DoorbellConfig(doorbellName = "  ")).caller("Door"))
+    }
+
+    @Test fun `button colours come from their names, the system's otherwise`() {
+        val look = callLook(DoorbellConfig(answerColor = "blue", declineColor = "nope"))
+        assertEquals(ButtonColors["blue"], look.answerColor)
+        assertEquals(null, look.declineColor)
+        assertEquals(CallLook(), callLook(DoorbellConfig()))
+    }
+
+    @Test fun `answer shows a camera only when asked`() {
+        assertFalse(callLook(DoorbellConfig()).video)
+        assertTrue(callLook(DoorbellConfig(videoCallIcon = true)).video)
+    }
+
     @Test fun `waiting is special use only`() =
         assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Quiet, micGranted = true))
 
@@ -65,17 +108,11 @@ class BackgroundRulesTest {
     }
 
     @Test fun `the service runs only with a complete sip account`() {
-        assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002"), enabled = true))
-        assertFalse(shouldRunService(DoorbellConfig(), enabled = true))
-        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example"), enabled = true))
-        assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer"), enabled = true))
+        assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002")))
+        assertFalse(shouldRunService(DoorbellConfig()))
+        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example")))
+        assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer")))
     }
-
-    @Test fun `the service stays off while the sip line is switched off`() =
-        assertFalse(shouldRunService(DoorbellConfig(sipEnabled = false, sipServer = "pbx.example", sipUser = "9002"), enabled = true))
-
-    @Test fun `the service stays off while background calls are switched off`() =
-        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002"), enabled = false))
 
     @Test fun `the call screen stays until the end was shown`() {
         assertFalse(callScreenDone(CallState.Incoming("Door")))
@@ -83,6 +120,9 @@ class BackgroundRulesTest {
         assertFalse(callScreenDone(CallState.Ended(EndReason.MISSED)))
         assertTrue(callScreenDone(CallState.Idle))
     }
+
+    @Test fun `the service stays off while the sip line is switched off`() =
+        assertFalse(shouldRunService(DoorbellConfig(sipEnabled = false, sipServer = "pbx.example", sipUser = "9002")))
 
     @Test fun `registration outlives several missed keep-alives`() =
         assertTrue(REGISTRATION_EXPIRES_SEC * 1000L >= 3 * KEEP_ALIVE_INTERVAL_MS)
