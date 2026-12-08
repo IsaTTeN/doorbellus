@@ -94,4 +94,19 @@
         <item quantity="one">The doorbell will ring even with the app closed and the phone locked.</item>
         <item quantity="other">The doorbells will ring even with the app closed and the phone locked.</item>
     </plurals>
+    <string name="section_indoor_camera">Indoor camera (RTSP)</string>
+    <string name="indoor_camera_help">Optional: a camera inside, looking at the same door. Once the call is answered it shows small over the doorbell\'s video; tap it to swap them. {user} and {pass} in the address are replaced by the user and password below.</string>
+    <string name="indoor_rtsp">Indoor camera address</string>
+    <string name="swap_cameras">Swap the cameras</string>
+    <string name="door_sensor">Door sensor (Home Assistant entity)</string>
+    <string name="door_sensor_help">Optional: shows whether the door is open once the call is answered. Example: binary_sensor.front_door. Set up Home Assistant in Settings.</string>
+    <string name="door_sensor_invalid">Not an entity id. Example: binary_sensor.front_door</string>
+    <string name="section_home_assistant">Home Assistant</string>
+    <string name="home_assistant_help">For the door sensors set in each doorbell. Reached like the PBX: at home or through your VPN. Create the token in your Home Assistant profile, under Security, Long-lived access tokens.</string>
+    <string name="ha_server">Home Assistant address</string>
+    <string name="ha_server_invalid">Not a valid address. Examples: 192.168.1.30, homeassistant.local:8123, https://ha.example.com</string>
+    <string name="ha_token">Long-lived access token</string>
+    <string name="door_open">Door open</string>
+    <string name="door_closed">Door closed</string>
+    <string name="door_unknown">Door: unknown</string>
 </resources>

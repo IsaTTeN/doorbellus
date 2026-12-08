@@ -45,7 +45,11 @@ class DoorbellSettingsTest {
         password = "p@ss:w/rd#",
         highQuality = true,
         listen = true,
+        indoorRtsp = "rtsp://{user}:{pass}@192.0.2.20:554/stream2",
+        indoorUser = "hall",
+        indoorPassword = "in:door",
         dtmfCode = "1,2,3#",
+        doorSensor = "binary_sensor.front_door",
     )
     private val gate = Doorbell(
         id = "gate",
@@ -64,6 +68,8 @@ class DoorbellSettingsTest {
         videoCallIcon = true,
         remoteLogs = true,
         logServer = "logs.lan",
+        haServer = "homeassistant.lan:8123",
+        haToken = "eyJ0.token",
     )
 
     @Before fun setUp() {
@@ -118,6 +124,28 @@ class DoorbellSettingsTest {
         save(full)
         reopen()
         assertEquals(full, load())
+    }
+
+    @Test fun `a doorbell stored before the indoor camera and door sensor has none`() {
+        save(full)
+        runBlocking {
+            store.edit { prefs ->
+                listOf("indoor_rtsp", "indoor_user", "indoor_password", "door_sensor")
+                    .forEach { prefs.remove(stringPreferencesKey("doorbell.front.$it")) }
+                prefs.remove(stringPreferencesKey("ha_server"))
+                prefs.remove(stringPreferencesKey("ha_token"))
+            }
+        }
+        val read = load()
+        assertEquals(
+            full.copy(
+                doorbells = listOf(front.copy(indoorRtsp = "", indoorUser = "", indoorPassword = "", doorSensor = "")),
+                haServer = "",
+                haToken = "",
+            ),
+            read,
+        )
+        assertEquals(null, read.doorbells.single().indoorRtspUrl())
     }
 
     @Test fun `several doorbells keep their order`() {

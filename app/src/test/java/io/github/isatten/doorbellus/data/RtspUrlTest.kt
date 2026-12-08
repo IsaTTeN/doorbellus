@@ -107,4 +107,20 @@ class RtspUrlTest {
         assertTrue(Doorbell(rtspPreset = RtspPreset.CUSTOM, rtspMain = "rtsp://cam.lan/live").isCameraComplete)
         assertFalse(Doorbell(rtspPreset = RtspPreset.CUSTOM, host = "h", username = "u").isCameraComplete)
     }
+
+    @Test fun `no indoor camera by default`() = assertEquals(null, camera.indoorRtspUrl())
+
+    @Test fun `indoor camera encodes its own credentials`() = assertEquals(
+        "rtsp://hall:in%3Ad%40or@192.0.2.20:554/stream2",
+        camera.copy(
+            indoorRtsp = " rtsp://{user}:{pass}@192.0.2.20:554/stream2 ",
+            indoorUser = "hall",
+            indoorPassword = "in:d@or",
+        ).indoorRtspUrl(),
+    )
+
+    @Test fun `indoor camera address may hold everything itself`() = assertEquals(
+        "rtsp://viewer:pw@cam.lan/live",
+        camera.copy(indoorRtsp = "rtsp://viewer:pw@cam.lan/live").indoorRtspUrl(),
+    )
 }

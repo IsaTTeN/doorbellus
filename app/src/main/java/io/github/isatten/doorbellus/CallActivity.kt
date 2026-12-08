@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.home.rememberDoorState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,11 +51,19 @@ class CallActivity : ComponentActivity() {
 
                 val cfg = config ?: return@DoorBellusTheme
                 if (callScreenDone(call)) return@DoorBellusTheme
+                // Read from Home Assistant only while the call is answered.
+                val doorState by rememberDoorState(
+                    server = cfg.haServer,
+                    token = cfg.haToken,
+                    entity = cfg.doorbellFor(call.caller)?.doorSensor.orEmpty(),
+                    active = call is CallState.Active,
+                )
                 CallScreen(
                     call = call,
                     // The calling doorbell (#17); none for an unknown caller.
                     doorbell = cfg.doorbellFor(call.caller),
                     sipVideoSize = videoSize,
+                    doorState = doorState,
                     onVideoSurface = app.engine::setVideoSurface,
                     onVideoRendered = app.engine::videoRendered,
                     onAnswer = { call.callId?.let(app.engine::answer) },

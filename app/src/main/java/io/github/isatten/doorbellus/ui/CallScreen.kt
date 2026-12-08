@@ -34,8 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.home.DoorState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.zIndex
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
+import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.ui.theme.Brand
 import io.github.isatten.doorbellus.sip.VideoSize
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
@@ -97,6 +102,8 @@ fun CallScreen(
     /** The calling doorbell; null for an unknown caller: no preview, no door button. */
     doorbell: Doorbell?,
     sipVideoSize: VideoSize?,
+    /** The door's sensor, once answered; null when the doorbell has none. */
+    doorState: DoorState?,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onVideoRendered: () -> Unit,
     onAnswer: () -> Unit,
@@ -135,24 +142,68 @@ fun CallScreen(
                 .padding(16.dp),
         )
 
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // After answering, video comes by SIP with the audio (lip sync). Its view sits
-            // under the RTSP one, which keeps playing until the first SIP picture is drawn.
-            if (call is CallState.Active) {
-                val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: CAMERA_ASPECT
-                SipVideo(
-                    onSurface = onVideoSurface,
-                    onFirstFrame = onVideoRendered,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
-                )
+        if (call is CallState.Active && doorState != null) {
+            DoorIndicator(doorState, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        }
+
+        // The indoor camera (once answered) sits small over the outside one; a tap swaps
+        // them. Both keep their place in the tree, only their size changes, so neither
+        // video restarts on a swap.
+        val indoorUrl = if (call is CallState.Active) doorbell?.indoorRtspUrl() else null
+        var indoorLarge by remember(call.callId) { mutableStateOf(false) }
+        val outsideSmall = indoorUrl != null && indoorLarge
+        val smallSlot = Modifier
+            .padding(12.dp)
+            .fillMaxWidth(SMALL_VIDEO_WIDTH)
+            .aspectRatio(CAMERA_ASPECT)
+            .zIndex(1f)
+            .border(1.dp, Color.White.copy(alpha = 0.7f))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                if (outsideSmall) smallSlot.align(Alignment.TopEnd) else Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                // After answering, video comes by SIP with the audio (lip sync). Its view sits
+                // under the RTSP one, which keeps playing until the first SIP picture is drawn.
+                if (call is CallState.Active) {
+                    val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: CAMERA_ASPECT
+                    SipVideo(
+                        onSurface = onVideoSurface,
+                        onFirstFrame = onVideoRendered,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
+                    )
+                }
+                val sipVideoShown = call is CallState.Active && sipVideoSize != null
+                if (call !is CallState.Ended && doorbell != null && doorbell.isCameraComplete && !sipVideoShown) {
+                    RtspVideo(
+                        url = doorbell.rtspUrl(),
+                        listen = doorbell.listen && call is CallState.Incoming,
+                        onStatus = {},
+                        modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+                    )
+                }
             }
-            val sipVideoShown = call is CallState.Active && sipVideoSize != null
-            if (call !is CallState.Ended && doorbell != null && doorbell.isCameraComplete && !sipVideoShown) {
-                RtspVideo(
-                    url = doorbell.rtspUrl(),
-                    listen = doorbell.listen && call is CallState.Incoming,
-                    onStatus = {},
-                    modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+            if (indoorUrl != null) {
+                Box(
+                    if (outsideSmall) Modifier.fillMaxSize() else smallSlot.align(Alignment.TopEnd),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RtspVideo(
+                        url = indoorUrl,
+                        listen = false,
+                        onStatus = {},
+                        modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+                        textureView = true,
+                    )
+                }
+                // Over the small video (an Android view takes no Compose clicks): swaps them.
+                val swap = stringResource(R.string.swap_cameras)
+                Box(
+                    smallSlot
+                        .align(Alignment.TopEnd)
+                        .zIndex(2f)
+                        .clickable(onClickLabel = swap) { indoorLarge = !indoorLarge }
+                        .semantics { contentDescription = swap },
                 )
             }
         }
@@ -190,6 +241,27 @@ fun CallScreen(
             delay(2_000)
             onEndedShown()
         }
+    }
+}
+
+/** Share of the video area's width taken by the small camera. */
+private const val SMALL_VIDEO_WIDTH = 0.38f
+
+/** "Door open" / "Door closed" from the Home Assistant sensor, announced when it changes. */
+@Composable
+private fun DoorIndicator(state: DoorState, modifier: Modifier = Modifier) {
+    val (text, color) = when (state) {
+        DoorState.OPEN -> stringResource(R.string.door_open) to Color(0xFFEF6C00)
+        DoorState.CLOSED -> stringResource(R.string.door_closed) to Green
+        DoorState.UNKNOWN -> stringResource(R.string.door_unknown) to Color(0xFF616161)
+    }
+    Surface(
+        color = color,
+        contentColor = Color.White,
+        shape = CircleShape,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
 }
 

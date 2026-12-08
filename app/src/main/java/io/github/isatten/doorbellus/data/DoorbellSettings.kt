@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.home.haBaseUrl
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,9 @@ data class DoorbellConfig(
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
     val remoteLogs: Boolean = false,
     val logServer: String = "",
+    // Home Assistant, for the door sensors (Doorbell.doorSensor)
+    val haServer: String = "",
+    val haToken: String = "",
 ) {
     /** The doorbell calling from [caller], its SIP user; see [forCaller]. */
     fun doorbellFor(caller: String): Doorbell? = doorbells.forCaller(caller)
@@ -50,6 +54,9 @@ data class DoorbellConfig(
 
     /** True when the log server field has text that is not a valid address (shown in Settings). */
     val isLogServerInvalid: Boolean get() = logServer.isNotBlank() && ingestUrl(logServer) == null
+
+    /** True when the Home Assistant field has text that is not a valid address (shown in Settings). */
+    val isHaServerInvalid: Boolean get() = haServer.isNotBlank() && haBaseUrl(haServer) == null
 
     /** The account to register with; null when the line is switched off or incomplete. */
     fun sipAccount(): SipAccount? {
@@ -123,6 +130,8 @@ internal object Keys {
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
     val remoteLogs = booleanPreferencesKey("remote_logs")
     val logServer = stringPreferencesKey("log_server")
+    val haServer = stringPreferencesKey("ha_server")
+    val haToken = stringPreferencesKey("ha_token")
 
     const val DOORBELL_PREFIX = "doorbell."
     fun doorbellKey(id: String, field: String) = stringPreferencesKey("$DOORBELL_PREFIX$id.$field")
@@ -157,6 +166,8 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     this[Keys.videoCallIcon] = config.videoCallIcon
     this[Keys.remoteLogs] = config.remoteLogs
     this[Keys.logServer] = config.logServer.trim()
+    this[Keys.haServer] = config.haServer.trim()
+    this[Keys.haToken] = config.haToken.trim()
 }
 
 /** Stores [doorbells] in this order, and forgets the keys of any doorbell no longer there. */
@@ -179,7 +190,11 @@ internal fun MutablePreferences.writeDoorbells(doorbells: List<Doorbell>) {
         text("rtsp_preset", d.rtspPreset.key)
         text("rtsp_main", d.rtspMain.trim())
         text("rtsp_sub", d.rtspSub.trim())
+        text("indoor_rtsp", d.indoorRtsp.trim())
+        text("indoor_user", d.indoorUser.trim())
+        text("indoor_password", d.indoorPassword)
         text("dtmf_code", d.dtmfCode.trim())
+        text("door_sensor", d.doorSensor.trim())
     }
 }
 
@@ -192,6 +207,8 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
     remoteLogs = this[Keys.remoteLogs] ?: false,
     logServer = this[Keys.logServer].orEmpty(),
+    haServer = this[Keys.haServer].orEmpty(),
+    haToken = this[Keys.haToken].orEmpty(),
 )
 
 private fun Preferences.doorbell(id: String): Doorbell {
@@ -209,6 +226,10 @@ private fun Preferences.doorbell(id: String): Doorbell {
         rtspPreset = RtspPreset.fromKey(this[Keys.doorbellKey(id, "rtsp_preset")]),
         rtspMain = text("rtsp_main"),
         rtspSub = text("rtsp_sub"),
+        indoorRtsp = text("indoor_rtsp"),
+        indoorUser = text("indoor_user"),
+        indoorPassword = text("indoor_password"),
         dtmfCode = text("dtmf_code"),
+        doorSensor = text("door_sensor"),
     )
 }

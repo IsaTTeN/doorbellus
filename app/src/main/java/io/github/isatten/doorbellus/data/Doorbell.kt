@@ -53,6 +53,17 @@ data class Doorbell(
     val rtspSub: String = "",
     // Door opening
     val dtmfCode: String = "",
+    /** Home Assistant entity telling whether the door is open (`binary_sensor.front_door`); blank: none. */
+    val doorSensor: String = "",
+    // Indoor camera
+    /**
+     * Indoor camera looking at the same door, shown small once the call is answered: its
+     * RTSP address, with [RTSP_USER] and [RTSP_PASS] replaced by [indoorUser] and
+     * [indoorPassword]; blank: none.
+     */
+    val indoorRtsp: String = "",
+    val indoorUser: String = "",
+    val indoorPassword: String = "",
 ) {
     val isCameraComplete: Boolean get() = when (rtspPreset) {
         RtspPreset.DAHUA -> host.isNotBlank() && username.isNotBlank()
@@ -73,6 +84,11 @@ data class Doorbell(
             .replace(RTSP_PASS, Uri.encode(password))
             .replace(RTSP_HOST, host.trim())
     }
+
+    /** The indoor camera's RTSP address; null when there is none. */
+    fun indoorRtspUrl(): String? = indoorRtsp.trim().ifEmpty { null }
+        ?.replace(RTSP_USER, Uri.encode(indoorUser))
+        ?.replace(RTSP_PASS, Uri.encode(indoorPassword))
 
     private fun credentials() = "${Uri.encode(username)}:${Uri.encode(password)}"
 }
