@@ -252,6 +252,7 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("sip_user")] = "su"
                 it[stringPreferencesKey("sip_password")] = "sp"
                 it[booleanPreferencesKey("video_call_icon")] = true
+                it[booleanPreferencesKey("record_calls")] = true
                 it[intPreferencesKey("history_days")] = 30
                 it[booleanPreferencesKey("remote_logs")] = true
                 it[stringPreferencesKey("log_server")] = "ls"
@@ -269,7 +270,7 @@ class DoorbellSettingsTest {
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
                 videoCallIcon = true,
-                historyDays = 30, remoteLogs = true, logServer = "ls",
+                recordCalls = true, historyDays = 30, remoteLogs = true, logServer = "ls",
             ),
             load(),
         )

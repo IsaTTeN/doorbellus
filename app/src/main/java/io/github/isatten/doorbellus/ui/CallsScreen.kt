@@ -21,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +56,7 @@ import java.io.File
 fun CallsScreen(
     records: List<CallRecord>,
     photoFile: (String) -> File,
+    onPlay: (CallRecord) -> Unit,
     onDelete: (id: Long) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
@@ -91,6 +93,12 @@ fun CallsScreen(
                         Photo(photoFile(name), sample = 1, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9))
                     }
                     Text(callSummary(record))
+                    if (record.recording != null) {
+                        OutlinedButton(onClick = { onPlay(record) }) {
+                            Icon(painterResource(R.drawable.ic_mic), contentDescription = null)
+                            Text(stringResource(R.string.play_recording), Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(R.string.close)) } },
@@ -136,6 +144,13 @@ private fun CallRow(record: CallRecord, photoFile: (String) -> File, onClick: ()
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(record.doorbellName, style = MaterialTheme.typography.titleSmall)
             Text(callSummary(record), style = MaterialTheme.typography.bodySmall, color = resultColor(record.result))
+        }
+        if (record.recording != null) {
+            Icon(
+                painterResource(R.drawable.ic_mic),
+                contentDescription = stringResource(R.string.recorded),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
