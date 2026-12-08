@@ -1,7 +1,8 @@
 <resources>
     <string name="app_name">DoorBellus</string>
     <string name="settings">Settings</string>
-    <string name="save">Save</string>
+    <string name="back">Back</string>
+    <string name="settings_autosave">Changes are saved as you make them.</string>
     <string name="section_camera">Doorbell video (RTSP)</string>
     <string name="camera_help">To see the doorbell while it rings and in Watch live. This is not your SIP extension. Create a view-only user in the doorbell\'s web page; don\'t use admin.</string>
     <string name="section_sip">Phone line (SIP)</string>
@@ -69,10 +70,10 @@
     <string name="call_ended">Call ended</string>
     <string name="show_hidden">Show password</string>
     <string name="hide_hidden">Hide password</string>
-    <string name="sip_server_invalid">Not a valid address. Examples: 192.168.1.10, pbx.local:5070</string>
+    <string name="sip_server_invalid">Not a valid address, so it is not saved. Examples: 192.168.1.10, pbx.local:5070</string>
     <string name="section_logs">Debug logs</string>
     <string name="remote_logs">Send logs to my server</string>
     <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
     <string name="log_server">Log server (IP or IP:port)</string>
-    <string name="log_server_invalid">Not a valid address. Examples: 192.168.1.20, logs.lan:9428</string>
+    <string name="log_server_invalid">Not a valid address, so it is not saved. Examples: 192.168.1.20, logs.lan:9428</string>
 </resources>

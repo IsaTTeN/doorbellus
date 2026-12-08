@@ -96,6 +96,12 @@ class DoorbellSettingsTest {
         assertEquals(full, load())
     }
 
+    @Test fun `update changes the stored config in one step`() {
+        save(full)
+        runBlocking { settings.update { storable(it.copy(listen = false, sipServer = "bad:port"), it) } }
+        assertEquals(full.copy(listen = false), load()) // the invalid server kept the stored one
+    }
+
     @Test fun `saving again replaces every field`() {
         save(full)
         val other = DoorbellConfig(host = "door.lan", username = "user", sipServer = "pbx", sipUser = "9003")
