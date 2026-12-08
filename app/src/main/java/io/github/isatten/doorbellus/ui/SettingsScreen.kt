@@ -12,6 +12,7 @@ import io.github.isatten.doorbellus.background.ButtonColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,7 +20,6 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,68 +46,91 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.DoorbellConfig
-import io.github.isatten.doorbellus.log.ingestUrl
 
+/**
+ * Settings, stored as they are edited (#37): [onChange] gets the whole config after every
+ * change, with `immediate` for switches and choices and not for text (stored once typing
+ * pauses, see SettingsSaver). There is no Save button: Back, or [onBack], just leaves.
+ */
 @Composable
 fun SettingsScreen(
     initial: DoorbellConfig,
-    onSave: (DoorbellConfig) -> Unit,
+    onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var c by remember(initial) { mutableStateOf(initial) }
+    // The stored config is read once: while editing, what is shown leads (the store trims
+    // spaces and skips invalid addresses, which must not jump back into a field being typed).
+    var c by remember { mutableStateOf(initial) }
+    /** Text: stored once typing pauses. */
+    fun type(new: DoorbellConfig) {
+        if (new == c) return
+        c = new
+        onChange(new, false)
+    }
+    /** Switches and choices: stored at once. */
+    fun pick(new: DoorbellConfig) {
+        if (new == c) return
+        c = new
+        onChange(new, true)
+    }
 
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = (-12).dp)) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+            }
+            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+        }
+        Help(stringResource(R.string.settings_autosave))
+
         Section(stringResource(R.string.section_camera))
         Help(stringResource(R.string.camera_help))
-        Field(stringResource(R.string.doorbell_address), c.host, KeyboardType.Uri) { c = c.copy(host = it) }
-        Field(stringResource(R.string.doorbell_user), c.username) { c = c.copy(username = it) }
-        Field(stringResource(R.string.doorbell_password), c.password, password = true) { c = c.copy(password = it) }
-        SwitchRow(stringResource(R.string.high_quality), c.highQuality) { c = c.copy(highQuality = it) }
-        SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { c = c.copy(listen = it) }
+        Field(stringResource(R.string.doorbell_address), c.host, KeyboardType.Uri) { type(c.copy(host = it)) }
+        Field(stringResource(R.string.doorbell_user), c.username) { type(c.copy(username = it)) }
+        Field(stringResource(R.string.doorbell_password), c.password, password = true) { type(c.copy(password = it)) }
+        SwitchRow(stringResource(R.string.high_quality), c.highQuality) { pick(c.copy(highQuality = it)) }
+        SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { pick(c.copy(listen = it)) }
 
         Section(stringResource(R.string.section_sip))
         SwitchRow(stringResource(R.string.sip_enabled), c.sipEnabled, stringResource(R.string.sip_enabled_help)) {
-            c = c.copy(sipEnabled = it)
+            pick(c.copy(sipEnabled = it))
         }
         Field(
             stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri,
             error = if (c.isSipServerInvalid) stringResource(R.string.sip_server_invalid) else null,
-        ) { c = c.copy(sipServer = it) }
-        Field(stringResource(R.string.sip_user), c.sipUser) { c = c.copy(sipUser = it) }
-        Field(stringResource(R.string.password), c.sipPassword, password = true) { c = c.copy(sipPassword = it) }
+        ) { type(c.copy(sipServer = it)) }
+        Field(stringResource(R.string.sip_user), c.sipUser) { type(c.copy(sipUser = it)) }
+        Field(stringResource(R.string.password), c.sipPassword, password = true) { type(c.copy(sipPassword = it)) }
 
         Section(stringResource(R.string.section_call_notification))
-        Field(stringResource(R.string.doorbell_name), c.doorbellName) { c = c.copy(doorbellName = it) }
+        Field(stringResource(R.string.doorbell_name), c.doorbellName) { type(c.copy(doorbellName = it)) }
         Help(stringResource(R.string.doorbell_name_help))
         SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
-            c = c.copy(videoCallIcon = it)
+            pick(c.copy(videoCallIcon = it))
         }
-        ColorChoice(stringResource(R.string.answer_color), c.answerColor) { c = c.copy(answerColor = it) }
-        ColorChoice(stringResource(R.string.decline_color), c.declineColor) { c = c.copy(declineColor = it) }
+        ColorChoice(stringResource(R.string.answer_color), c.answerColor) { pick(c.copy(answerColor = it)) }
+        ColorChoice(stringResource(R.string.decline_color), c.declineColor) { pick(c.copy(declineColor = it)) }
 
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), c.dtmfCode, KeyboardType.Phone, password = true) {
-            c = c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' })
+            type(c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' }))
         }
 
         Section(stringResource(R.string.section_logs))
         SwitchRow(stringResource(R.string.remote_logs), c.remoteLogs, stringResource(R.string.remote_logs_help)) {
-            c = c.copy(remoteLogs = it)
+            pick(c.copy(remoteLogs = it))
         }
         if (c.remoteLogs) {
             Field(
                 stringResource(R.string.log_server), c.logServer, KeyboardType.Uri,
-                error = if (c.logServer.isNotBlank() && ingestUrl(c.logServer) == null) stringResource(R.string.log_server_invalid) else null,
-            ) { c = c.copy(logServer = it) }
-        }
-
-        Button(onClick = { onSave(c) }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.save))
+                error = if (c.isLogServerInvalid) stringResource(R.string.log_server_invalid) else null,
+            ) { type(c.copy(logServer = it)) }
         }
     }
 }

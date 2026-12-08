@@ -3,11 +3,13 @@ package io.github.isatten.doorbellus.data
 import android.content.Context
 import android.net.Uri
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,6 +45,9 @@ data class DoorbellConfig(
 
     /** True when the SIP server field has text that is not a valid address (shown in Settings). */
     val isSipServerInvalid: Boolean get() = sipServer.isNotBlank() && parseSipServer(sipServer) == null
+
+    /** True when the log server field has text that is not a valid address (shown in Settings). */
+    val isLogServerInvalid: Boolean get() = logServer.isNotBlank() && ingestUrl(logServer) == null
 
     /** The account to register with; null when the line is switched off or incomplete. */
     fun sipAccount(): SipAccount? {
@@ -132,24 +137,31 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
     val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
 
     suspend fun save(config: DoorbellConfig) {
-        store.edit {
-            it[Keys.host] = config.host.trim()
-            it[Keys.username] = config.username.trim()
-            it[Keys.password] = config.password
-            it[Keys.highQuality] = config.highQuality
-            it[Keys.listen] = config.listen
-            it[Keys.sipEnabled] = config.sipEnabled
-            it[Keys.sipServer] = config.sipServer.trim()
-            it[Keys.sipUser] = config.sipUser.trim()
-            it[Keys.sipPassword] = config.sipPassword
-            it[Keys.dtmfCode] = config.dtmfCode.trim()
-            it[Keys.doorbellName] = config.doorbellName.trim()
-            it[Keys.answerColor] = config.answerColor
-            it[Keys.declineColor] = config.declineColor
-            it[Keys.videoCallIcon] = config.videoCallIcon
-            it[Keys.remoteLogs] = config.remoteLogs
-            it[Keys.logServer] = config.logServer.trim()
-        }
+        store.edit { it.write(config) }
+    }
+
+    /** Replaces the stored config with [transform] of it, in one step (see [storable]). */
+    suspend fun update(transform: (DoorbellConfig) -> DoorbellConfig) {
+        store.edit { it.write(transform(it.toConfig())) }
+    }
+
+    private fun MutablePreferences.write(config: DoorbellConfig) {
+        this[Keys.host] = config.host.trim()
+        this[Keys.username] = config.username.trim()
+        this[Keys.password] = config.password
+        this[Keys.highQuality] = config.highQuality
+        this[Keys.listen] = config.listen
+        this[Keys.sipEnabled] = config.sipEnabled
+        this[Keys.sipServer] = config.sipServer.trim()
+        this[Keys.sipUser] = config.sipUser.trim()
+        this[Keys.sipPassword] = config.sipPassword
+        this[Keys.dtmfCode] = config.dtmfCode.trim()
+        this[Keys.doorbellName] = config.doorbellName.trim()
+        this[Keys.answerColor] = config.answerColor
+        this[Keys.declineColor] = config.declineColor
+        this[Keys.videoCallIcon] = config.videoCallIcon
+        this[Keys.remoteLogs] = config.remoteLogs
+        this[Keys.logServer] = config.logServer.trim()
     }
 
     private fun Preferences.toConfig() = DoorbellConfig(

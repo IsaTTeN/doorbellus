@@ -19,11 +19,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.app.NotificationManagerCompat
@@ -73,6 +73,11 @@ class MainActivity : ComponentActivity() {
         app.engine.refresh()
     }
 
+    override fun onStop() {
+        app.settingsSaver.flush() // e.g. Home pressed in the middle of typing in Settings
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         updateIssues() // the user may come back from the system settings
@@ -110,7 +115,6 @@ class MainActivity : ComponentActivity() {
                 val registration by app.engine.registration.collectAsStateWithLifecycle()
                 val call by app.engine.call.collectAsStateWithLifecycle()
                 var screen by remember { mutableStateOf(Screen.Home) }
-                val scope = rememberCoroutineScope()
 
                 val permissions = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
@@ -127,12 +131,12 @@ class MainActivity : ComponentActivity() {
                     else -> Scaffold(Modifier.fillMaxSize()) { padding ->
                         if (screen == Screen.Settings) {
                             BackHandler { screen = Screen.Home }
+                            // Whatever is still waiting is stored on leaving, however that happens.
+                            DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
                             SettingsScreen(
                                 initial = cfg,
-                                onSave = {
-                                    scope.launch { app.settings.save(it) }
-                                    screen = Screen.Home
-                                },
+                                onChange = app.settingsSaver::edit,
+                                onBack = { screen = Screen.Home },
                                 modifier = Modifier.padding(padding),
                             )
                         } else {
