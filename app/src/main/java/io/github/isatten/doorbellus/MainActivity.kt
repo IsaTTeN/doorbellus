@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                         } else {
                             HomeScreen(
                                 registration = registration,
+                                sipOff = !cfg.sipEnabled,
                                 issues = if (shouldRunService(cfg)) issues else emptyList(),
                                 onFix = ::fix,
                                 canWatch = cfg.isCameraComplete,

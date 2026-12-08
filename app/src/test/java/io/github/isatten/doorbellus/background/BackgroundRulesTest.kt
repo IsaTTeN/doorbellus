@@ -71,6 +71,9 @@ class BackgroundRulesTest {
         assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer"), enabled = true))
     }
 
+    @Test fun `the service stays off while the sip line is switched off`() =
+        assertFalse(shouldRunService(DoorbellConfig(sipEnabled = false, sipServer = "pbx.example", sipUser = "9002"), enabled = true))
+
     @Test fun `the service stays off while background calls are switched off`() =
         assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002"), enabled = false))
 

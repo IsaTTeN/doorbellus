@@ -24,6 +24,7 @@ import io.github.isatten.doorbellus.sip.RegistrationState
 @Composable
 fun HomeScreen(
     registration: RegistrationState,
+    sipOff: Boolean,
     issues: List<BackgroundIssue>,
     onFix: (BackgroundIssue) -> Unit,
     canWatch: Boolean,
@@ -37,14 +38,13 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
-        val (text, color) = when (registration) {
-            RegistrationState.Registered -> stringResource(R.string.reg_ok) to MaterialTheme.colorScheme.primary
-            RegistrationState.Registering -> stringResource(R.string.reg_progress) to MaterialTheme.colorScheme.onSurfaceVariant
-            RegistrationState.Unregistered -> stringResource(R.string.reg_none) to MaterialTheme.colorScheme.onSurfaceVariant
-            is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to MaterialTheme.colorScheme.error
+        val (text, color) = when {
+            // Switched off in Settings: say so, not "not configured" (#24).
+            sipOff -> stringResource(R.string.reg_off) to MaterialTheme.colorScheme.onSurfaceVariant
+            else -> registrationText(registration)
         }
         Text(text, color = color, style = MaterialTheme.typography.bodyLarge)
-        if (registration == RegistrationState.Registered && issues.isEmpty()) {
+        if (!sipOff && registration == RegistrationState.Registered && issues.isEmpty()) {
             Text(
                 stringResource(R.string.background_ok),
                 style = MaterialTheme.typography.bodySmall,
@@ -59,6 +59,14 @@ fun HomeScreen(
             Text(stringResource(R.string.settings))
         }
     }
+}
+
+@Composable
+private fun registrationText(registration: RegistrationState) = when (registration) {
+    RegistrationState.Registered -> stringResource(R.string.reg_ok) to MaterialTheme.colorScheme.primary
+    RegistrationState.Registering -> stringResource(R.string.reg_progress) to MaterialTheme.colorScheme.onSurfaceVariant
+    RegistrationState.Unregistered -> stringResource(R.string.reg_none) to MaterialTheme.colorScheme.onSurfaceVariant
+    is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to MaterialTheme.colorScheme.error
 }
 
 /** Something that stops the doorbell from ringing with the app closed, and its fix. */

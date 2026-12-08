@@ -63,6 +63,9 @@ fun SettingsScreen(
         SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { c = c.copy(listen = it) }
 
         Section(stringResource(R.string.section_sip))
+        SwitchRow(stringResource(R.string.sip_enabled), c.sipEnabled, stringResource(R.string.sip_enabled_help)) {
+            c = c.copy(sipEnabled = it)
+        }
         Field(
             stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri,
             error = if (c.isSipServerInvalid) stringResource(R.string.sip_server_invalid) else null,
