@@ -11,6 +11,20 @@ import org.junit.Test
 class DoorbellConfigTest {
     private val sip = DoorbellConfig(sipServer = "pbx.example", sipUser = "9002", sipPassword = "secret")
 
+    // ---- SIP line switch (#24) ----------------------------------------------
+
+    @Test fun `switched off line means no account`() = assertNull(sip.copy(sipEnabled = false).sipAccount())
+
+    @Test fun `switching the line back on gives the same account`() =
+        assertEquals(sip.sipAccount(), sip.copy(sipEnabled = false).copy(sipEnabled = true).sipAccount())
+
+    @Test fun `switched off line keeps its settings`() {
+        val off = sip.copy(sipEnabled = false)
+        assertEquals(sip.sipServer, off.sipServer)
+        assertEquals(sip.sipUser, off.sipUser)
+        assertEquals(sip.sipPassword, off.sipPassword)
+    }
+
     // ---- defaults ------------------------------------------------------------
 
     @Test fun `new config is empty`() {
@@ -20,6 +34,7 @@ class DoorbellConfigTest {
         assertEquals("", c.password)
         assertFalse(c.highQuality)
         assertFalse(c.listen)
+        assertTrue(c.sipEnabled)
         assertEquals("", c.sipServer)
         assertEquals("", c.sipUser)
         assertEquals("", c.sipPassword)

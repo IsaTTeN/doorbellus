@@ -20,7 +20,9 @@ data class DoorbellConfig(
     val password: String = "",
     val highQuality: Boolean = false,
     val listen: Boolean = false,
-    // SIP account of this phone on the PBX
+    // SIP account of this phone on the PBX. sipEnabled off keeps it saved but not
+    // registered (e.g. the debug and the release build on the same phone, #24).
+    val sipEnabled: Boolean = true,
     val sipServer: String = "",
     val sipUser: String = "",
     val sipPassword: String = "",
@@ -35,8 +37,9 @@ data class DoorbellConfig(
     /** True when the SIP server field has text that is not a valid address (shown in Settings). */
     val isSipServerInvalid: Boolean get() = sipServer.isNotBlank() && parseSipServer(sipServer) == null
 
+    /** The account to register with; null when the line is switched off or incomplete. */
     fun sipAccount(): SipAccount? {
-        if (sipUser.isBlank()) return null
+        if (!sipEnabled || sipUser.isBlank()) return null
         val (server, port) = parseSipServer(sipServer) ?: return null
         return SipAccount(server = server, port = port, username = sipUser.trim(), password = sipPassword)
     }
@@ -106,6 +109,7 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         val password = stringPreferencesKey("password")
         val highQuality = booleanPreferencesKey("high_quality")
         val listen = booleanPreferencesKey("listen")
+        val sipEnabled = booleanPreferencesKey("sip_enabled")
         val sipServer = stringPreferencesKey("sip_server")
         val sipUser = stringPreferencesKey("sip_user")
         val sipPassword = stringPreferencesKey("sip_password")
@@ -123,6 +127,7 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
             it[Keys.password] = config.password
             it[Keys.highQuality] = config.highQuality
             it[Keys.listen] = config.listen
+            it[Keys.sipEnabled] = config.sipEnabled
             it[Keys.sipServer] = config.sipServer.trim()
             it[Keys.sipUser] = config.sipUser.trim()
             it[Keys.sipPassword] = config.sipPassword
@@ -138,6 +143,7 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         password = this[Keys.password].orEmpty(),
         highQuality = this[Keys.highQuality] ?: false,
         listen = this[Keys.listen] ?: false,
+        sipEnabled = this[Keys.sipEnabled] ?: true, // on for installs from before #24
         sipServer = this[Keys.sipServer].orEmpty(),
         sipUser = this[Keys.sipUser].orEmpty(),
         sipPassword = this[Keys.sipPassword].orEmpty(),
