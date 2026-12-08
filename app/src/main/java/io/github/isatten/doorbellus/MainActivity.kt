@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import io.github.isatten.doorbellus.home.rememberDoorState
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -143,7 +144,14 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     Screen.Live -> {
                         val watched = cfg.doorbells.firstOrNull { it.id == liveId }
-                        if (watched != null) LiveScreen(watched, onClose = { screen = Screen.Home })
+                        // The door sensor is read only while this screen is open.
+                        val doorState by rememberDoorState(
+                            server = cfg.haServer,
+                            token = cfg.haToken,
+                            entity = watched?.doorSensor.orEmpty(),
+                            active = watched != null,
+                        )
+                        if (watched != null) LiveScreen(watched, doorState, onClose = { screen = Screen.Home })
                         else LaunchedEffect(Unit) { screen = Screen.Home } // deleted meanwhile
                     }
 
