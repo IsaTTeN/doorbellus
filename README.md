@@ -46,6 +46,20 @@ screens, just a doorbell.
   one extension for DoorBellus. To get video after answering, the extension
   needs `allow=ulaw` and `allow=h264`, and `direct_media=no` so Asterisk relays
   the media.
+- One contact per phone in the extension's AOR, so a new registration replaces
+  the previous one:
+
+  ```ini
+  [7001] ; the phone's AOR in pjsip.conf
+  type=aor
+  max_contacts=1
+  remove_existing=yes
+  ```
+
+  When the phone moves between Wi-Fi and mobile data (with the VPN), it
+  registers again from a new address. If Asterisk also keeps the old address,
+  `Dial(PJSIP/7001)` may ring that one, which no longer reaches the phone, and
+  the doorbell call is lost (#30).
 - For the preview while ringing, the doorbell's RTSP address and a user that
   can view it.
 - Android 9 or newer, 64-bit ARM (`arm64-v8a`).
