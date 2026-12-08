@@ -26,6 +26,13 @@ data class DoorbellConfig(
     val sipPassword: String = "",
     // Door opening
     val dtmfCode: String = "",
+    // Call notification: name shown as the caller (blank: the PBX's), button colours
+    // (names from ButtonColors, blank: the system's)
+    val doorbellName: String = "",
+    val answerColor: String = "",
+    val declineColor: String = "",
+    /** Answer shows a camera (video call) instead of a phone. */
+    val videoCallIcon: Boolean = false,
 ) {
     val isCameraComplete: Boolean get() = host.isNotBlank() && username.isNotBlank()
 
@@ -63,6 +70,10 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         val sipUser = stringPreferencesKey("sip_user")
         val sipPassword = stringPreferencesKey("sip_password")
         val dtmfCode = stringPreferencesKey("dtmf_code")
+        val doorbellName = stringPreferencesKey("doorbell_name")
+        val answerColor = stringPreferencesKey("answer_color")
+        val declineColor = stringPreferencesKey("decline_color")
+        val videoCallIcon = booleanPreferencesKey("video_call_icon")
     }
 
     val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
@@ -78,6 +89,10 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
             it[Keys.sipUser] = config.sipUser.trim()
             it[Keys.sipPassword] = config.sipPassword
             it[Keys.dtmfCode] = config.dtmfCode.trim()
+            it[Keys.doorbellName] = config.doorbellName.trim()
+            it[Keys.answerColor] = config.answerColor
+            it[Keys.declineColor] = config.declineColor
+            it[Keys.videoCallIcon] = config.videoCallIcon
         }
     }
 
@@ -91,5 +106,9 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         sipUser = this[Keys.sipUser].orEmpty(),
         sipPassword = this[Keys.sipPassword].orEmpty(),
         dtmfCode = this[Keys.dtmfCode].orEmpty(),
+        doorbellName = this[Keys.doorbellName].orEmpty(),
+        answerColor = this[Keys.answerColor].orEmpty(),
+        declineColor = this[Keys.declineColor].orEmpty(),
+        videoCallIcon = this[Keys.videoCallIcon] ?: false,
     )
 }

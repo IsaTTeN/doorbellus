@@ -63,6 +63,7 @@ class CallService : Service() {
             Log.i(TAG, "No SIP account: stopping the background service")
             stopSelf()
         }
+        scope.launch { app.settings.config.map(::callLook).distinctUntilChanged().collect { notifications.look = it } }
         val alerts = app.engine.call.map(::callAlert).distinctUntilChanged()
         val keyguard = getSystemService(KeyguardManager::class.java)
         val ringings = combine(alerts, AppInFront.inFront, ViewedCall.id) { alert, inFront, viewedId ->

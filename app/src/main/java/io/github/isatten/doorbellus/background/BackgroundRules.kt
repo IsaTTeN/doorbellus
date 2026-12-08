@@ -68,6 +68,34 @@ internal fun ringing(alert: CallAlert, appInFront: Boolean, viewed: Boolean = fa
     else -> Ringing.APP
 }
 
+/** Button colours offered for the call notification, by stored name (ARGB). */
+internal val ButtonColors: Map<String, Int> = linkedMapOf(
+    "green" to 0xFF2E7D32.toInt(),
+    "blue" to 0xFF1565C0.toInt(),
+    "red" to 0xFFC62828.toInt(),
+    "orange" to 0xFFEF6C00.toInt(),
+    "purple" to 0xFF6A1B9A.toInt(),
+    "grey" to 0xFF546E7A.toInt(),
+)
+
+/** How the call notification looks, from the settings: null means the default. */
+internal data class CallLook(
+    val name: String? = null,
+    val answerColor: Int? = null,
+    val declineColor: Int? = null,
+    val video: Boolean = false,
+) {
+    /** The caller shown: the doorbell's name from the settings, or the PBX's. */
+    fun caller(from: String): String = name ?: from
+}
+
+internal fun callLook(config: DoorbellConfig) = CallLook(
+    name = config.doorbellName.trim().ifEmpty { null },
+    answerColor = ButtonColors[config.answerColor],
+    declineColor = ButtonColors[config.declineColor],
+    video = config.videoCallIcon,
+)
+
 /**
  * Foreground service types. Waiting is `specialUse`: Android 15+ does not let `phoneCall`
  * or `microphone` services start at boot. While a call rings or goes on, `phoneCall` is

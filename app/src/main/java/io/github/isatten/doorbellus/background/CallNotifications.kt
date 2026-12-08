@@ -36,6 +36,10 @@ import io.github.isatten.doorbellus.sip.RegistrationState
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
+    /** Name and button colours from the settings, kept current by CallService. */
+    @Volatile
+    var look = CallLook()
+
     fun createChannels() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_SERVICE, context.getString(R.string.channel_service), NotificationManager.IMPORTANCE_MIN).apply {
@@ -107,8 +111,11 @@ internal class CallNotifications(private val context: Context) {
     private fun ongoing(alert: CallAlert.InCall): Notification =
         NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.in_call, alert.from))
-            .setStyle(NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId)))
+            .setContentTitle(context.getString(R.string.in_call, look.caller(alert.from)))
+            .setStyle(
+                NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId))
+                    .also { style -> look.declineColor?.let { style.setDeclineButtonColorHint(it) } },
+            )
             .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
             .setOngoing(true)
             .setSilent(true)
@@ -135,13 +142,17 @@ internal class CallNotifications(private val context: Context) {
         val show = callScreen(callId, REQUEST_SHOW, viewed = true)
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.ringing, from))
+            .setContentTitle(context.getString(R.string.ringing, look.caller(from)))
             .setStyle(
                 NotificationCompat.CallStyle.forIncomingCall(
                     caller(from),
                     hangUp(callId),
                     callScreen(callId, REQUEST_ANSWER, answer = true),
-                ),
+                ).also { style -> // not apply {}: Style has a method of its own called apply
+                    style.setIsVideo(look.video)
+                    look.answerColor?.let { style.setAnswerButtonColorHint(it) }
+                    look.declineColor?.let { style.setDeclineButtonColorHint(it) }
+                },
             )
             .addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())
             .setContentIntent(show)
@@ -153,7 +164,7 @@ internal class CallNotifications(private val context: Context) {
 
     fun cancelIncoming() = manager.cancel(ID_INCOMING)
 
-    private fun caller(name: String) = Person.Builder().setName(name).setImportant(true).build()
+    private fun caller(from: String) = Person.Builder().setName(look.caller(from)).setImportant(true).build()
 
     /*
      * Each call gets its own PendingIntents: the call id is in the intent's data, part of a
