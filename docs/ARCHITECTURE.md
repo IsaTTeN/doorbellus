@@ -82,6 +82,85 @@ A verificar con el modelo y firmware reales:
 - Contras: batería, fabricantes que matan apps en segundo plano y escrutinio de
   Google Play sobre servicios `specialUse`.
 
+Implementado (diciembre 2026, paquete `background`):
+- `CallService`: tipo `specialUse` mientras espera, como el servicio *keep alive*
+  de Linphone 6 para cuentas sin push. Mientras suena o dura una llamada se añade
+  `phoneCall`, y al contestar también `microphone`, para que el otro lado nos siga
+  oyendo si se sale de la pantalla de llamada. No espera como `phoneCall` porque
+  Android 15+ no deja arrancar servicios `phoneCall` ni `microphone` desde
+  `BOOT_COMPLETED`, y Play solo los acepta durante una llamada real.
+- El motor sigue siendo de `DoorBellusApp` (registra al cambiar los ajustes); el
+  servicio solo mantiene vivo el proceso, enseña las llamadas y renueva el registro.
+- Arranca desde la app, al encender el móvil y tras actualizar la app, solo si hay
+  cuenta SIP; se para al borrarla.
+- Llamada entrante: notificación `CallStyle` (Contestar / Rechazar) con
+  `fullScreenIntent` a `CallActivity`, la **única** pantalla que se ve sobre la de
+  bloqueo (los ajustes tienen contraseñas). Contestada, la notificación del servicio
+  pasa a ser la de llamada en curso (`CallStyle` con Colgar, canal propio sin sonido).
+  El "Contestar" de la notificación se ejecuta al mostrarse la pantalla de llamada
+  (`onResume`), no antes: así la app puede usar el micrófono aunque arrancara en segundo
+  plano.
+- **Una sola interfaz por llamada** (`Ringing` en `BackgroundRules.kt`):
+  - Ninguna pantalla de la app delante: notificación de llamada que suena (emergente
+    con el móvil desbloqueado, pantalla completa con el móvil bloqueado).
+  - Una pantalla de la app delante y móvil desbloqueado: solo la pantalla de llamada.
+    La notificación que sonaba se retira (si no, su ventana emergente la tapa), la
+    llamada queda en la del servicio, silenciosa, y suena la propia app (`AppRinger`,
+    con el tono, la vibración y el No molestar del canal).
+  - Bloqueado, con la pantalla de llamada encima: sigue sonando la notificación (sin
+    relevo, que reiniciaría el tono).
+  - Abierta desde la notificación ("Ver" o un toque): pantalla de llamada en silencio,
+    para mirar la puerta; solo se oye el portero si "Escuchar" está activado.
+  - Al salir de la pantalla de llamada mientras suena, vuelve la notificación.
+- **Experimento, retirado: "Siempre a pantalla completa".** Con el móvil desbloqueado
+  y otra app delante, Android convierte la pantalla completa en notificación emergente,
+  por diseño. Se probó (diciembre 2026, Pixel con Android 17) que el servicio abra
+  `CallActivity` directamente con el permiso especial `SYSTEM_ALERT_WINDOW` ("Mostrar
+  sobre otras apps"), que exime del bloqueo de abrir pantallas en segundo plano: abría
+  la pantalla de llamada en unos 50 ms, una vez por llamada, con la notificación de
+  respaldo si no se abría en 1,5 s. Se retiró porque Play solo acepta ese permiso para
+  funciones críticas sin alternativa, y "Ver" ya abre la pantalla con un toque.
+  Alternativa sin permiso nuevo, sin probar: registrar la llamada en Telecom por la vía
+  antigua (`ConnectionService`, forzando `backwardsCompatSdkLevel` en `core-telecom`),
+  porque mientras Telecom está vinculado al servicio la app puede abrir pantallas; la
+  vía nueva de `core-telecom` (`addCall`, Android 14+) no lo permite. Depende de un
+  detalle interno de Android, no de una API documentada.
+- **El timbre es el sonido del canal de llamadas** (tono del móvil, repetido con
+  `FLAG_INSISTENT`), no lo reproduce la app: desde Android 17 el audio de un servicio
+  sin permiso "mientras se usa" (p. ej. arrancado al encender el móvil) se silencia.
+- Cada llamada lleva un **identificador propio** (`CallState.id`): notificaciones,
+  pantalla y Telecom actúan solo sobre su llamada; un Contestar viejo nunca coge la
+  siguiente. Un segundo INVITE mientras hay llamada se rechaza (486) sin tocar la primera.
+- **Android 17 (target 37) bloquea la red local** sin el permiso en tiempo de ejecución
+  `ACCESS_LOCAL_NETWORK` (grupo "dispositivos cercanos"), también para entrar: sin él
+  no llegan ni el REGISTER ni el INVITE. Se pide al abrir la app y el inicio lo avisa.
+- El motor bloquea el sueño del procesador (wake lock) **en cuanto llega el INVITE** y
+  hasta que acaba la llamada, como hace liblinphone durante sus transacciones SIP: el
+  móvil puede haber despertado solo por ese paquete. También bloquea el ahorro de
+  energía del Wi-Fi durante la llamada (en Android 14+ solo actúa con la pantalla
+  encendida, que es el caso de la pantalla de llamada).
+- Con el móvil dormido (Doze) el temporizador de PJSIP no corre: una alarma
+  *while-idle* renueva el REGISTER cada 10 min y el registro dura 30 min. Linphone no
+  lo hace (registro de 1 h y renueva cuando el móvil despierta por otro motivo, p. ej.
+  los OPTIONS de Asterisk); aquí se prefiere no depender de eso.
+- La pantalla de inicio pide lo que falte: notificaciones, pantalla completa y
+  quitar la optimización de batería.
+- `TelecomCalls`: cada llamada se registra en Telecom (autogestionada, con
+  `core-telecom`), como Linphone con su `ConnectionService`. Android sabe que hay una
+  llamada: auriculares Bluetooth y relojes pueden contestar o colgar, y si se contesta
+  una llamada de teléfono, la del portero se cuelga (no admite espera). El motor sigue
+  siendo la única fuente de verdad; sin Telecom, la llamada funciona igual.
+  Pendiente de probar: que Telecom y `AudioRoute` no se pisen (modo de audio, altavoz
+  frente a auriculares Bluetooth); si chocan, con Telecom el audio se pide con
+  `requestEndpointChange()` y Telecom manda en el modo.
+- Pendiente para Play (Fase 3): un interruptor para dejar de escuchar en segundo plano
+  sin borrar la cuenta.
+- Encaje del push (Fase 5): la presentación (notificación, pantalla, Telecom) se
+  reutiliza tal cual. Hará falta una **política de registro** explícita: "siempre
+  registrado" (hoy) o "registrarse al recibir el push" (sin alarma de renovación). El
+  `FirebaseMessagingService` arrancaría `CallService` en este segundo modo, y la pasarela
+  de casa reintentaría el INVITE mientras el móvil despierta y se registra.
+
 ### Fase 2: pasarela de push
 - Pieza pequeña en la red de casa: Asterisk la avisa cuando llama el portero y
   ella envía el push (FCM en Android, APNs/PushKit en iOS). Solo hace

@@ -3,9 +3,9 @@ package io.github.isatten.doorbellus.background
 import android.content.pm.ServiceInfo
 import android.telecom.DisconnectCause
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
-import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 
 /*
  * Pure decisions of the background service, kept apart from Android so they can be unit
@@ -29,6 +29,72 @@ internal fun callAlert(state: CallState): CallAlert = when (state) {
     is CallState.Active -> CallAlert.InCall(state.from, state.id)
     is CallState.Ended, CallState.Idle -> CallAlert.Quiet
 }
+
+/** How a ringing call shows. */
+internal enum class Ringing {
+    /** No call is ringing. */
+    NONE,
+
+    /**
+     * The incoming call notification, with the ringtone: heads-up when unlocked, full
+     * screen when locked.
+     */
+    NOTIFICATION,
+
+    /**
+     * The call screen alone, with the app's own ringtone: one of the app's screens is in
+     * front (the app opens the call screen) and a heads-up would only cover it. The ringing
+     * call stays in the shade as the service's own silent notification.
+     */
+    APP,
+
+    /**
+     * The call screen alone, silent: the user opened it from the notification (View) to
+     * watch the door, with the door's sound if "listen" is on.
+     */
+    SCREEN,
+}
+
+/**
+ * @param viewed the user opened the call screen for this call from its notification.
+ * @param locked over the lock screen the notification shows no heads-up: it keeps ringing
+ *   under the call screen (handing the ringtone over to the app would restart it).
+ */
+internal fun ringing(alert: CallAlert, appInFront: Boolean, viewed: Boolean = false, locked: Boolean = false): Ringing = when {
+    alert !is CallAlert.Ring -> Ringing.NONE
+    !appInFront -> Ringing.NOTIFICATION
+    viewed -> Ringing.SCREEN
+    locked -> Ringing.NOTIFICATION
+    else -> Ringing.APP
+}
+
+/** Button colours offered for the call notification, by stored name (ARGB). */
+internal val ButtonColors: Map<String, Int> = linkedMapOf(
+    "green" to 0xFF2E7D32.toInt(),
+    "blue" to 0xFF1565C0.toInt(),
+    "red" to 0xFFC62828.toInt(),
+    "orange" to 0xFFEF6C00.toInt(),
+    "purple" to 0xFF6A1B9A.toInt(),
+    "grey" to 0xFF546E7A.toInt(),
+)
+
+/** How the call notification looks, from the settings: null means the default. */
+internal data class CallLook(
+    val name: String? = null,
+    val answerColor: Int? = null,
+    val declineColor: Int? = null,
+    val video: Boolean = false,
+) {
+    /** The caller shown: the doorbell's name from the settings, or the PBX's. */
+    fun caller(from: String): String = name ?: from
+}
+
+internal fun callLook(config: DoorbellConfig) = CallLook(
+    name = config.doorbellName.trim().ifEmpty { null },
+    answerColor = ButtonColors[config.answerColor],
+    declineColor = ButtonColors[config.declineColor],
+    video = config.videoCallIcon,
+)
 
 /**
  * Foreground service types. Waiting is `specialUse`: Android 15+ does not let `phoneCall`
@@ -57,21 +123,8 @@ internal fun telecomDisconnectCause(state: CallState): Int = when (state) {
     else -> DisconnectCause.LOCAL
 }
 
-/**
- * Master switch of background calls. It stays off until the last step lands, so `main` is
- * either as before or has the whole service, never half of it (a fixed notification that
- * never rings, or a registration that expires in Doze).
- *
- * SWITCH(step 5): turn on in the last PR, once the service is complete.
- */
-internal const val BACKGROUND_CALLS_ENABLED = false
-
-/**
- * The service runs only while background calls are on and there is a SIP account to keep
- * registered.
- */
-internal fun shouldRunService(config: DoorbellConfig, enabled: Boolean = BACKGROUND_CALLS_ENABLED): Boolean =
-    enabled && config.sipAccount() != null
+/** The service runs only while there is a SIP account to keep registered. */
+internal fun shouldRunService(config: DoorbellConfig): Boolean = config.sipAccount() != null
 
 /** The call screen closes once the engine is idle again (the end was already shown). */
 internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle

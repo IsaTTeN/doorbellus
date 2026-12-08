@@ -3,62 +3,205 @@ package io.github.isatten.doorbellus.background
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import io.github.isatten.doorbellus.CallActivity
+import io.github.isatten.doorbellus.MainActivity
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.sip.RegistrationState
 
 /**
  * The notifications of the background service:
  * - the persistent one of the foreground service (minimum importance, folded away), which
- *   becomes the ongoing call (CallStyle with Hang up, own silent channel) once answered, and
- * - the incoming call: CallStyle with Answer / Decline, full screen over the lock screen.
+ *   becomes the ongoing call (with Hang up) while a call is answered, and
+ * - the incoming call, full screen over the lock screen.
  *
- * The ringtone is the incoming call channel's sound, repeated with FLAG_INSISTENT: the
- * system plays it, since Android 17 silences a background service's own playback.
+ * The ringtone is the incoming call channel's sound, repeated (FLAG_INSISTENT) until the
+ * notification goes or the user opens the notification shade. The system plays it: since
+ * Android 17 an app's own playback from a background service (e.g. started at boot) is
+ * silenced unless it has while-in-use access.
  *
- * Skeleton: only the plain service notification works; the rest is STUB(step 2).
+ * While one of the app's screens is in front and the phone is unlocked, the call screen is
+ * already showing: the incoming call notification would only cover it as a heads-up. Then
+ * the ringing call is the service's own notification instead, on a silent channel, and the
+ * app rings itself (Ringing.APP, AppRinger), or not at all if the user opened the call
+ * screen from the notification to watch the door (Ringing.SCREEN).
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    /** STUB(step 2): also the "calls" channel (ringtone sound, vibration) and "ongoing" (silent). */
+    /** Name and button colours from the settings, kept current by CallService. */
+    @Volatile
+    var look = CallLook()
+
     fun createChannels() {
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_SERVICE, context.getString(R.string.channel_service), NotificationManager.IMPORTANCE_MIN),
+            NotificationChannel(CHANNEL_SERVICE, context.getString(R.string.channel_service), NotificationManager.IMPORTANCE_MIN).apply {
+                description = context.getString(R.string.channel_service_help)
+                setShowBadge(false)
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 800)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
+        // Answered calls: a channel of their own that never rings nor pops up again.
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
         )
     }
 
-    /** STUB(step 2): whether the user turned the "calls" channel off. */
-    fun callsChannelBlocked(): Boolean = false
+    /** The doorbell calls channel as the user left it (sound, vibration), for AppRinger. */
+    fun callsChannel(): NotificationChannel? = manager.getNotificationChannel(CHANNEL_CALLS)
+
+    /** Whether the user turned the doorbell calls channel off (the app's switch is checked apart). */
+    fun callsChannelBlocked(): Boolean =
+        manager.getNotificationChannel(CHANNEL_CALLS)?.importance == NotificationManager.IMPORTANCE_NONE
 
     /**
-     * The foreground service's own notification: whether the doorbell can reach us.
-     *
-     * STUB(step 2): text from [registration], tap opens the app, and while [alert] is
-     * InCall the ongoing CallStyle notification with Hang up instead.
+     * The foreground service's own notification: whether the doorbell can reach us, or the
+     * answered call (CallStyle, with Hang up, as Android expects for an ongoing call).
      */
-    fun waiting(registration: RegistrationState, alert: CallAlert): Notification =
-        NotificationCompat.Builder(context, CHANNEL_SERVICE)
+    fun waiting(registration: RegistrationState, alert: CallAlert, onScreen: Boolean = false): Notification {
+        if (alert is CallAlert.InCall) return ongoing(alert)
+        if (alert is CallAlert.Ring && onScreen) {
+            // Foreground service notification: CallStyle needs no full screen intent here.
+            return incoming(CHANNEL_ONGOING, alert.from, alert.callId)
+                .setSilent(true)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .build()
+        }
+        val text = when (registration) {
+            RegistrationState.Registered -> context.getString(R.string.service_ready)
+            is RegistrationState.Failed -> context.getString(R.string.reg_failed, registration.reason)
+            else -> context.getString(R.string.reg_progress)
+        }
+        return NotificationCompat.Builder(context, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.service_ready))
+            .setContentTitle(text)
+            .setContentIntent(openApp())
             .setOngoing(true)
             .setSilent(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    private fun ongoing(alert: CallAlert.InCall): Notification =
+        NotificationCompat.Builder(context, CHANNEL_ONGOING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.in_call, look.caller(alert.from)))
+            .setStyle(
+                NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId))
+                    .also { style -> look.declineColor?.let { style.setDeclineButtonColorHint(it) } },
+            )
+            .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
+            .setOngoing(true)
+            .setSilent(true)
+            .setUsesChronometer(true)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
+    /** Ringing: Answer / Decline / View, and the call screen at once when the phone is locked. */
+    fun showIncoming(from: String, callId: Long) {
+        val notification = incoming(CHANNEL_CALLS, from, callId)
+            .setFullScreenIntent(callScreen(callId, REQUEST_FULL_SCREEN), true)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .build()
+            .apply { flags = flags or Notification.FLAG_INSISTENT } // ring until it is gone
+        manager.notify(ID_INCOMING, notification)
+    }
+
     /**
-     * Ringing: Answer / Decline, and the call screen at once when the phone is locked.
-     *
-     * STUB(step 2): CallStyle.forIncomingCall, full-screen intent to CallActivity,
-     * FLAG_INSISTENT, PendingIntents that carry [callId] in their data.
+     * A ringing call: Answer, Decline, and View, which opens the call screen without
+     * answering, to see who is at the door first.
      */
-    fun showIncoming(from: String, callId: Long) = Unit
+    private fun incoming(channel: String, from: String, callId: Long): NotificationCompat.Builder {
+        val show = callScreen(callId, REQUEST_SHOW, viewed = true)
+        return NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.ringing, look.caller(from)))
+            .setStyle(
+                NotificationCompat.CallStyle.forIncomingCall(
+                    caller(from),
+                    hangUp(callId),
+                    callScreen(callId, REQUEST_ANSWER, answer = true),
+                ).also { style -> // not apply {}: Style has a method of its own called apply
+                    style.setIsVideo(look.video)
+                    look.answerColor?.let { style.setAnswerButtonColorHint(it) }
+                    look.declineColor?.let { style.setDeclineButtonColorHint(it) }
+                },
+            )
+            .addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())
+            .setContentIntent(show)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+    }
 
     fun cancelIncoming() = manager.cancel(ID_INCOMING)
+
+    private fun caller(from: String) = Person.Builder().setName(look.caller(from)).setImportant(true).build()
+
+    /*
+     * Each call gets its own PendingIntents: the call id is in the intent's data, part of a
+     * PendingIntent's identity, so one tapped on a stale notification still names its own
+     * call (and the engine ignores it), never the next caller.
+     */
+    private fun callScreen(callId: Long, request: Int, answer: Boolean = false, viewed: Boolean = false): PendingIntent =
+        PendingIntent.getActivity(
+            context, request,
+            CallActivity.intent(context, callId, answer, viewed),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    private fun hangUp(callId: Long): PendingIntent = PendingIntent.getBroadcast(
+        context, REQUEST_HANG_UP,
+        Intent(context, HangUpReceiver::class.java)
+            .setData(Uri.parse("doorbellus://call/$callId/hangup"))
+            .putExtra(HangUpReceiver.EXTRA_CALL_ID, callId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun openApp(): PendingIntent = PendingIntent.getActivity(
+        context, REQUEST_OPEN,
+        Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
 
     companion object {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
         private const val CHANNEL_SERVICE = "service"
+        private const val CHANNEL_CALLS = "calls"
+        private const val CHANNEL_ONGOING = "ongoing"
+        private const val REQUEST_OPEN = 0
+        private const val REQUEST_SHOW = 1
+        private const val REQUEST_FULL_SCREEN = 2
+        private const val REQUEST_ANSWER = 3
+        private const val REQUEST_HANG_UP = 4
     }
 }

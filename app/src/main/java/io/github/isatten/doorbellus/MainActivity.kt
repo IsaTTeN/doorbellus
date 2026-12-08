@@ -32,7 +32,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.isatten.doorbellus.background.BACKGROUND_CALLS_ENABLED
 import io.github.isatten.doorbellus.background.BackgroundIssue
 import io.github.isatten.doorbellus.background.CallNotifications
 import io.github.isatten.doorbellus.background.CallService
@@ -94,7 +93,9 @@ class MainActivity : ComponentActivity() {
         }
         // A call while the app is open: show its screen.
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // STARTED, not RESUMED: the service rings from the app (no heads-up) whenever it
+            // is visible, also under a dialog or in split screen.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.engine.call.collect {
                     if (it is CallState.Incoming || it is CallState.Active) {
                         startActivity(CallActivity.intent(this@MainActivity))
@@ -155,10 +156,7 @@ class MainActivity : ComponentActivity() {
     private fun runtimePermissions(): Array<String> = buildList {
         if (Build.VERSION.SDK_INT >= ANDROID_17) add(LOCAL_NETWORK)
         add(Manifest.permission.RECORD_AUDIO)
-        // Only background calls post notifications: no point asking while they are off.
-        if (BACKGROUND_CALLS_ENABLED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
 
     /**
