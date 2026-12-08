@@ -76,6 +76,19 @@ internal fun uploadDue(msSinceLastUpload: Long, active: Boolean, fullBatchWaitin
 internal const val ACTIVE_UPLOAD_MS = 30_000L
 internal const val IDLE_UPLOAD_MS = 15 * 60_000L
 
+enum class UploadOutcome { SENT, DROP, RETRY }
+
+/**
+ * What to do with a batch after the server's answer. Only "this batch is bad"
+ * (400 bad request, 413 too large) drops it; anything else (auth, not found, rate
+ * limit, server errors, redirects) keeps it to retry later.
+ */
+internal fun uploadOutcome(httpStatus: Int): UploadOutcome = when (httpStatus) {
+    in 200..299 -> UploadOutcome.SENT
+    400, 413 -> UploadOutcome.DROP
+    else -> UploadOutcome.RETRY
+}
+
 /** Names of UsageStatsManager.STANDBY_BUCKET_* values. */
 internal fun standbyBucketName(bucket: Int): String = when (bucket) {
     5 -> "exempted"

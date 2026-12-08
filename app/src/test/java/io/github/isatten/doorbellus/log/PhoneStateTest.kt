@@ -84,6 +84,15 @@ class UploadPaceTest {
     }
 }
 
+class UploadOutcomeTest {
+    @Test fun `only a bad batch is dropped`() {
+        assertEquals(UploadOutcome.SENT, uploadOutcome(204))
+        assertEquals(UploadOutcome.DROP, uploadOutcome(400))
+        assertEquals(UploadOutcome.DROP, uploadOutcome(413))
+        for (s in listOf(301, 401, 403, 404, 429, 500, 503)) assertEquals("HTTP $s", UploadOutcome.RETRY, uploadOutcome(s))
+    }
+}
+
 class RemoteLogsConfigTest {
     @Test fun `passes every secret the logs must hide`() {
         val c = DoorbellConfig(password = "cam", sipPassword = "sip", dtmfCode = "1,2,3", remoteLogs = true, logServer = "h")

@@ -27,8 +27,9 @@ debug and release builds are apart), `device`, `version`, `call` (one tag per
 doorbell call, from the first ring to the hang-up), `sip_call_id`, `net`, `vpn`,
 `validated`, `wifi_rssi`, `wifi_mhz`, `wifi_mbps`.
 
-**Never sent:** passwords, the door code (DTMF digits), SIP `Authorization`
-headers, credentials in URLs. They are removed on the phone before a line is even
+**Never sent:** passwords, the door code (DTMF digits, DTMF bodies of SIP INFO,
+`SendDTMF` arguments), SIP `Authorization` headers, credentials in URLs (also
+`sip:user:pass@`), SDP ICE passwords and SRTP keys. They are removed on the phone before a line is even
 stored. No Wi-Fi name (SSID) or BSSID: Android only gives them with the location
 permission.
 
@@ -43,6 +44,18 @@ permission.
   ends and after a network change. In Doze nothing is uploaded until Android wakes
   the phone anyway.
 - Turning the switch off deletes the logs not sent yet.
+- Only lines of the app's own process are read (`logcat --pid`, no `READ_LOGS`
+  permission needed). Under heavy load Android may drop or shorten some lines.
+
+### Security
+
+- The server address is usually a private one (`192.168.x.x`). On someone else's
+  Wi-Fi with the VPN down, that address may belong to another machine, which
+  would receive the (redacted) logs. Keep the VPN on outside home, or use a
+  name/address only your network has.
+- Uploads are plain HTTP unless you put the server behind HTTPS; the app allows
+  plain HTTP for this reason. VictoriaLogs has no login by default: anyone who
+  can reach port 9428 can read and write logs. Keep it on the home network/VPN.
 
 ## Server: VictoriaLogs in a Proxmox LXC
 
@@ -135,11 +148,16 @@ SIP messages only appear in `full.log` with the PJSIP logger on
 
 ## Searching
 
-In the web UI (LogsQL). Examples:
+In the web UI (LogsQL). A doorbell call is two SIP calls in Asterisk (door station
+to PBX, PBX to phone), each with its own Call-ID; `ast_call` (Asterisk's `C-…`
+id) is shared by both legs. To follow a call: find the phone's `call` tag, take
+a `sip_call_id` from its INVITE, search it to get the `ast_call`, then search
+that. Examples:
 
 | What | Query |
 |---|---|
-| One call, phone and PBX | `sip_call_id:"fc1abcaa-570d-…"` |
+| One SIP leg, phone and PBX | `sip_call_id:"fc1abcaa-570d-…"` |
+| The PBX channel of that leg | take `ast_call` from the result, then `ast_call:C-0000000c` |
 | Everything of one call on the phone | `call:call-20261208T112100123` |
 | Calls that rang | `tag:DoorBellus "Call log tag"` |
 | Network changes | `tag:DoorBellus "Network:"` |

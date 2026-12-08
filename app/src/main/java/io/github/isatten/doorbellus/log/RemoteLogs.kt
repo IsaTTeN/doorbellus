@@ -7,9 +7,11 @@ import android.util.Log
 import io.github.isatten.doorbellus.sip.CallState
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -51,11 +53,11 @@ class RemoteLogs(private val context: Context) {
     @Volatile private var config = RemoteLogsConfig(false, "", emptyList())
     @Volatile private var redactor = Redactor()
     @Volatile private var callTag: String? = null
-    private var lastCallState: CallState = CallState.Idle
+    @Volatile private var lastCallState: CallState = CallState.Idle
 
     // Reader state.
     @Volatile private var logcat: java.lang.Process? = null
-    private var reader: Thread? = null
+    @Volatile private var reader: Thread? = null
     private val merger = LineMerger()
     @Volatile private var lastLineTimeMs = 0L
     private var tasks = emptyList<ScheduledFuture<*>>()
@@ -122,10 +124,14 @@ class RemoteLogs(private val context: Context) {
         while (reader === me) {
             val cmd = mutableListOf("logcat", "-v", "epoch", "-b", "main,system,crash", "--pid=${Process.myPid()}")
             val since = lastLineTimeMs
-            if (since > 0) cmd += listOf("-T", "%d.%03d".format(since / 1000, since % 1000))
+            if (since > 0) cmd += listOf("-T", String.format(Locale.ROOT, "%d.%03d", since / 1000, since % 1000))
             try {
                 val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
                 logcat = p
+                if (reader !== me) { // turned off while starting
+                    p.destroy()
+                    break
+                }
                 p.inputStream.bufferedReader().use { input ->
                     while (reader === me) {
                         val line = input.readLine() ?: break
@@ -155,7 +161,7 @@ class RemoteLogs(private val context: Context) {
 
     private fun store(r: LogRecord) {
         if (!config.enabled) return
-        val clean = r.copy(message = redactor.redact(r.message))
+        val clean = r.copy(message = redactor.redact(r.message.take(MAX_MESSAGE_CHARS)))
         val ctx = baseContext.copy(call = callTag, network = monitor.network)
         buffer.append(toJsonLine(clean, ctx))
     }
@@ -180,25 +186,26 @@ class RemoteLogs(private val context: Context) {
         if (dropped > 0) Log.w(TAG, "Remote logs: buffer full, dropped $dropped bytes of old logs")
         buffer.rotate()
         for (segment in buffer.closedSegments()) {
+            if (!config.enabled) return // turned off meanwhile: send nothing more
             val status = try {
-                post(url, segment)
+                post(url, segment) ?: continue
             } catch (e: IOException) {
                 if (!uploadFailing) Log.w(TAG, "Remote logs: server not reachable (${e.javaClass.simpleName}: ${e.message}); keeping logs on the phone")
                 uploadFailing = true
                 return
             }
-            when (status) {
-                in 200..299 -> {
+            when (uploadOutcome(status)) {
+                UploadOutcome.SENT -> {
                     buffer.delete(segment)
                     if (uploadFailing) Log.i(TAG, "Remote logs: server reachable again")
                     uploadFailing = false
                 }
-                in 400..499 -> {
+                UploadOutcome.DROP -> {
                     // The server will never take this batch: don't retry it forever.
                     Log.w(TAG, "Remote logs: server refused a batch (HTTP $status), dropping it")
                     buffer.delete(segment)
                 }
-                else -> {
+                UploadOutcome.RETRY -> {
                     if (!uploadFailing) Log.w(TAG, "Remote logs: server answered HTTP $status; keeping logs on the phone")
                     uploadFailing = true
                     return
@@ -207,12 +214,23 @@ class RemoteLogs(private val context: Context) {
         }
     }
 
-    private fun post(url: String, segment: File): Int {
-        val body = ByteArrayOutputStream().also { bytes ->
-            GZIPOutputStream(bytes).use { gz -> segment.inputStream().use { it.copyTo(gz) } }
-        }.toByteArray()
+    /** Sends one batch; null when there was nothing to send (the batch is then deleted). */
+    private fun post(url: String, segment: File): Int? {
+        val raw = try {
+            segment.readBytes()
+        } catch (e: FileNotFoundException) {
+            return null // dropped meanwhile because the buffer was full
+        }
+        // The app may have died in the middle of a line: send only whole lines.
+        val whole = raw.copyOf(raw.lastIndexOf('\n'.code.toByte()) + 1)
+        if (whole.isEmpty()) {
+            buffer.delete(segment)
+            return null
+        }
+        val body = ByteArrayOutputStream().also { bytes -> GZIPOutputStream(bytes).use { it.write(whole) } }.toByteArray()
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.connectTimeout = 10_000
             conn.readTimeout = 20_000
@@ -241,5 +259,6 @@ class RemoteLogs(private val context: Context) {
         const val SNAPSHOT_EVERY_S = 5 * 60L
         const val NETWORK_SETTLE_S = 3L
         const val CALL_END_UPLOAD_DELAY_S = 2L
+        const val MAX_MESSAGE_CHARS = 32_000
     }
 }

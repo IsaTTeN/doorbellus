@@ -86,6 +86,35 @@ class RedactorTest {
         assertEquals(s, r.redact(s))
     }
 
+    @Test fun `blanks folded authorization headers`() =
+        assertEquals("Authorization: <redacted>\nCSeq: 2", r.redact("Authorization: Digest username=\"8001\",\n response=\"abc\"\nCSeq: 2"))
+
+    @Test fun `blanks SIP URI passwords but keeps plain SIP URIs`() {
+        assertEquals("Contact: <sip:<redacted>@10.0.0.1>", r.redact("Contact: <sip:8001:pw@10.0.0.1>"))
+        val plain = "Contact: <sip:8001@10.0.0.1:5060;ob>"
+        assertEquals(plain, r.redact(plain))
+    }
+
+    @Test fun `blanks SDP keys`() {
+        assertEquals("a=ice-pwd:<redacted>\na=ice-ufrag:x", r.redact("a=ice-pwd:asd88fgpdd777uzjYhagZg\na=ice-ufrag:x"))
+        assertEquals(
+            "a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:<redacted>|2^20|1:32",
+            r.redact("a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:PS1uQCVeeCFCanVmcjkpPywjNWhcYD0mXXtxaVBR|2^20|1:32"),
+        )
+    }
+
+    @Test fun `blanks DTMF bodies of SIP INFO`() {
+        val info = "INFO sip:8000@pbx SIP/2.0\r\nContent-Type: application/dtmf-relay\r\nContent-Length: 24\r\n\r\nSignal=5\r\nDuration=160"
+        val out = r.redact(info)
+        assertTrue(out.endsWith("\r\n\r\n<redacted>"))
+        assertFalse(out.contains("Signal=5"))
+    }
+
+    @Test fun `blanks lowercase and labelled DTMF digits`() {
+        assertEquals("DTMF begin '<redacted>'", r.redact("DTMF begin 'a'"))
+        assertEquals("sending digits=<redacted>", r.redact("sending digits=1234#"))
+    }
+
     @Test fun `blanks the user's own secrets anywhere`() {
         val withSecrets = Redactor(listOf("hunter22", "1234", "12"))
         assertEquals("pw <redacted> code <redacted> 12", withSecrets.redact("pw hunter22 code 1234 12"))

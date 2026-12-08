@@ -24,7 +24,12 @@ class RedactTest(unittest.TestCase):
             "DTMF end passthrough '<redacted>' on PJSIP/8001-0000001b",
             shipper.redact("DTMF end passthrough '5' on PJSIP/8001-0000001b"),
         )
-        self.assertEqual('Executing [s@door:1] SendDTMF("<redacted>", 250)', shipper.redact('Executing [s@door:1] SendDTMF("1234", 250)'))
+        self.assertEqual("Executing [s@door:1] SendDTMF(<redacted>)", shipper.redact('Executing [s@door:1] SendDTMF("1234", 250)'))
+        self.assertEqual(
+            'Executing [s@door:1] SendDTMF(<redacted>) in new stack',
+            shipper.redact('Executing [s@door:1] SendDTMF("PJSIP/8000-1", "1234") in new stack'),
+        )
+        self.assertEqual("DTMF begin '<redacted>'", shipper.redact("DTMF begin 'a'"))
         self.assertEqual("Signal=<redacted>", shipper.redact("Signal=7"))
 
     def test_url_credentials_and_secrets(self):
@@ -56,6 +61,16 @@ class FullLogTest(unittest.TestCase):
         self.assertIsNone(shipper.full_log_record(["SIP/2.0 200 OK"]))
 
 
+class TimeTest(unittest.TestCase):
+    def test_utc_input(self):
+        self.assertEqual("2026-12-08T11:21:30.000Z", shipper.parse_time("2026-12-08 11:21:30", utc_input=True))
+
+    def test_unreadable_time_does_not_crash(self):
+        self.assertIsNone(shipper.parse_time("not a time"))
+        rec = shipper.full_log_record(["[whenever] NOTICE[1] chan.c: hello"])
+        self.assertTrue(rec["_time"].endswith("Z"))
+
+
 class CdrTest(unittest.TestCase):
     def test_cdr_line(self):
         line = ('"","8000","900","door","""Doorbell"" <8000>","PJSIP/8000-5b","PJSIP/8001-5c","Dial",'
@@ -64,6 +79,13 @@ class CdrTest(unittest.TestCase):
         self.assertEqual("cdr", rec["tag"])
         self.assertEqual("NO ANSWER", rec["cdr_disposition"])
         self.assertIn("NO ANSWER, 0 s answered of 30 s", rec["_msg"])
+        self.assertEqual("2026-12-08T11:21:30.000Z", shipper.cdr_record(line, utc_times=True)["_time"])
+
+    def test_cdr_hides_door_code(self):
+        line = ('"","8001","8000","door","","PJSIP/8001-1","PJSIP/8000-2","SendDTMF",'
+                '"1234","2026-12-08 11:21:00","2026-12-08 11:21:02","2026-12-08 11:21:30","30","28","ANSWERED","3","1.1",""')
+        rec = shipper.cdr_record(line)
+        self.assertEqual("<redacted>", rec["cdr_lastdata"])
 
 
 @unittest.skipIf(os.name == "nt", "Linux only: Windows locks open files")

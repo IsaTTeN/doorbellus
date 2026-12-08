@@ -53,8 +53,10 @@ internal class LineMerger {
 
 /**
  * Removes secrets from a log message before it is stored or sent: SIP authorization
- * headers, credentials in URLs, password parameters, DTMF digits (the door code) and
- * any of the user's own [secrets] (passwords, door code) wherever they show up.
+ * headers, credentials in URLs (also `sip:user:pass@`), SDP ICE passwords and SRTP
+ * keys, password parameters, DTMF digits and DTMF bodies (the door code) and any of
+ * the user's own [secrets] (passwords, door code) wherever they show up.
+ * tools/asterisk-logs has the same rules for the PBX side: keep them in step.
  */
 class Redactor(secrets: Collection<String> = emptyList()) {
     // Short values would blank out ordinary numbers; the rules below cover those.
@@ -71,15 +73,25 @@ class Redactor(secrets: Collection<String> = emptyList()) {
         const val REDACTED = "<redacted>"
         private const val MIN_SECRET_LENGTH = 4
         private val RULES = listOf(
-            // SIP: "Authorization: Digest username=..., response=..." (and Proxy-).
-            Regex("""(?im)^(\s*(?:Proxy-)?Authorization\s*:).*$""") to "$1 $REDACTED",
+            // SIP: "Authorization: Digest username=..., response=..." (and Proxy-),
+            // with any folded continuation lines.
+            Regex("""(?im)^([ \t]*(?:Proxy-)?Authorization[ \t]*:)[^\n]*(?:\n[ \t][^\n]*)*""") to "$1 $REDACTED",
             // rtsp://user:pass@host, http://user:pass@host
             Regex("""(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s:]+:[^/@\s]*@""") to "$1$REDACTED@",
+            // sip:user:pass@host
+            Regex("""(?i)\b(sips?:)[^@\s:;>]+:[^@\s;>]*@""") to "$1$REDACTED@",
+            // SDP: ICE password and SRTP keys
+            Regex("""(?im)^(a=ice-pwd:).*$""") to "$1$REDACTED",
+            Regex("""(?i)(inline:)[^\s|]+""") to "$1$REDACTED",
+            // SIP INFO with a DTMF body (application/dtmf, application/dtmf-relay): drop the body
+            Regex("""(?is)(Content-Type:[ \t]*application/dtmf[^\n]*\n.*?\n\r?\n).*""") to "$1$REDACTED",
             // password=..., pwd=... in query strings and key=value logs
             Regex("""(?i)\b(pass(?:word)?|passwd|pwd)=[^&\s;,]+""") to "$1=$REDACTED",
             // "Call 0 dialing DTMF 1,2,3", "DTMF end passthrough '5'"
             // (the digits are a word of their own a little after "DTMF")
-            Regex("""((?i:dtmf)\D{0,40}?[\s'"])[0-9*#A-D][0-9*#A-D,]*(?=['"]|\s|$)""") to "$1$REDACTED",
+            Regex("""((?i:dtmf)\D{0,40}?[\s'"])[0-9*#A-Da-d][0-9*#A-Da-d,]*(?=['"]|\s|$)""") to "$1$REDACTED",
+            // "digits=1234", "digit: 5"
+            Regex("""(?i)\b(digits?[ \t]*[=:][ \t]*)[0-9*#A-D,]+""") to "$1$REDACTED",
             // SIP INFO DTMF body: "Signal=5"
             Regex("""(?im)^(\s*Signal\s*=).*$""") to "$1$REDACTED",
         )

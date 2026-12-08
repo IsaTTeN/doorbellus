@@ -13,6 +13,7 @@ batches. While the server is down, lines wait in memory (bounded).
 Usage: doorbellus-asterisk-logs.py http://LOG-SERVER:9428
 """
 
+import csv
 import gzip
 import json
 import os
@@ -20,6 +21,7 @@ import re
 import socket
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import deque
 from datetime import datetime, timezone
@@ -29,16 +31,31 @@ CDR_CSV = os.environ.get("ASTERISK_CDR_CSV", "/var/log/asterisk/cdr-csv/Master.c
 STATE_FILE = os.environ.get("STATE_FILE", "/var/lib/doorbellus-asterisk-logs/state.json")
 SEND_EVERY_S = 2.0
 MAX_PENDING_LINES = 50_000
+MAX_BATCH_LINES = 2_000
+MAX_BACKOFF_S = 300
 HOST = socket.gethostname()
 
 REDACTED = "<redacted>"
+# Same rules as the app's Redactor (app/.../log/LogFormat.kt): keep them in step.
 RULES = [
-    (re.compile(r"(?im)^(\s*(?:Proxy-)?Authorization\s*:).*$"), r"\1 " + REDACTED),
+    # SIP Authorization / Proxy-Authorization, with folded continuation lines
+    (re.compile(r"(?im)^([ \t]*(?:Proxy-)?Authorization[ \t]*:)[^\n]*(?:\n[ \t][^\n]*)*"), r"\1 " + REDACTED),
+    # rtsp://user:pass@host
     (re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s:]+:[^/@\s]*@"), r"\1" + REDACTED + "@"),
+    # sip:user:pass@host
+    (re.compile(r"(?i)\b(sips?:)[^@\s:;>]+:[^@\s;>]*@"), r"\1" + REDACTED + "@"),
+    # SDP: ICE password and SRTP keys
+    (re.compile(r"(?im)^(a=ice-pwd:).*$"), r"\1" + REDACTED),
+    (re.compile(r"(?i)(inline:)[^\s|]+"), r"\1" + REDACTED),
+    # SIP INFO with a DTMF body: drop the body
+    (re.compile(r"(?is)(Content-Type:[ \t]*application/dtmf[^\n]*\n.*?\n\r?\n).*"), r"\1" + REDACTED),
     (re.compile(r"(?i)\b(pass(?:word)?|passwd|pwd|secret)=[^&\s;,]+"), r"\1=" + REDACTED),
-    (re.compile(r"((?i:dtmf)\D{0,40}?[\s'\"])[0-9*#A-D][0-9*#A-D,]*(?=['\"]|\s|$)"), r"\1" + REDACTED),
+    # "DTMF end passthrough '5'"
+    (re.compile(r"((?i:dtmf)\D{0,40}?[\s'\"])[0-9*#A-Da-d][0-9*#A-Da-d,]*(?=['\"]|\s|$)"), r"\1" + REDACTED),
+    (re.compile(r"(?i)\b(digits?[ \t]*[=:][ \t]*)[0-9*#A-D,]+"), r"\1" + REDACTED),
     (re.compile(r"(?im)^(\s*Signal\s*=).*$"), r"\1" + REDACTED),
-    (re.compile(r"(?i)(SendDTMF\(\"?)[^\",)]*"), r"\1" + REDACTED),
+    # Dialplan: SendDTMF(digits) and SendDTMF("channel", "digits"): all arguments
+    (re.compile(r"(?i)(SendDTMF\()[^)]*"), r"\1" + REDACTED),
 ]
 
 
@@ -56,8 +73,15 @@ ENTRY = re.compile(
 CALL_ID = re.compile(r"(?im)^\s*(?:Call-ID|i)\s*:\s*(\S+)")
 
 
-def parse_time(ts):
-    """Asterisk writes local time; returns UTC ISO 8601 with milliseconds."""
+def parse_time(ts, utc_input=False):
+    """Asterisk time (local unless utc_input) to UTC ISO 8601 with milliseconds; None if unreadable."""
+    try:
+        return _parse_time(ts, utc_input)
+    except ValueError:
+        return None
+
+
+def _parse_time(ts, utc_input):
     for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S"):
         try:
             local = datetime.strptime(ts, fmt)
@@ -67,7 +91,7 @@ def parse_time(ts):
     else:
         # Default format without year: "Dec  8 12:58:37".
         local = datetime.strptime(f"{datetime.now().year} {ts}", "%Y %b %d %H:%M:%S")
-    utc = local.astimezone(timezone.utc)
+    utc = local.replace(tzinfo=timezone.utc) if utc_input else local.astimezone(timezone.utc)
     return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}Z"
 
 
@@ -77,7 +101,7 @@ def full_log_record(entry_lines):
         return None
     msg = redact("\n".join([m.group("msg")] + entry_lines[1:]).rstrip("\n"))
     record = {
-        "_time": parse_time(m.group("ts")),
+        "_time": parse_time(m.group("ts")) or now_iso(),
         "_msg": msg,
         "level": m.group("level").lower(),
         "tag": m.group("src").strip(),
@@ -100,12 +124,41 @@ CDR_FIELDS = [
 ]
 
 
-def cdr_record(line):
-    import csv
+def now_iso():
+    utc = datetime.now(timezone.utc)
+    return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}Z"
+
+
+def cdr_times_are_utc(path="/etc/asterisk/cdr.conf"):
+    """True when cdr.conf's [csv] section has usegmtime=yes."""
+    section = None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for raw in f:
+                line = raw.split(";", 1)[0].strip()
+                if line.startswith("[") and line.endswith("]"):
+                    section = line[1:-1].strip().lower()
+                elif section == "csv" and "=" in line:
+                    key, value = (x.strip().lower() for x in line.split("=", 1))
+                    if key == "usegmtime":
+                        return value in ("yes", "true", "1", "on")
+    except OSError:
+        pass
+    return False
+
+
+CDR_UTC = cdr_times_are_utc()
+
+
+def cdr_record(line, utc_times=None):
+    utc_times = CDR_UTC if utc_times is None else utc_times
     values = next(csv.reader([line]))
     fields = dict(zip(CDR_FIELDS, values))
+    if fields.get("lastapp", "").lower() == "senddtmf":
+        fields["lastdata"] = REDACTED
+    when = fields.get("end") or fields.get("start")
     record = {
-        "_time": parse_time(fields.get("end") or fields.get("start")) if (fields.get("end") or fields.get("start")) else None,
+        "_time": (parse_time(when, utc_times) if when else None) or now_iso(),
         "_msg": redact(f"CDR {fields.get('src', '')} -> {fields.get('dstchannel') or fields.get('dst', '')}: "
                        f"{fields.get('disposition', '')}, {fields.get('billsec', '')} s answered of {fields.get('duration', '')} s"),
         "level": "info",
@@ -116,8 +169,6 @@ def cdr_record(line):
     for k, v in fields.items():
         if v:
             record["cdr_" + k] = redact(v)
-    if record["_time"] is None:
-        del record["_time"]
     return record
 
 
@@ -154,12 +205,17 @@ class Follower:
             self.partial = parts.pop()
             lines = parts
         self.offset = self.file.tell() - len(self.partial.encode("utf-8"))
-        # Rotated or truncated: start the new file from the beginning.
+        # Rotated (renamed, new file created) or truncated: finish the old file,
+        # then read the new one from its start.
         try:
             st = os.stat(self.path)
-            if st.st_ino != self.inode or st.st_size < self.file.tell():
+            rotated = st.st_ino != self.inode
+            if rotated or st.st_size < self.file.tell():
+                if rotated:
+                    rest = self.partial + self.file.read()
+                    lines += [l for l in rest.split("\n") if l]
                 self.file.close()
-                self.file, self.inode, self.offset, self.partial = None, None, 0, ""
+                self.file, self.offset, self.partial = None, 0, ""
                 self.inode = -1  # not None: read the new file from its start
         except FileNotFoundError:
             pass
@@ -207,6 +263,8 @@ def main():
     entry = []  # lines of the full.log entry being read
     entry_since = 0.0
     failing = False
+    backoff = SEND_EVERY_S
+    retry_at = 0.0
 
     while True:
         for line in full.read_lines():
@@ -218,6 +276,7 @@ def main():
                 entry, entry_since = [line], time.monotonic()
             elif entry:
                 entry.append(line)
+                entry_since = time.monotonic()
         # An entry is complete once the next one starts, or after a quiet second.
         if entry and time.monotonic() - entry_since > 1.0:
             rec = full_log_record(entry)
@@ -228,32 +287,36 @@ def main():
             if line.strip():
                 try:
                     pending.append(cdr_record(line))
-                except (csv_error(), ValueError) as e:
+                except (csv.Error, ValueError, StopIteration) as e:
                     print(f"Skipping CDR line: {e}", file=sys.stderr)
 
-        if pending:
-            batch = list(pending)
+        if pending and time.monotonic() >= retry_at:
+            batch = list(pending)[:MAX_BATCH_LINES]
             try:
-                status = send(url, batch)
-                if 200 <= status < 300 or 400 <= status < 500:
-                    if 400 <= status < 500:
-                        print(f"Server refused a batch (HTTP {status}), dropping it", file=sys.stderr)
-                    pending.clear()
-                    if failing:
-                        print("Log server reachable again", file=sys.stderr)
-                    failing = False
-            except Exception as e:  # noqa: BLE001 - any failure: keep and retry
+                send(url, batch)
+                outcome = "sent"
+            except urllib.error.HTTPError as e:
+                outcome = "drop" if e.code in (400, 413) else "retry"
+                problem = f"HTTP {e.code}"
+            except Exception as e:  # noqa: BLE001 - network errors: keep and retry
+                outcome, problem = "retry", str(e)
+            if outcome == "retry":
                 if not failing:
-                    print(f"Log server not reachable ({e}); keeping lines", file=sys.stderr)
+                    print(f"Log server not reachable ({problem}); keeping lines", file=sys.stderr)
                 failing = True
-        if not pending and entry == []:
+                backoff = min(backoff * 2, MAX_BACKOFF_S)
+                retry_at = time.monotonic() + backoff
+            else:
+                if outcome == "drop":
+                    print(f"Server refused a batch ({problem}), dropping it", file=sys.stderr)
+                for _ in batch:
+                    pending.popleft()
+                if failing:
+                    print("Log server reachable again", file=sys.stderr)
+                failing, backoff = False, SEND_EVERY_S
+        if not pending and not entry:
             save_state([full, cdr])
         time.sleep(SEND_EVERY_S)
-
-
-def csv_error():
-    import csv
-    return csv.Error
 
 
 if __name__ == "__main__":
