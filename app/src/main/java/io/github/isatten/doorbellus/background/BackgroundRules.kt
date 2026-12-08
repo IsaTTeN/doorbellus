@@ -83,7 +83,7 @@ internal data class CallLook(
 }
 
 internal fun callLook(config: DoorbellConfig) = CallLook(
-    name = config.doorbellName.trim().ifEmpty { null },
+    name = config.doorbell.name.trim().ifEmpty { null },
     video = config.videoCallIcon,
 )
 

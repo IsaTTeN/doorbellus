@@ -1,7 +1,6 @@
 package io.github.isatten.doorbellus.data
 
 import android.content.Context
-import android.net.Uri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -9,36 +8,45 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Settings for one doorbell: camera (RTSP) access and the SIP account that rings. */
+/**
+ * The app's settings: the doorbells, the phone line they ring on (one SIP account, whatever
+ * the number of doorbells), and how calls and logs behave.
+ */
 data class DoorbellConfig(
-    // Doorbell camera
-    val host: String = "",
-    val username: String = "",
-    val password: String = "",
-    val highQuality: Boolean = false,
-    val listen: Boolean = false,
+    /** In the user's order; at least one once the store has been read (DoorbellListMigration). */
+    val doorbells: List<Doorbell> = emptyList(),
     // SIP account of this phone on the PBX. sipEnabled off keeps it saved but not
     // registered (e.g. the debug and the release build on the same phone, #24).
     val sipEnabled: Boolean = true,
     val sipServer: String = "",
     val sipUser: String = "",
     val sipPassword: String = "",
-    // Door opening
-    val dtmfCode: String = "",
-    // Call notification: name shown as the caller (blank: the PBX's)
-    val doorbellName: String = "",
     /** Answer shows a camera (video call) instead of a phone. */
     val videoCallIcon: Boolean = false,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
     val remoteLogs: Boolean = false,
     val logServer: String = "",
 ) {
-    val isCameraComplete: Boolean get() = host.isNotBlank() && username.isNotBlank()
+    /**
+     * The doorbell the app uses for now: the first. Telling the caller apart, and picking one
+     * to watch live, come next (#17).
+     */
+    val doorbell: Doorbell get() = doorbells.firstOrNull() ?: Doorbell()
+
+    /** With [changed] in place of the doorbell with its id, or added if there is none. */
+    fun withDoorbell(changed: Doorbell): DoorbellConfig = copy(
+        doorbells = if (doorbells.any { it.id == changed.id }) {
+            doorbells.map { if (it.id == changed.id) changed else it }
+        } else {
+            doorbells + changed
+        },
+    )
 
     /** True when the SIP server field has text that is not a valid address (shown in Settings). */
     val isSipServerInvalid: Boolean get() = sipServer.isNotBlank() && parseSipServer(sipServer) == null
@@ -51,16 +59,6 @@ data class DoorbellConfig(
         if (!sipEnabled || sipUser.isBlank()) return null
         val (server, port) = parseSipServer(sipServer) ?: return null
         return SipAccount(server = server, port = port, username = sipUser.trim(), password = sipPassword)
-    }
-
-    /**
-     * Dahua RTSP URL. Sub stream (subtype=1) starts faster and is what the ringing
-     * screen uses; main stream (subtype=0) is 720p.
-     */
-    fun rtspUrl(): String {
-        val auth = "${Uri.encode(username)}:${Uri.encode(password)}@"
-        val subtype = if (highQuality) 0 else 1
-        return "rtsp://$auth${host.trim()}:554/cam/realmonitor?channel=1&subtype=$subtype"
     }
 }
 
@@ -105,32 +103,39 @@ internal fun parseSipServer(input: String): Pair<String, Int>? {
     return host to port
 }
 
-private val Context.dataStore by preferencesDataStore(name = "doorbell")
+private val Context.dataStore by preferencesDataStore(
+    name = "doorbell",
+    produceMigrations = { context ->
+        listOf(DoorbellListMigration(defaultName = context.getString(R.string.default_doorbell_name)))
+    },
+)
+
+/**
+ * The stored key names. They are a contract with installed apps: renaming one loses the
+ * setting. Each doorbell's are under `doorbell.<id>.`, in [doorbellKey].
+ */
+internal object Keys {
+    val doorbellIds = stringPreferencesKey("doorbell_ids") // comma separated, in order
+    val sipEnabled = booleanPreferencesKey("sip_enabled")
+    val sipServer = stringPreferencesKey("sip_server")
+    val sipUser = stringPreferencesKey("sip_user")
+    val sipPassword = stringPreferencesKey("sip_password")
+    // Button colours of the call notification, removed (#43): Android ignores them.
+    val oldAnswerColor = stringPreferencesKey("answer_color")
+    val oldDeclineColor = stringPreferencesKey("decline_color")
+    val videoCallIcon = booleanPreferencesKey("video_call_icon")
+    val remoteLogs = booleanPreferencesKey("remote_logs")
+    val logServer = stringPreferencesKey("log_server")
+
+    const val DOORBELL_PREFIX = "doorbell."
+    fun doorbellKey(id: String, field: String) = stringPreferencesKey("$DOORBELL_PREFIX$id.$field")
+    fun doorbellFlag(id: String, field: String) = booleanPreferencesKey("$DOORBELL_PREFIX$id.$field")
+}
 
 // TODO(before release): encrypt the passwords with an Android Keystore key.
 // Today they sit in the app's private storage (no backup: allowBackup=false).
 class DoorbellSettings(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.dataStore)
-
-    private object Keys {
-        val host = stringPreferencesKey("host")
-        val username = stringPreferencesKey("username")
-        val password = stringPreferencesKey("password")
-        val highQuality = booleanPreferencesKey("high_quality")
-        val listen = booleanPreferencesKey("listen")
-        val sipEnabled = booleanPreferencesKey("sip_enabled")
-        val sipServer = stringPreferencesKey("sip_server")
-        val sipUser = stringPreferencesKey("sip_user")
-        val sipPassword = stringPreferencesKey("sip_password")
-        val dtmfCode = stringPreferencesKey("dtmf_code")
-        val doorbellName = stringPreferencesKey("doorbell_name")
-        // Button colours of the call notification, removed (#43): Android ignores them.
-        val oldAnswerColor = stringPreferencesKey("answer_color")
-        val oldDeclineColor = stringPreferencesKey("decline_color")
-        val videoCallIcon = booleanPreferencesKey("video_call_icon")
-        val remoteLogs = booleanPreferencesKey("remote_logs")
-        val logServer = stringPreferencesKey("log_server")
-    }
 
     val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
 
@@ -142,40 +147,71 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
     suspend fun update(transform: (DoorbellConfig) -> DoorbellConfig) {
         store.edit { it.write(transform(it.toConfig())) }
     }
+}
 
-    private fun MutablePreferences.write(config: DoorbellConfig) {
-        this[Keys.host] = config.host.trim()
-        this[Keys.username] = config.username.trim()
-        this[Keys.password] = config.password
-        this[Keys.highQuality] = config.highQuality
-        this[Keys.listen] = config.listen
-        this[Keys.sipEnabled] = config.sipEnabled
-        this[Keys.sipServer] = config.sipServer.trim()
-        this[Keys.sipUser] = config.sipUser.trim()
-        this[Keys.sipPassword] = config.sipPassword
-        this[Keys.dtmfCode] = config.dtmfCode.trim()
-        this[Keys.doorbellName] = config.doorbellName.trim()
-        remove(Keys.oldAnswerColor)
-        remove(Keys.oldDeclineColor)
-        this[Keys.videoCallIcon] = config.videoCallIcon
-        this[Keys.remoteLogs] = config.remoteLogs
-        this[Keys.logServer] = config.logServer.trim()
+internal fun MutablePreferences.write(config: DoorbellConfig) {
+    writeDoorbells(config.doorbells)
+    this[Keys.sipEnabled] = config.sipEnabled
+    this[Keys.sipServer] = config.sipServer.trim()
+    this[Keys.sipUser] = config.sipUser.trim()
+    this[Keys.sipPassword] = config.sipPassword
+    remove(Keys.oldAnswerColor)
+    remove(Keys.oldDeclineColor)
+    this[Keys.videoCallIcon] = config.videoCallIcon
+    this[Keys.remoteLogs] = config.remoteLogs
+    this[Keys.logServer] = config.logServer.trim()
+}
+
+/** Stores [doorbells] in this order, and forgets the keys of any doorbell no longer there. */
+internal fun MutablePreferences.writeDoorbells(doorbells: List<Doorbell>) {
+    val list = doorbells.map { if (it.id.isBlank()) it.copy(id = newDoorbellId()) else it }
+    val ids = list.map { it.id }.toSet()
+    asMap().keys
+        .filter { it.name.startsWith(Keys.DOORBELL_PREFIX) && it.name.split('.').getOrNull(1) !in ids }
+        .forEach { remove(it) }
+    this[Keys.doorbellIds] = list.joinToString(",") { it.id }
+    list.forEach { d ->
+        fun text(field: String, value: String) { this[Keys.doorbellKey(d.id, field)] = value }
+        text("name", d.name.trim().take(DOORBELL_NAME_MAX))
+        text("sip_caller", d.sipCaller.trim())
+        text("host", d.host.trim())
+        text("username", d.username.trim())
+        text("password", d.password)
+        this[Keys.doorbellFlag(d.id, "high_quality")] = d.highQuality
+        this[Keys.doorbellFlag(d.id, "listen")] = d.listen
+        text("rtsp_preset", d.rtspPreset.key)
+        text("rtsp_main", d.rtspMain.trim())
+        text("rtsp_sub", d.rtspSub.trim())
+        text("dtmf_code", d.dtmfCode.trim())
     }
+}
 
-    private fun Preferences.toConfig() = DoorbellConfig(
-        host = this[Keys.host].orEmpty(),
-        username = this[Keys.username].orEmpty(),
-        password = this[Keys.password].orEmpty(),
-        highQuality = this[Keys.highQuality] ?: false,
-        listen = this[Keys.listen] ?: false,
-        sipEnabled = this[Keys.sipEnabled] ?: true, // on for installs from before #24
-        sipServer = this[Keys.sipServer].orEmpty(),
-        sipUser = this[Keys.sipUser].orEmpty(),
-        sipPassword = this[Keys.sipPassword].orEmpty(),
-        dtmfCode = this[Keys.dtmfCode].orEmpty(),
-        doorbellName = this[Keys.doorbellName].orEmpty(),
-        videoCallIcon = this[Keys.videoCallIcon] ?: false,
-        remoteLogs = this[Keys.remoteLogs] ?: false,
-        logServer = this[Keys.logServer].orEmpty(),
+internal fun Preferences.toConfig() = DoorbellConfig(
+    doorbells = this[Keys.doorbellIds].orEmpty().split(',').filter { it.isNotBlank() }.map(::doorbell),
+    sipEnabled = this[Keys.sipEnabled] ?: true, // on for installs from before #24
+    sipServer = this[Keys.sipServer].orEmpty(),
+    sipUser = this[Keys.sipUser].orEmpty(),
+    sipPassword = this[Keys.sipPassword].orEmpty(),
+    videoCallIcon = this[Keys.videoCallIcon] ?: false,
+    remoteLogs = this[Keys.remoteLogs] ?: false,
+    logServer = this[Keys.logServer].orEmpty(),
+)
+
+private fun Preferences.doorbell(id: String): Doorbell {
+    fun text(field: String) = this[Keys.doorbellKey(id, field)].orEmpty()
+    fun flag(field: String) = this[Keys.doorbellFlag(id, field)] ?: false
+    return Doorbell(
+        id = id,
+        name = text("name"),
+        sipCaller = text("sip_caller"),
+        host = text("host"),
+        username = text("username"),
+        password = text("password"),
+        highQuality = flag("high_quality"),
+        listen = flag("listen"),
+        rtspPreset = RtspPreset.fromKey(this[Keys.doorbellKey(id, "rtsp_preset")]),
+        rtspMain = text("rtsp_main"),
+        rtspSub = text("rtsp_sub"),
+        dtmfCode = text("dtmf_code"),
     )
 }

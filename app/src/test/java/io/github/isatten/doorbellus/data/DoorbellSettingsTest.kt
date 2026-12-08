@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -26,7 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** [DoorbellSettings] on a real Preferences DataStore kept in a temporary file. */
+/** [DoorbellSettings] on a real Preferences DataStore kept in a temporary file, as the app builds it. */
 class DoorbellSettingsTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -35,16 +36,34 @@ class DoorbellSettingsTest {
     private lateinit var store: DataStore<Preferences>
     private lateinit var settings: DoorbellSettings
 
-    private val full = DoorbellConfig(
+    private val front = Doorbell(
+        id = "front",
+        name = "Front door",
+        sipCaller = "9010",
         host = "192.0.2.10",
         username = "admin",
         password = "p@ss:w/rd#",
         highQuality = true,
         listen = true,
+        dtmfCode = "1,2,3#",
+    )
+    private val gate = Doorbell(
+        id = "gate",
+        name = "Street gate",
+        host = "192.0.2.11",
+        username = "viewer",
+        rtspPreset = RtspPreset.CUSTOM,
+        rtspMain = "rtsp://{user}:{pass}@{host}/main",
+        rtspSub = "rtsp://{user}:{pass}@{host}/sub",
+    )
+    private val full = DoorbellConfig(
+        doorbells = listOf(front),
         sipServer = "pbx.example:5070",
         sipUser = "9002",
         sipPassword = "s3cr3t!",
-        dtmfCode = "1,2,3#",
+        videoCallIcon = true,
+        remoteLogs = true,
+        logServer = "logs.lan",
     )
 
     @Before fun setUp() {
@@ -57,10 +76,13 @@ class DoorbellSettingsTest {
 
     private fun close() = runBlocking { scope.coroutineContext[Job]!!.cancelAndJoin() }
 
-    /** A DataStore on [file]; call [reopen] to read it back as after an app restart. */
+    /** A DataStore on [file], with the app's migration; call [reopen] to read it back as after an app restart. */
     private fun open() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        store = PreferenceDataStoreFactory.create(scope = scope) { file }
+        store = PreferenceDataStoreFactory.create(
+            scope = scope,
+            migrations = listOf(DoorbellListMigration(defaultName = "Doorbell", newId = { "new" })),
+        ) { file }
         settings = DoorbellSettings(store)
     }
 
@@ -71,8 +93,10 @@ class DoorbellSettingsTest {
 
     private fun load() = runBlocking { settings.config.first() }
     private fun save(c: DoorbellConfig) = runBlocking { settings.save(c) }
+    private fun storedKeys() = runBlocking { store.data.first().asMap().keys.map { it.name } }
 
-    @Test fun `nothing saved gives the empty config`() = assertEquals(DoorbellConfig(), load())
+    @Test fun `a new install has one empty doorbell`() =
+        assertEquals(DoorbellConfig(doorbells = listOf(Doorbell(id = "new", name = "Doorbell"))), load())
 
     @Test fun `switched off sip line is saved and read back`() {
         save(full.copy(sipEnabled = false))
@@ -81,7 +105,7 @@ class DoorbellSettingsTest {
     }
 
     @Test fun `settings saved before the switch existed keep the line on`() {
-        runBlocking { store.edit { it[stringPreferencesKey("sip_user")] = "9002" } }
+        runBlocking { store.edit { it.remove(booleanPreferencesKey("sip_enabled")) } }
         assertTrue(load().sipEnabled)
     }
 
@@ -96,89 +120,152 @@ class DoorbellSettingsTest {
         assertEquals(full, load())
     }
 
-    @Test fun `update changes the stored config in one step`() {
-        save(full)
-        runBlocking { settings.update { storable(it.copy(listen = false, sipServer = "bad:port"), it) } }
-        assertEquals(full.copy(listen = false), load()) // the invalid server kept the stored one
+    @Test fun `several doorbells keep their order`() {
+        save(full.copy(doorbells = listOf(gate, front)))
+        reopen()
+        assertEquals(listOf(gate, front), load().doorbells)
+    }
+
+    @Test fun `a removed doorbell leaves nothing behind`() {
+        save(full.copy(doorbells = listOf(front, gate)))
+        save(full.copy(doorbells = listOf(gate)))
+        assertEquals(listOf(gate), load().doorbells)
+        assertFalse(storedKeys().any { it.startsWith("doorbell.front.") })
+    }
+
+    @Test fun `no doorbells at all stays so, without a new empty one`() {
+        save(full.copy(doorbells = emptyList()))
+        reopen()
+        assertEquals(emptyList<Doorbell>(), load().doorbells)
+    }
+
+    @Test fun `a doorbell without an id gets one that stays`() {
+        save(full.copy(doorbells = listOf(gate.copy(id = ""))))
+        val id = load().doorbell.id
+        assertTrue(id.isNotBlank())
+        reopen()
+        assertEquals(id, load().doorbell.id)
     }
 
     @Test fun `saving again replaces every field`() {
         save(full)
-        val other = DoorbellConfig(host = "door.lan", username = "user", sipServer = "pbx", sipUser = "9003")
+        val other = DoorbellConfig(doorbells = listOf(gate), sipServer = "pbx", sipUser = "9003")
         save(other)
         assertEquals(other, load())
     }
 
     @Test fun `cleared fields are saved as empty`() {
         save(full)
-        save(DoorbellConfig())
-        assertEquals(DoorbellConfig(), load())
+        val cleared = DoorbellConfig(doorbells = listOf(Doorbell(id = "front")))
+        save(cleared)
+        assertEquals(cleared, load())
     }
 
-    @Test fun `host, users, server and code are trimmed on save`() {
+    @Test fun `addresses, users, names and codes are trimmed on save`() {
         save(
             full.copy(
-                host = "  192.0.2.10 ",
-                username = " admin\t",
+                doorbells = listOf(
+                    front.copy(
+                        name = " Front door ",
+                        sipCaller = " 9010 ",
+                        host = "  192.0.2.10 ",
+                        username = " admin\t",
+                        dtmfCode = " 1,2,3# ",
+                    ),
+                    gate.copy(rtspMain = " ${gate.rtspMain} ", rtspSub = "\t${gate.rtspSub}"),
+                ),
                 sipServer = " pbx.example:5070 ",
                 sipUser = " 9002 ",
-                dtmfCode = " 1,2,3# ",
+                logServer = " logs.lan ",
             ),
         )
-        assertEquals(full, load())
+        assertEquals(full.copy(doorbells = listOf(front, gate)), load())
+    }
+
+    @Test fun `a name is cut to the maximum length`() {
+        save(full.copy(doorbells = listOf(front.copy(name = "A".repeat(DOORBELL_NAME_MAX + 5)))))
+        assertEquals("A".repeat(DOORBELL_NAME_MAX), load().doorbell.name)
     }
 
     @Test fun `passwords are saved exactly, spaces included`() {
-        save(full.copy(password = " cam pass ", sipPassword = "\tsip pass "))
+        save(full.copy(doorbells = listOf(front.copy(password = " cam pass ")), sipPassword = "\tsip pass "))
         val loaded = load()
-        assertEquals(" cam pass ", loaded.password)
+        assertEquals(" cam pass ", loaded.doorbell.password)
         assertEquals("\tsip pass ", loaded.sipPassword)
     }
 
     @Test fun `special and non ascii characters survive`() {
-        val odd = full.copy(password = "ñ€\"'\\<>&%;=\n", sipPassword = "😀 ü")
+        val odd = full.copy(doorbells = listOf(front.copy(password = "ñ€\"'\\<>&%;=\n", name = "Puerta ñ")), sipPassword = "😀 ü")
         save(odd)
         reopen()
         assertEquals(odd, load())
     }
 
     @Test fun `switches are saved both ways`() {
-        save(full.copy(highQuality = true, listen = false))
-        assertEquals(true to false, load().let { it.highQuality to it.listen })
-        save(full.copy(highQuality = false, listen = true))
-        assertEquals(false to true, load().let { it.highQuality to it.listen })
+        save(full.copy(doorbells = listOf(front.copy(highQuality = true, listen = false))))
+        assertEquals(true to false, load().doorbell.let { it.highQuality to it.listen })
+        save(full.copy(doorbells = listOf(front.copy(highQuality = false, listen = true))))
+        assertEquals(false to true, load().doorbell.let { it.highQuality to it.listen })
+    }
+
+    @Test fun `update changes the stored config in one step`() {
+        save(full)
+        runBlocking { settings.update { storable(it.copy(videoCallIcon = false, sipServer = "bad:port"), it) } }
+        assertEquals(full.copy(videoCallIcon = false), load()) // the invalid server kept the stored one
     }
 
     @Test fun `a running collector sees the new value after a save`() = runBlocking {
         save(full)
         // One collector across the save, as the app's UI and engine wiring use it: it must
         // see the old value first and then the new one.
+        val changed = full.withDoorbell(front.copy(dtmfCode = "9"))
         val seenOld = CompletableDeferred<Unit>()
         val seen = async {
             settings.config.onEach { if (it == full) seenOld.complete(Unit) }
-                .first { it.dtmfCode == "9" }
+                .first { it.doorbell.dtmfCode == "9" }
         }
         withTimeout(5_000) { seenOld.await() }
-        settings.save(full.copy(dtmfCode = "9"))
-        assertEquals(full.copy(dtmfCode = "9"), withTimeout(5_000) { seen.await() })
+        settings.save(changed)
+        assertEquals(changed, withTimeout(5_000) { seen.await() })
     }
 
     /** The on-disk key names are a contract with installed apps: renaming one loses the setting. */
     @Test fun `reads the stored key names`() {
         runBlocking {
             store.edit {
-                it[stringPreferencesKey("host")] = "h"
-                it[stringPreferencesKey("username")] = "u"
-                it[stringPreferencesKey("password")] = "p"
-                it[booleanPreferencesKey("high_quality")] = true
-                it[booleanPreferencesKey("listen")] = true
+                it[stringPreferencesKey("doorbell_ids")] = "a,b"
+                it[stringPreferencesKey("doorbell.a.name")] = "n"
+                it[stringPreferencesKey("doorbell.a.sip_caller")] = "c"
+                it[stringPreferencesKey("doorbell.a.host")] = "h"
+                it[stringPreferencesKey("doorbell.a.username")] = "u"
+                it[stringPreferencesKey("doorbell.a.password")] = "p"
+                it[booleanPreferencesKey("doorbell.a.high_quality")] = true
+                it[booleanPreferencesKey("doorbell.a.listen")] = true
+                it[stringPreferencesKey("doorbell.a.rtsp_preset")] = "custom"
+                it[stringPreferencesKey("doorbell.a.rtsp_main")] = "m"
+                it[stringPreferencesKey("doorbell.a.rtsp_sub")] = "s"
+                it[stringPreferencesKey("doorbell.a.dtmf_code")] = "d"
+                it[booleanPreferencesKey("sip_enabled")] = false
                 it[stringPreferencesKey("sip_server")] = "s"
                 it[stringPreferencesKey("sip_user")] = "su"
                 it[stringPreferencesKey("sip_password")] = "sp"
-                it[stringPreferencesKey("dtmf_code")] = "d"
+                it[booleanPreferencesKey("video_call_icon")] = true
+                it[booleanPreferencesKey("remote_logs")] = true
+                it[stringPreferencesKey("log_server")] = "ls"
             }
         }
-        assertEquals(DoorbellConfig("h", "u", "p", true, true, true, "s", "su", "sp", "d"), load())
+        assertEquals(
+            DoorbellConfig(
+                doorbells = listOf(
+                    Doorbell("a", "n", "c", "h", "u", "p", true, true, RtspPreset.CUSTOM, "m", "s", "d"),
+                    Doorbell(id = "b"),
+                ),
+                sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
+                videoCallIcon = true,
+                remoteLogs = true, logServer = "ls",
+            ),
+            load(),
+        )
     }
 
     @Test fun `the removed button colour settings are forgotten on save`() {
@@ -194,7 +281,14 @@ class DoorbellSettingsTest {
     }
 
     @Test fun `missing keys fall back to defaults`() {
-        runBlocking { store.edit { it[stringPreferencesKey("host")] = "door.lan" } }
-        assertEquals(DoorbellConfig(host = "door.lan"), load())
+        runBlocking {
+            store.edit {
+                it.clear()
+                it[stringPreferencesKey("doorbell_ids")] = "a"
+                it[stringPreferencesKey("doorbell.a.host")] = "door.lan"
+                it[stringPreferencesKey("doorbell.a.rtsp_preset")] = "a preset from a newer version"
+            }
+        }
+        assertEquals(DoorbellConfig(doorbells = listOf(Doorbell(id = "a", host = "door.lan"))), load())
     }
 }

@@ -4,6 +4,7 @@ import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
 import android.telecom.DisconnectCause
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
@@ -56,8 +57,8 @@ class BackgroundRulesTest {
 
     @Test fun `the call shows the PBX's caller unless the doorbell has a name`() {
         assertEquals("Door", callLook(DoorbellConfig()).caller("Door"))
-        assertEquals("Street door", callLook(DoorbellConfig(doorbellName = " Street door ")).caller("Door"))
-        assertEquals("Door", callLook(DoorbellConfig(doorbellName = "  ")).caller("Door"))
+        assertEquals("Street door", callLook(DoorbellConfig(doorbells = listOf(Doorbell(name = " Street door ")))).caller("Door"))
+        assertEquals("Door", callLook(DoorbellConfig(doorbells = listOf(Doorbell(name = "  ")))).caller("Door"))
     }
 
     @Test fun `answer shows a camera only when asked`() {
@@ -104,7 +105,7 @@ class BackgroundRulesTest {
         assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002")))
         assertFalse(shouldRunService(DoorbellConfig()))
         assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example")))
-        assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer")))
+        assertFalse(shouldRunService(DoorbellConfig(doorbells = listOf(Doorbell(host = "192.0.2.10", username = "viewer")))))
     }
 
     @Test fun `the call screen stays until the end was shown`() {

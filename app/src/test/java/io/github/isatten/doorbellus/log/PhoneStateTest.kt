@@ -1,5 +1,6 @@
 package io.github.isatten.doorbellus.log
 
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.remoteLogsConfig
 import io.github.isatten.doorbellus.sip.CallState
@@ -95,10 +96,13 @@ class UploadOutcomeTest {
 
 class RemoteLogsConfigTest {
     @Test fun `passes every secret the logs must hide`() {
-        val c = DoorbellConfig(password = "cam", sipPassword = "sip", dtmfCode = "1,2,3", remoteLogs = true, logServer = "h")
+        val c = DoorbellConfig(
+            doorbells = listOf(Doorbell(password = "cam", dtmfCode = "1,2,3")),
+            sipPassword = "sip", remoteLogs = true, logServer = "h",
+        )
         val r = c.remoteLogsConfig()
         assertTrue(r.enabled)
         assertEquals("h", r.server)
-        assertEquals(listOf("cam", "sip", "1,2,3", "123"), r.secrets)
+        assertEquals(listOf("sip", "cam", "1,2,3", "123"), r.secrets)
     }
 }
