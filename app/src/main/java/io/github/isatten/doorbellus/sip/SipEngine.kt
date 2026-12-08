@@ -36,15 +36,26 @@ interface SipEngine {
      */
     fun refresh(networkChanged: Boolean = false)
 
-    /** Accept the call (send 200 OK). Audio and SIP video flow only from this moment on. */
-    fun answer()
+    /**
+     * Sends a REGISTER now even if we are registered. The background service calls it from
+     * a keep-alive alarm: PJSIP's own refresh timer does not run while the phone sleeps.
+     */
+    fun renewRegistration()
 
-    /** Decline while ringing, or end the call once answered. */
-    fun hangUp()
-    fun sendDtmf(digits: String)
+    /**
+     * Accept call [callId] (send 200 OK). Audio and SIP video flow only from this moment on.
+     * Ignored if that call is no longer the current one: an Answer tapped on a stale
+     * notification must never pick up the next caller.
+     */
+    fun answer(callId: Long)
 
-    /** Back to [CallState.Idle] once the UI has shown the [CallState.Ended] state. */
-    fun acknowledgeEnded()
+    /** Decline call [callId] while ringing, or end it once answered (ignored if not current). */
+    fun hangUp(callId: Long)
+    /** Sends the door code in call [callId]; groups still pending are dropped if it ends. */
+    fun sendDtmf(callId: Long, digits: String)
+
+    /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
+    fun acknowledgeEnded(callId: Long)
 }
 
 data class VideoSize(val width: Int, val height: Int)
@@ -65,9 +76,22 @@ sealed interface RegistrationState {
 
 enum class EndReason { HUNG_UP, MISSED, ANSWERED_ELSEWHERE }
 
+/**
+ * One doorbell call at a time. [id] tells calls apart (also two in a row from the same
+ * door station), so the screen, notifications and Telecom act on the right one.
+ */
 sealed interface CallState {
     data object Idle : CallState
-    data class Incoming(val from: String) : CallState
-    data class Active(val from: String) : CallState
-    data class Ended(val reason: EndReason) : CallState
+    data class Incoming(val from: String, val id: Long = 0) : CallState
+    data class Active(val from: String, val id: Long = 0) : CallState
+    data class Ended(val reason: EndReason, val id: Long = 0) : CallState
 }
+
+/** The call this state belongs to; null when idle. */
+val CallState.callId: Long?
+    get() = when (this) {
+        is CallState.Incoming -> id
+        is CallState.Active -> id
+        is CallState.Ended -> id
+        CallState.Idle -> null
+    }

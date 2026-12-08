@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Pause between the comma-separated groups of the door code. */
 internal const val DTMF_PAUSE_MS = 500L
 
+/**
+ * How long the PBX keeps our registration. The background service renews it every
+ * 10 minutes (KEEP_ALIVE_INTERVAL_MS), also in Doze: three missed renewals before it expires.
+ */
+internal const val REGISTRATION_EXPIRES_SEC = 30 * 60
+
 /** `"Doorbell" <sip:9001@host>` -> `Doorbell`; falls back to the user part. */
 internal fun displayName(uri: String): String =
     Regex("^\\s*\"([^\"]+)\"").find(uri)?.groupValues?.get(1)
@@ -64,10 +70,10 @@ internal fun firstVideoSize(width: Int, height: Int): VideoSize =
     if (width > 0 && height > 0) VideoSize(width, height) else VideoSize(16, 9)
 
 /**
- * [CallState.Ended] -> [CallState.Idle], once the UI has shown it. Any other state is
- * left alone, also a new call that arrived in between (compare-and-set).
+ * [CallState.Ended] of call [callId] -> [CallState.Idle], once it was shown. Any other
+ * state is left alone, also a new call that arrived (or ended) in between (compare-and-set).
  */
-internal fun MutableStateFlow<CallState>.acknowledgeEnded() {
+internal fun MutableStateFlow<CallState>.acknowledgeEnded(callId: Long) {
     val ended = value
-    if (ended is CallState.Ended) compareAndSet(ended, CallState.Idle)
+    if (ended is CallState.Ended && ended.id == callId) compareAndSet(ended, CallState.Idle)
 }
