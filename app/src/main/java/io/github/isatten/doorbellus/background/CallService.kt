@@ -14,6 +14,12 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.DoorBellusApp
+import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.history.CallRecord
+import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
+import io.github.isatten.doorbellus.history.fetchSnapshot
+import io.github.isatten.doorbellus.history.followCall
+import kotlinx.coroutines.channels.Channel
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
 import kotlinx.coroutines.CoroutineScope
@@ -87,6 +93,7 @@ class CallService : Service() {
                     setForeground(registration, ringing.first)
                 }
         }
+        followHistory(app)
         scope.launch {
             TelecomCalls(this@CallService, app.engine) { from, caller ->
                 callerName(from, caller, app.settings.config.first().doorbells)
@@ -104,6 +111,46 @@ class CallService : Service() {
         notifications.cancelIncoming()
         Log.i(TAG, "Background service stopped")
         super.onDestroy()
+    }
+
+    /**
+     * Writes each call to the history (#25), and fetches the caller's photo when it rings.
+     * Follows the call without suspending, so no state is skipped; the writes queue up.
+     */
+    private fun followHistory(app: DoorBellusApp) {
+        var doorbells = emptyList<Doorbell>()
+        var days = DEFAULT_HISTORY_DAYS
+        scope.launch {
+            app.settings.config.collect {
+                doorbells = it.doorbells
+                days = it.historyDays
+            }
+        }
+        val writes = Channel<CallRecord>(Channel.UNLIMITED)
+        scope.launch(Dispatchers.IO) {
+            for (record in writes) {
+                runCatching { app.history.put(record) }.onFailure { Log.e(TAG, "Call history not written", it) }
+                if (record.endedAt != null) runCatching { app.history.prune(System.currentTimeMillis(), days) }
+            }
+        }
+        var record: CallRecord? = null
+        scope.launch {
+            app.engine.call.collect { state ->
+                val next = followCall(record, state, System.currentTimeMillis(), doorbells) ?: return@collect
+                if (next == record) return@collect
+                val started = record?.id != next.id
+                record = next
+                writes.trySend(next)
+                val doorbell = doorbells.firstOrNull { it.id == next.doorbellId }
+                if (started && doorbell != null) {
+                    launch(Dispatchers.IO) {
+                        val jpeg = fetchSnapshot(doorbell) ?: return@launch
+                        runCatching { app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg)) }
+                            .onFailure { Log.e(TAG, "Caller photo not stored", it) }
+                    }
+                }
+            }
+        }
     }
 
     private fun onAlert(alert: CallAlert, ringing: Ringing) {

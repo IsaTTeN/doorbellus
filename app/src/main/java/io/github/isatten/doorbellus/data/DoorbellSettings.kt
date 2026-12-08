@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +31,8 @@ data class DoorbellConfig(
     val sipPassword: String = "",
     /** Answer shows a camera (video call) instead of a phone. */
     val videoCallIcon: Boolean = false,
+    /** Days the call history keeps a call (#25); KEEP_FOREVER (0): always. */
+    val historyDays: Int = DEFAULT_HISTORY_DAYS,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
     val remoteLogs: Boolean = false,
     val logServer: String = "",
@@ -121,6 +125,7 @@ internal object Keys {
     val oldAnswerColor = stringPreferencesKey("answer_color")
     val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
+    val historyDays = intPreferencesKey("history_days")
     val remoteLogs = booleanPreferencesKey("remote_logs")
     val logServer = stringPreferencesKey("log_server")
 
@@ -155,6 +160,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     remove(Keys.oldAnswerColor)
     remove(Keys.oldDeclineColor)
     this[Keys.videoCallIcon] = config.videoCallIcon
+    this[Keys.historyDays] = config.historyDays
     this[Keys.remoteLogs] = config.remoteLogs
     this[Keys.logServer] = config.logServer.trim()
 }
@@ -179,6 +185,7 @@ internal fun MutablePreferences.writeDoorbells(doorbells: List<Doorbell>) {
         text("rtsp_preset", d.rtspPreset.key)
         text("rtsp_main", d.rtspMain.trim())
         text("rtsp_sub", d.rtspSub.trim())
+        text("snapshot", d.snapshotTemplate.trim())
         text("dtmf_code", d.dtmfCode.trim())
     }
 }
@@ -190,6 +197,7 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     sipUser = this[Keys.sipUser].orEmpty(),
     sipPassword = this[Keys.sipPassword].orEmpty(),
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
+    historyDays = this[Keys.historyDays] ?: DEFAULT_HISTORY_DAYS,
     remoteLogs = this[Keys.remoteLogs] ?: false,
     logServer = this[Keys.logServer].orEmpty(),
 )
@@ -209,6 +217,7 @@ private fun Preferences.doorbell(id: String): Doorbell {
         rtspPreset = RtspPreset.fromKey(this[Keys.doorbellKey(id, "rtsp_preset")]),
         rtspMain = text("rtsp_main"),
         rtspSub = text("rtsp_sub"),
+        snapshotTemplate = text("snapshot"),
         dtmfCode = text("dtmf_code"),
     )
 }

@@ -117,8 +117,9 @@ class PjsipEngine(context: Context) : SipEngine {
 
     override fun hangUp(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
+        if (_call.value is CallState.Incoming) call.declined = true
         call.hangup(CallOpParam(true).apply {
-            if (_call.value is CallState.Incoming) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
+            if (call.declined) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
         })
     }
 
@@ -368,6 +369,9 @@ class PjsipEngine(context: Context) : SipEngine {
         /** Ours, never reused (PJSIP reuses its call ids). */
         val id: Long,
     ) : Call(acc, pjsipCallId) {
+        /** The user declined it while it rang. */
+        var declined = false
+
         override fun onCallState(prm: OnCallStateParam) {
             val info = info
             if (current !== this) {
@@ -388,7 +392,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
                     runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
                     awake.release()
-                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason), id)
+                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
                 }
             }
         }
