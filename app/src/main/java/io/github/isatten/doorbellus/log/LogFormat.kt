@@ -1,6 +1,7 @@
 package io.github.isatten.doorbellus.log
 
 import java.time.Instant
+import java.util.Locale
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -12,20 +13,23 @@ data class LogRecord(
     val level: Char,
     val tag: String,
     val message: String,
+    /** Microseconds within [timeMs] (logcat `-v usec`): tells apart entries of the same millisecond. */
+    val micros: Int = 0,
 )
 
-private val LOGCAT_LINE = Regex("""^\s*(\d+)\.(\d{1,3})\s+(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*: ?(.*)$""")
+private val LOGCAT_LINE = Regex("""^\s*(\d+)\.(\d{1,9})\s+(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*: ?(.*)$""")
 
 /**
- * Parses one line of `logcat -v epoch`:
- * `1796734556.123  1234  1240 I DoorBellus: Registered for 300 s`.
+ * Parses one line of `logcat -v epoch -v usec`:
+ * `1796734556.123456  1234  1240 I DoorBellus: Registered for 300 s` (also with
+ * milliseconds only).
  * Returns null for anything else (such as `--------- beginning of main`).
  */
 internal fun parseLogcatLine(line: String): LogRecord? {
     val m = LOGCAT_LINE.matchEntire(line) ?: return null
     val (sec, frac, pid, tid, level, tag, msg) = m.destructured
-    val ms = frac.padEnd(3, '0').toLong()
-    return LogRecord(sec.toLong() * 1000 + ms, pid.toInt(), tid.toInt(), level[0], tag, msg)
+    val us = frac.padEnd(6, '0').take(6).toLong()
+    return LogRecord(sec.toLong() * 1000 + us / 1000, pid.toInt(), tid.toInt(), level[0], tag, msg, (us % 1000).toInt())
 }
 
 /**
@@ -39,7 +43,7 @@ internal class LineMerger {
     /** Adds a parsed line; returns the record it completes, if any. */
     fun add(line: LogRecord): LogRecord? {
         val p = pending
-        if (p != null && p.timeMs == line.timeMs && p.tid == line.tid && p.level == line.level && p.tag == line.tag) {
+        if (p != null && p.timeMs == line.timeMs && p.micros == line.micros && p.tid == line.tid && p.level == line.level && p.tag == line.tag) {
             pending = p.copy(message = p.message + "\n" + line.message)
             return null
         }
@@ -114,7 +118,7 @@ internal fun isoTime(ms: Long): String = ISO_MS.format(Instant.ofEpochMilli(ms))
 /** One JSON line for VictoriaLogs' `/insert/jsonline`: `_time`, `_msg` and plain fields. */
 internal fun toJsonLine(r: LogRecord, ctx: LogContext): String {
     val fields = linkedMapOf<String, Any?>(
-        "_time" to isoTime(r.timeMs),
+        "_time" to isoTime(r.timeMs).dropLast(1) + "%03dZ".format(Locale.ROOT, r.micros),
         "_msg" to r.message,
         "level" to levelName(r.level),
         "tag" to r.tag,

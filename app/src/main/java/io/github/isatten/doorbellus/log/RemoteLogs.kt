@@ -122,7 +122,7 @@ class RemoteLogs(private val context: Context) {
     private fun readLoop() {
         val me = Thread.currentThread()
         while (reader === me) {
-            val cmd = mutableListOf("logcat", "-v", "epoch", "-b", "main,system,crash", "--pid=${Process.myPid()}")
+            val cmd = mutableListOf("logcat", "-v", "epoch", "-v", "usec", "-b", "main,system,crash", "--pid=${Process.myPid()}")
             val since = lastLineTimeMs
             if (since > 0) cmd += listOf("-T", String.format(Locale.ROOT, "%d.%03d", since / 1000, since % 1000))
             try {

@@ -12,6 +12,12 @@ class LogcatLineTest {
         assertEquals(LogRecord(1796734556123, 1234, 1240, 'I', "DoorBellus", "Registered for 300 s"), r)
     }
 
+    @Test fun `parses microseconds`() {
+        val r = parseLogcatLine("1796734556.123456  1234  1240 I DoorBellus: x")!!
+        assertEquals(1796734556123, r.timeMs)
+        assertEquals(456, r.micros)
+    }
+
     @Test fun `keeps colons inside the message and trims the padded tag`() {
         val r = parseLogcatLine("1796734556.5 10 11 D PJSIP   : 12:00:01.000 pjsua_call.c  Call 0: state=CONFIRMED")!!
         assertEquals("PJSIP", r.tag)
@@ -36,6 +42,12 @@ class LineMergerTest {
         assertEquals("INVITE sip:8001@pbx SIP/2.0\nVia: SIP/2.0/UDP x", done.message)
         assertEquals("next", m.flush()!!.message)
         assertNull(m.flush())
+    }
+
+    @Test fun `does not join two entries of the same millisecond`() {
+        val m = LineMerger()
+        m.add(LogRecord(1000, 1, 2, 'I', "DoorBellus", "Filler video", micros = 100))
+        assertEquals("Filler video", m.add(LogRecord(1000, 1, 2, 'I', "DoorBellus", "PJSIP started", micros = 350))!!.message)
     }
 
     @Test fun `does not join lines of another thread or tag at the same time`() {
@@ -128,7 +140,7 @@ class JsonLineTest {
         val r = LogRecord(1796734556123, 10, 11, 'W', "DoorBellus", "line \"1\"\nline\t2")
         val net = NetworkSnapshot("vpn,wifi", vpn = true, validated = true, wifiRssi = -61, wifiMhz = 5180, wifiLinkMbps = 864)
         assertEquals(
-            """{"_time":"2026-12-08T12:55:56.123Z","_msg":"line \"1\"\nline\t2","level":"warn","tag":"DoorBellus",""" +
+            """{"_time":"2026-12-08T12:55:56.123000Z","_msg":"line \"1\"\nline\t2","level":"warn","tag":"DoorBellus",""" +
                 """"pid":10,"tid":11,"app":"io.github.isatten.doorbellus.debug","device":"Google Pixel",""" +
                 """"version":"0.1.0-debug","call":"call-1","net":"vpn,wifi","vpn":true,"validated":true,""" +
                 """"wifi_rssi":-61,"wifi_mhz":5180,"wifi_mbps":864}""",
