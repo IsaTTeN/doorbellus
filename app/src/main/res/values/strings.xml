@@ -47,6 +47,8 @@
     <string name="decline">Decline</string>
     <string name="hang_up">Hang up</string>
     <string name="open_door">Open door</string>
+    <string name="hold_to_open">Hold to open the door</string>
+    <string name="door_opened">Door opened</string>
     <string name="answered_elsewhere">Answered on another phone</string>
     <string name="missed">Missed call</string>
     <string name="call_ended">Call ended</string>

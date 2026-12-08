@@ -4,8 +4,6 @@ import android.view.Surface
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -43,10 +41,49 @@ import io.github.isatten.doorbellus.sip.VideoSize
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.SipVideo
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Green = Color(0xFF2E7D32)
 private val Red = Color(0xFFC62828)
+
+/** A 72 dp round button plus 8 dp around it for the door button's ring. */
+private val BUTTON_SLOT = 88.dp
 
 /**
  * Incoming / active doorbell call, hybrid video: RTSP while ringing (the door station
@@ -134,16 +171,12 @@ fun CallScreen(
 
                 // Same places as while ringing, so nothing moves: hang up where "decline"
                 // was, open the door where "answer" was.
-                is CallState.Active -> Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
-                    RoundButton(
-                        stringResource(R.string.open_door), R.drawable.ic_lock_open, Brand.Yellow, onOpenDoor,
-                        contentColor = Brand.Night, enabled = config.dtmfCode.isNotBlank(),
-                    )
-                }
+                is CallState.Active -> DoorControls(
+                    callId = call.id,
+                    hasCode = config.dtmfCode.isNotBlank(),
+                    onHangUp = onHangUp,
+                    onOpenDoor = onOpenDoor,
+                )
 
                 else -> Unit
             }
@@ -158,6 +191,144 @@ fun CallScreen(
     }
 }
 
+/**
+ * Hang up and "Open door" (#32), plus a line above them for "Hold to open the door" and
+ * "Door opened". The door button has to be held for [DOOR_HOLD_MS] while a ring fills up
+ * around it: a tap by mistake must never open the front door.
+ */
+@Composable
+private fun DoorControls(callId: Long, hasCode: Boolean, onHangUp: () -> Unit, onOpenDoor: () -> Unit) {
+    val answeredAt = remember(callId) { SystemClock.elapsedRealtime() }
+    var sentAt by remember(callId) { mutableStateOf<Long?>(null) }
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val phase = doorButtonPhase(hasCode, now - answeredAt, sentAt?.let { now - it })
+    // The phase depends on time only while guarding or resting: tick until it settles.
+    LaunchedEffect(phase) {
+        while (phase == DoorButtonPhase.ANSWER_GUARD || phase == DoorButtonPhase.SENT) {
+            delay(100)
+            now = SystemClock.elapsedRealtime()
+        }
+    }
+    var hints by remember { mutableIntStateOf(0) }
+    var hintShown by remember { mutableStateOf(false) }
+    LaunchedEffect(hints) {
+        if (hints == 0) return@LaunchedEffect
+        hintShown = true
+        delay(DOOR_HINT_MS)
+        hintShown = false
+    }
+
+    val message = when {
+        phase == DoorButtonPhase.SENT -> stringResource(R.string.door_opened)
+        hintShown -> stringResource(R.string.hold_to_open)
+        else -> ""
+    }
+    Text(
+        message,
+        color = Color.White,
+        maxLines = 1,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // Same places as while ringing, so nothing moves: hang up where "decline" was,
+        // open the door where "answer" was.
+        RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
+        HoldToOpenButton(
+            phase = phase,
+            onHint = { hintShown = false; hints++ },
+            onOpen = {
+                val t = SystemClock.elapsedRealtime()
+                hintShown = false
+                sentAt = t
+                now = t
+                onOpenDoor()
+            },
+        )
+    }
+}
+
+/** "Open door": hold it while the ring fills up; releasing early cancels and shows the hint. */
+@Composable
+private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen: () -> Unit) {
+    val label = stringResource(R.string.open_door)
+    val ready = phase == DoorButtonPhase.READY
+    val progress = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(phase) { if (!ready) progress.snapTo(0f) }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(BUTTON_SLOT), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 5.dp.toPx()
+                val inset = stroke / 2
+                val arcSize = Size(size.width - stroke, size.height - stroke)
+                val topLeft = Offset(inset, inset)
+                if (ready) drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+                drawArc(
+                    Brand.Yellow, -90f, 360f * progress.value, false, topLeft, arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = Brand.Yellow,
+                contentColor = Brand.Night,
+                modifier = Modifier
+                    .size(72.dp)
+                    .alpha(if (ready) 1f else 0.38f)
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        role = Role.Button
+                        if (ready) {
+                            // TalkBack: double tap and hold opens; a double tap only explains.
+                            onLongClick(label) { onOpen(); true }
+                            onClick { onHint(); true }
+                        } else {
+                            disabled()
+                        }
+                    }
+                    .pointerInput(phase) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            if (!ready) {
+                                waitForUpOrCancellation()
+                                return@awaitEachGesture
+                            }
+                            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            val hold = scope.launch {
+                                progress.snapTo(0f)
+                                progress.animateTo(1f, tween(DOOR_HOLD_MS.toInt(), easing = LinearEasing))
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                onOpen()
+                            }
+                            waitForUpOrCancellation()
+                            if (hold.isActive) {
+                                hold.cancel()
+                                onHint()
+                                scope.launch { progress.animateTo(0f, tween(200)) }
+                            }
+                        }
+                    },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_lock_open), contentDescription = null, modifier = Modifier.size(32.dp))
+                }
+            }
+        }
+        Text(
+            label,
+            color = Color.White,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
 /** Phone-style call button: a round icon with its label underneath, on one line. */
 @Composable
 private fun RoundButton(
@@ -169,13 +340,15 @@ private fun RoundButton(
     enabled: Boolean = true,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledIconButton(
-            onClick = onClick,
-            enabled = enabled,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = contentColor),
-            modifier = Modifier.size(72.dp),
-        ) { Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(32.dp)) }
-        Spacer(Modifier.height(8.dp))
+        // Same slot as the door button and its ring, so the buttons line up.
+        Box(Modifier.size(BUTTON_SLOT), contentAlignment = Alignment.Center) {
+            FilledIconButton(
+                onClick = onClick,
+                enabled = enabled,
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = contentColor),
+                modifier = Modifier.size(72.dp),
+            ) { Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(32.dp)) }
+        }
         Text(
             label,
             color = Color.White,

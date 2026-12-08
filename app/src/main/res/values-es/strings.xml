@@ -46,6 +46,8 @@
     <string name="decline">Rechazar</string>
     <string name="hang_up">Colgar</string>
     <string name="open_door">Abrir puerta</string>
+    <string name="hold_to_open">Mantén pulsado para abrir la puerta</string>
+    <string name="door_opened">Puerta abierta</string>
     <string name="answered_elsewhere">Contestado en otro teléfono</string>
     <string name="missed">Llamada perdida</string>
     <string name="call_ended">Llamada terminada</string>
