@@ -4,6 +4,8 @@
     <string name="section_camera">Vídeo del portero (RTSP)</string>
     <string name="camera_help">Para ver al portero mientras suena y en «Ver en directo». No es tu extensión SIP. Crea en la web del portero un usuario solo para ver vídeo; no uses el admin.</string>
     <string name="section_sip">Línea telefónica (SIP)</string>
+    <string name="sip_enabled">Conectar al servidor SIP</string>
+    <string name="sip_enabled_help">Desactívalo para dejar de recibir llamadas del portero en este móvil. Los ajustes se conservan.</string>
     <string name="section_door">Puerta</string>
     <string name="doorbell_address">Dirección del portero (IP)</string>
     <string name="doorbell_user">Usuario del portero</string>
@@ -22,6 +24,7 @@
     <string name="reg_ok">Listo: el portero sonará aquí</string>
     <string name="reg_progress">Conectando con el servidor SIP…</string>
     <string name="reg_none">Línea SIP sin configurar</string>
+    <string name="reg_off">Línea SIP desactivada</string>
     <string name="reg_failed">Fallo al registrar en SIP: %1$s</string>
     <string name="background_ok">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</string>
     <string name="issue_local_network">DoorBellus no puede llegar a tu red de casa (centralita y portero): permite el acceso a dispositivos cercanos.</string>

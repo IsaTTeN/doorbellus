@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +73,17 @@ class DoorbellSettingsTest {
     private fun save(c: DoorbellConfig) = runBlocking { settings.save(c) }
 
     @Test fun `nothing saved gives the empty config`() = assertEquals(DoorbellConfig(), load())
+
+    @Test fun `switched off sip line is saved and read back`() {
+        save(full.copy(sipEnabled = false))
+        reopen()
+        assertEquals(full.copy(sipEnabled = false), load())
+    }
+
+    @Test fun `settings saved before the switch existed keep the line on`() {
+        runBlocking { store.edit { it[stringPreferencesKey("sip_user")] = "9002" } }
+        assertTrue(load().sipEnabled)
+    }
 
     @Test fun `saved config is read back`() {
         save(full)
@@ -160,7 +172,7 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("dtmf_code")] = "d"
             }
         }
-        assertEquals(DoorbellConfig("h", "u", "p", true, true, "s", "su", "sp", "d"), load())
+        assertEquals(DoorbellConfig("h", "u", "p", true, true, true, "s", "su", "sp", "d"), load())
     }
 
     @Test fun `missing keys fall back to defaults`() {
