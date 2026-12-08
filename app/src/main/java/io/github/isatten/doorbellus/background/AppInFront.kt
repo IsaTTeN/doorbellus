@@ -7,11 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The call the user opened the call screen for from its notification (View), to watch the door. */
-internal object ViewedCall {
-    val id = MutableStateFlow<Long?>(null)
-}
-
 /**
  * Whether one of the app's screens is in front (started), for the service to ring from
  * the app instead of a heads-up over the call screen. Counts started activities: going

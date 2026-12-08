@@ -42,9 +42,7 @@ import kotlinx.coroutines.launch
 class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: CallNotifications
-    private lateinit var appRinger: AppRinger
     private var types = 0
-
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -53,7 +51,6 @@ class CallService : Service() {
         running = true
         val app = application as DoorBellusApp
         notifications = CallNotifications(this).apply { createChannels() }
-        appRinger = AppRinger(this)
         setForeground(app.engine.registration.value, CallAlert.Quiet)
         Log.i(TAG, "Background service started")
 
@@ -68,9 +65,8 @@ class CallService : Service() {
         val alerts = combine(app.engine.call, app.settings.config) { call, config -> callAlert(call, config.doorbells) }
             .distinctUntilChanged()
         val keyguard = getSystemService(KeyguardManager::class.java)
-        val ringings = combine(alerts, AppInFront.inFront, ViewedCall.id) { alert, inFront, viewedId ->
-            val viewed = alert is CallAlert.Ring && alert.callId == viewedId
-            alert to ringing(alert, inFront, viewed, locked = keyguard.isKeyguardLocked)
+        val ringings = combine(alerts, AppInFront.inFront) { alert, inFront ->
+            alert to ringing(alert, inFront, locked = keyguard.isKeyguardLocked)
         }
             .distinctUntilChanged()
         scope.launch { ringings.collectLatest { (alert, ringing) -> onAlert(alert, ringing) } }
@@ -88,7 +84,7 @@ class CallService : Service() {
             combine(app.engine.registration, ringings, ::Pair)
                 .distinctUntilChanged()
                 .collect { (registration, ringing) ->
-                    setForeground(registration, ringing.first, onScreen = ringing.second == Ringing.APP)
+                    setForeground(registration, ringing.first)
                 }
         }
         scope.launch {
@@ -105,7 +101,6 @@ class CallService : Service() {
         running = false
         scope.cancel()
         cancelKeepAlive(this)
-        appRinger.stop()
         notifications.cancelIncoming()
         Log.i(TAG, "Background service stopped")
         super.onDestroy()
@@ -113,32 +108,21 @@ class CallService : Service() {
 
     private fun onAlert(alert: CallAlert, ringing: Ringing) {
         Log.i(TAG, "Call alert: $alert, ringing: $ringing")
-        if (ringing != Ringing.APP) appRinger.stop()
         if (alert !is CallAlert.Ring) {
             notifications.cancelIncoming()
             return
         }
-        if (ringing == Ringing.APP) {
-            if (appRinger.start(notifications.callsChannel())) {
-                notifications.cancelIncoming()
-            } else {
-                // Better a heads-up over the call screen than a silent doorbell.
-                appRinger.stop()
-                notifications.showIncoming(alert.from, alert.callId)
-            }
-            return
-        }
-        notifications.showIncoming(alert.from, alert.callId, onScreen = ringing == Ringing.VIEWED)
+        notifications.showIncoming(alert.from, alert.callId, onScreen = ringing == Ringing.SCREEN)
     }
 
     /**
      * (Re)posts the service notification with the types for [alert]. If Android refuses them
      * (the microphone needs the app visible), it tries without the microphone, then waiting only.
      */
-    private fun setForeground(registration: RegistrationState, alert: CallAlert, onScreen: Boolean = false) {
+    private fun setForeground(registration: RegistrationState, alert: CallAlert) {
         val micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        val notification = notifications.waiting(registration, alert, onScreen)
+        val notification = notifications.waiting(registration, alert)
         val choices = listOf(
             serviceTypes(alert, micGranted),
             serviceTypes(alert, micGranted = false),
