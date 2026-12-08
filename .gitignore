@@ -33,3 +33,7 @@ secrets.properties
 Thumbs.db
 .vscode/
 .claude/settings.local.json
+
+# Python (tools/asterisk-logs)
+__pycache__/
+*.pyc
