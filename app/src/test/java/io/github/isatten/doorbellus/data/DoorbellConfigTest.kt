@@ -29,42 +29,38 @@ class DoorbellConfigTest {
 
     @Test fun `new config is empty`() {
         val c = DoorbellConfig()
-        assertEquals("", c.host)
-        assertEquals("", c.username)
-        assertEquals("", c.password)
-        assertFalse(c.highQuality)
-        assertFalse(c.listen)
+        assertEquals(emptyList<Doorbell>(), c.doorbells)
+        assertEquals(Doorbell(), c.doorbell)
         assertTrue(c.sipEnabled)
         assertEquals("", c.sipServer)
         assertEquals("", c.sipUser)
         assertEquals("", c.sipPassword)
-        assertEquals("", c.dtmfCode)
-        assertFalse(c.isCameraComplete)
+        assertFalse(c.doorbell.isCameraComplete)
         assertNull(c.sipAccount())
     }
 
     // ---- isCameraComplete ----------------------------------------------------
 
     @Test fun `camera needs host and user`() =
-        assertTrue(DoorbellConfig(host = "192.0.2.10", username = "admin").isCameraComplete)
+        assertTrue(Doorbell(host = "192.0.2.10", username = "admin").isCameraComplete)
 
     @Test fun `camera password may be empty`() =
-        assertTrue(DoorbellConfig(host = "192.0.2.10", username = "admin", password = "").isCameraComplete)
+        assertTrue(Doorbell(host = "192.0.2.10", username = "admin", password = "").isCameraComplete)
 
     @Test fun `camera without host is incomplete`() =
-        assertFalse(DoorbellConfig(username = "admin", password = "x").isCameraComplete)
+        assertFalse(Doorbell(username = "admin", password = "x").isCameraComplete)
 
     @Test fun `camera without user is incomplete`() =
-        assertFalse(DoorbellConfig(host = "192.0.2.10", password = "x").isCameraComplete)
+        assertFalse(Doorbell(host = "192.0.2.10", password = "x").isCameraComplete)
 
     @Test fun `blank host counts as missing`() =
-        assertFalse(DoorbellConfig(host = "   ", username = "admin").isCameraComplete)
+        assertFalse(Doorbell(host = "   ", username = "admin").isCameraComplete)
 
     @Test fun `blank user counts as missing`() =
-        assertFalse(DoorbellConfig(host = "192.0.2.10", username = "\t ").isCameraComplete)
+        assertFalse(Doorbell(host = "192.0.2.10", username = "\t ").isCameraComplete)
 
     @Test fun `camera does not depend on sip settings`() =
-        assertFalse(sip.isCameraComplete)
+        assertFalse(sip.doorbell.isCameraComplete)
 
     // ---- sipAccount ----------------------------------------------------------
 
@@ -163,5 +159,5 @@ class DoorbellConfigTest {
     @Test fun `blank user means no account`() = assertNull(sip.copy(sipUser = " ").sipAccount())
 
     @Test fun `sip account does not depend on camera settings`() =
-        assertEquals(sip.sipAccount(), sip.copy(host = "192.0.2.10", username = "admin", password = "x").sipAccount())
+        assertEquals(sip.sipAccount(), sip.withDoorbell(Doorbell(host = "192.0.2.10", username = "admin", password = "x")).sipAccount())
 }

@@ -45,6 +45,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.data.DOORBELL_NAME_MAX
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 
 /**
@@ -74,6 +76,10 @@ fun SettingsScreen(
         c = new
         onChange(new, true)
     }
+    // The doorbell's fields edit the first doorbell for now; a list comes next (#17).
+    val d = c.doorbell
+    fun typeDoorbell(new: Doorbell) = type(c.withDoorbell(new))
+    fun pickDoorbell(new: Doorbell) = pick(c.withDoorbell(new))
 
     Column(
         modifier = modifier
@@ -91,11 +97,11 @@ fun SettingsScreen(
 
         Section(stringResource(R.string.section_camera))
         Help(stringResource(R.string.camera_help))
-        Field(stringResource(R.string.doorbell_address), c.host, KeyboardType.Uri) { type(c.copy(host = it)) }
-        Field(stringResource(R.string.doorbell_user), c.username) { type(c.copy(username = it)) }
-        Field(stringResource(R.string.doorbell_password), c.password, password = true) { type(c.copy(password = it)) }
-        SwitchRow(stringResource(R.string.high_quality), c.highQuality) { pick(c.copy(highQuality = it)) }
-        SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { pick(c.copy(listen = it)) }
+        Field(stringResource(R.string.doorbell_address), d.host, KeyboardType.Uri) { typeDoorbell(d.copy(host = it)) }
+        Field(stringResource(R.string.doorbell_user), d.username) { typeDoorbell(d.copy(username = it)) }
+        Field(stringResource(R.string.doorbell_password), d.password, password = true) { typeDoorbell(d.copy(password = it)) }
+        SwitchRow(stringResource(R.string.high_quality), d.highQuality) { pickDoorbell(d.copy(highQuality = it)) }
+        SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) { pickDoorbell(d.copy(listen = it)) }
 
         Section(stringResource(R.string.section_sip))
         SwitchRow(stringResource(R.string.sip_enabled), c.sipEnabled, stringResource(R.string.sip_enabled_help)) {
@@ -109,7 +115,7 @@ fun SettingsScreen(
         Field(stringResource(R.string.password), c.sipPassword, password = true) { type(c.copy(sipPassword = it)) }
 
         Section(stringResource(R.string.section_call_notification))
-        Field(stringResource(R.string.doorbell_name), c.doorbellName) { type(c.copy(doorbellName = it)) }
+        Field(stringResource(R.string.doorbell_name), d.name) { typeDoorbell(d.copy(name = it.take(DOORBELL_NAME_MAX))) }
         Help(stringResource(R.string.doorbell_name_help))
         SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
             pick(c.copy(videoCallIcon = it))
@@ -118,8 +124,8 @@ fun SettingsScreen(
         ColorChoice(stringResource(R.string.decline_color), c.declineColor) { pick(c.copy(declineColor = it)) }
 
         Section(stringResource(R.string.section_door))
-        Field(stringResource(R.string.dtmf_code), c.dtmfCode, KeyboardType.Phone, password = true) {
-            type(c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' }))
+        Field(stringResource(R.string.dtmf_code), d.dtmfCode, KeyboardType.Phone, password = true) {
+            typeDoorbell(d.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' }))
         }
 
         Section(stringResource(R.string.section_logs))

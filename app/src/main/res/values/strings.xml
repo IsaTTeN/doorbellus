@@ -10,6 +10,7 @@
     <string name="sip_enabled_help">Turn off to stop receiving doorbell calls on this phone. Your settings are kept.</string>
     <string name="section_door">Door</string>
     <string name="section_call_notification">Call notification</string>
+    <string name="default_doorbell_name">Doorbell</string>
     <string name="doorbell_name">Doorbell name</string>
     <string name="doorbell_name_help">Shown as the caller. Empty: the name the PBX sends.</string>
     <string name="video_call_icon">Answer with a camera icon</string>

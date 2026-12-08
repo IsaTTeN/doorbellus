@@ -33,7 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
 import io.github.isatten.doorbellus.ui.theme.Brand
@@ -94,7 +94,7 @@ private val BUTTON_SLOT = 88.dp
 @Composable
 fun CallScreen(
     call: CallState,
-    config: DoorbellConfig,
+    doorbell: Doorbell,
     sipVideoSize: VideoSize?,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onVideoRendered: () -> Unit,
@@ -145,10 +145,10 @@ fun CallScreen(
                 )
             }
             val sipVideoShown = call is CallState.Active && sipVideoSize != null
-            if (call !is CallState.Ended && config.isCameraComplete && !sipVideoShown) {
+            if (call !is CallState.Ended && doorbell.isCameraComplete && !sipVideoShown) {
                 RtspVideo(
-                    url = config.rtspUrl(),
-                    listen = config.listen && call is CallState.Incoming,
+                    url = doorbell.rtspUrl(),
+                    listen = doorbell.listen && call is CallState.Incoming,
                     onStatus = {},
                     modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
                 )
@@ -173,7 +173,7 @@ fun CallScreen(
                 // was, open the door where "answer" was.
                 is CallState.Active -> DoorControls(
                     callId = call.id,
-                    hasCode = config.dtmfCode.isNotBlank(),
+                    hasCode = doorbell.dtmfCode.isNotBlank(),
                     onHangUp = onHangUp,
                     onOpenDoor = onOpenDoor,
                 )

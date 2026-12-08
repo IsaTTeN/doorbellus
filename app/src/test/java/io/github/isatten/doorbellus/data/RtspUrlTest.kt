@@ -2,14 +2,16 @@ package io.github.isatten.doorbellus.data
 
 import android.net.Uri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** [DoorbellConfig.rtspUrl] uses android.net.Uri to encode the credentials: runs on Robolectric. */
+/** [Doorbell.rtspUrl] uses android.net.Uri to encode the credentials: runs on Robolectric. */
 @RunWith(RobolectricTestRunner::class)
 class RtspUrlTest {
-    private val camera = DoorbellConfig(host = "192.0.2.10", username = "admin", password = "secret")
+    private val camera = Doorbell(host = "192.0.2.10", username = "admin", password = "secret")
 
     @Test fun `sub stream by default`() = assertEquals(
         "rtsp://admin:secret@192.0.2.10:554/cam/realmonitor?channel=1&subtype=1",
@@ -73,5 +75,36 @@ class RtspUrlTest {
         val (u, p) = uri.encodedUserInfo!!.split(":", limit = 2).map { Uri.decode(it) }
         assertEquals(user, u)
         assertEquals(pass, p)
+    }
+    // ---- custom template ------------------------------------------------------
+
+    private val custom = camera.copy(
+        rtspPreset = RtspPreset.CUSTOM,
+        rtspMain = "rtsp://{user}:{pass}@{host}:8554/stream1",
+        rtspSub = "rtsp://{user}:{pass}@{host}:8554/stream2",
+    )
+
+    @Test fun `custom template uses its sub stream by default`() =
+        assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream2", custom.rtspUrl())
+
+    @Test fun `custom template uses its main stream in high quality`() =
+        assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream1", custom.copy(highQuality = true).rtspUrl())
+
+    @Test fun `custom template without a sub stream always uses the main one`() =
+        assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream1", custom.copy(rtspSub = " ").rtspUrl())
+
+    @Test fun `custom template encodes the credentials and trims the host`() = assertEquals(
+        "rtsp://us%3Aer:p%40ss%2F%7Bhost%7D@door.lan:8554/stream2",
+        custom.copy(username = "us:er", password = "p@ss/{host}", host = " door.lan ").rtspUrl(),
+    )
+
+    @Test fun `custom template may hold everything itself`() = assertEquals(
+        "rtsp://viewer:pw@cam.lan/live",
+        custom.copy(rtspMain = " rtsp://viewer:pw@cam.lan/live ", rtspSub = "").rtspUrl(),
+    )
+
+    @Test fun `custom camera is complete with a main template, no host or user needed`() {
+        assertTrue(Doorbell(rtspPreset = RtspPreset.CUSTOM, rtspMain = "rtsp://cam.lan/live").isCameraComplete)
+        assertFalse(Doorbell(rtspPreset = RtspPreset.CUSTOM, host = "h", username = "u").isCameraComplete)
     }
 }

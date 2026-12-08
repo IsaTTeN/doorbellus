@@ -1,6 +1,7 @@
 package io.github.isatten.doorbellus
 
 import android.view.Surface
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
@@ -47,7 +48,7 @@ class FollowSipSettingsTest {
         assertEquals(listOf(account), follow(sip))
 
     @Test fun `incomplete sip settings stop the engine`() =
-        assertEquals(listOf(null), follow(DoorbellConfig(host = "192.0.2.10", username = "admin")))
+        assertEquals(listOf(null), follow(DoorbellConfig(doorbells = listOf(Doorbell(host = "192.0.2.10", username = "admin")))))
 
     @Test fun `follows changes of the sip account`() = assertEquals(
         listOf(account, account.copy(port = 5070), null, account),
@@ -63,8 +64,8 @@ class FollowSipSettingsTest {
         listOf(account),
         follow(
             sip,
-            sip.copy(host = "192.0.2.10", username = "admin", password = "x"),
-            sip.copy(highQuality = true, listen = true, dtmfCode = "1,2"),
+            sip.withDoorbell(Doorbell(id = "1", host = "192.0.2.10", username = "admin", password = "x")),
+            sip.withDoorbell(Doorbell(id = "1", highQuality = true, listen = true, dtmfCode = "1,2")),
         ),
     )
 
@@ -81,7 +82,7 @@ class FollowSipSettingsTest {
         assertEquals(listOf(account), follow(sip, sip.copy(sipServer = "pbx.example:5060")))
 
     @Test fun `still no account does not stop twice`() =
-        assertEquals(listOf(null), follow(DoorbellConfig(), DoorbellConfig(host = "192.0.2.10")))
+        assertEquals(listOf(null), follow(DoorbellConfig(), DoorbellConfig(doorbells = listOf(Doorbell(host = "192.0.2.10")))))
 
     @Test fun `no settings at all does nothing`() = assertEquals(emptyList<SipAccount?>(), follow())
 }

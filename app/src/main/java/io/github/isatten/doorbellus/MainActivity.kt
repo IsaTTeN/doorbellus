@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
 
                 val cfg = config ?: return@DoorBellusTheme
                 when (screen) {
-                    Screen.Live -> LiveScreen(cfg, onClose = { screen = Screen.Home })
+                    Screen.Live -> LiveScreen(cfg.doorbell, onClose = { screen = Screen.Home })
 
                     else -> Scaffold(Modifier.fillMaxSize()) { padding ->
                         if (screen == Screen.Settings) {
@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
                                 sipOff = !cfg.sipEnabled,
                                 issues = if (shouldRunService(cfg)) issues else emptyList(),
                                 onFix = ::fix,
-                                canWatch = cfg.isCameraComplete,
+                                canWatch = cfg.doorbell.isCameraComplete,
                                 onWatch = { screen = Screen.Live },
                                 onSettings = { screen = Screen.Settings },
                                 modifier = Modifier.padding(padding),
