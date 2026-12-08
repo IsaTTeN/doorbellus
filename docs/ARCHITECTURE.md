@@ -103,15 +103,15 @@ Implementado (diciembre 2026, paquete `background`):
 - **Una sola interfaz por llamada** (`Ringing` en `BackgroundRules.kt`):
   - Ninguna pantalla de la app delante: notificación de llamada que suena (emergente
     con el móvil desbloqueado, pantalla completa con el móvil bloqueado).
-  - Una pantalla de la app delante y móvil desbloqueado: solo la pantalla de llamada.
-    La notificación que sonaba se retira (si no, su ventana emergente la tapa), la
-    llamada queda en la del servicio, silenciosa, y suena la propia app (`AppRinger`,
-    con el tono, la vibración y el No molestar del canal).
-  - Bloqueado, con la pantalla de llamada encima: sigue sonando la notificación (sin
-    relevo, que reiniciaría el tono).
-  - Abierta desde la notificación ("Ver" o un toque): pantalla de llamada en silencio,
-    para mirar la puerta; solo se oye el portero si "Escuchar" está activado.
-  - Al salir de la pantalla de llamada mientras suena, vuelve la notificación.
+  - Una pantalla de la app delante y móvil desbloqueado (la app ya estaba abierta, o se
+    pulsó "Ver"): la pantalla de llamada, y debajo la misma notificación pasada al canal
+    `calls_on_screen` (mismo tono, sin ventana emergente que la tape). Se actualiza, no se
+    sustituye: el tono insistente sigue sin reiniciarse (#39).
+  - Bloqueado, con la pantalla de llamada encima: sigue sonando la notificación.
+  - Siempre suena la notificación, nunca la app: mientras suena una llamada de Telecom,
+    Android se queda los botones de volumen y solo silencia sonidos de notificación; un
+    tono propio de la app (el antiguo `AppRinger`) no se podía callar con ellos (#47).
+  - Al salir de la pantalla de llamada mientras suena, vuelve la ventana emergente.
 - **Experimento, retirado: "Siempre a pantalla completa".** Con el móvil desbloqueado
   y otra app delante, Android convierte la pantalla completa en notificación emergente,
   por diseño. Se probó (diciembre 2026, Pixel con Android 17) que el servicio abra

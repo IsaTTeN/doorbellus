@@ -49,35 +49,27 @@ internal enum class Ringing {
     NOTIFICATION,
 
     /**
-     * The call screen alone, with the app's own ringtone: one of the app's screens is in
-     * front (the app opens the call screen) and a heads-up would only cover it. The ringing
-     * call stays in the shade as the service's own silent notification.
+     * The call screen in front, unlocked: the app was open when the call came, or the user
+     * tapped View (#39). The ringing notification moves to a channel without heads-up, which
+     * would only cover the call screen, and keeps ringing under it. The system plays the
+     * ringtone, so the volume buttons silence it (#47): while a Telecom call rings, Android
+     * keeps those buttons to itself and silences notification sounds, never the app's own.
      */
-    APP,
-
-    /**
-     * The call screen, opened with View on the notification (#39): the notification keeps
-     * ringing under it without a heads-up, so the ringtone neither stops nor restarts, and
-     * the volume buttons silence it as over the lock screen.
-     */
-    VIEWED,
+    SCREEN,
 }
 
 /**
- * The call screen rings the same however it was opened (#39): the user stops the ringtone
- * by answering, declining, or with a volume button; the door's sound plays along with it if
- * "listen" is on.
+ * The call rings the same however its screen was opened (#39, #47): always through the
+ * notification, until the user answers, declines, or silences it with a volume button; the
+ * door's sound plays along with it if "listen" is on.
  *
- * @param viewed the user opened the call screen for this call from its notification (View),
- *   to see who is at the door. Handing the ringtone over to the app would restart it.
  * @param locked over the lock screen the notification shows no heads-up: it keeps ringing
- *   under the call screen, for the same reason.
+ *   as it is under the call screen.
  */
-internal fun ringing(alert: CallAlert, appInFront: Boolean, viewed: Boolean = false, locked: Boolean = false): Ringing = when {
+internal fun ringing(alert: CallAlert, appInFront: Boolean, locked: Boolean = false): Ringing = when {
     alert !is CallAlert.Ring -> Ringing.NONE
     !appInFront || locked -> Ringing.NOTIFICATION
-    viewed -> Ringing.VIEWED
-    else -> Ringing.APP
+    else -> Ringing.SCREEN
 }
 
 /** How the call notification looks, from the settings. */

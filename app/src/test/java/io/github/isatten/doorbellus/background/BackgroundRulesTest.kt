@@ -33,20 +33,14 @@ class BackgroundRulesTest {
     @Test fun `a ringing call rings through the notification while the app is not in front`() =
         assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false))
 
-    @Test fun `a ringing call rings from the app, with no heads-up, while the app is in front`() =
-        assertEquals(Ringing.APP, ringing(CallAlert.Ring("Door", 7), appInFront = true))
-
-    @Test fun `a call screen opened with View keeps the notification ringing under it`() =
-        assertEquals(Ringing.VIEWED, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true))
-
-    @Test fun `over the lock screen a viewed call rings as any call screen there`() =
-        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true, locked = true))
+    @Test fun `with the call screen in front, the notification rings under it without heads-up`() =
+        assertEquals(Ringing.SCREEN, ringing(CallAlert.Ring("Door", 7), appInFront = true))
 
     @Test fun `over the lock screen the notification keeps ringing under the call screen`() =
         assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, locked = true))
 
-    @Test fun `a call viewed and left rings through the notification again`() =
-        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false, viewed = true))
+    @Test fun `a call screen left for another app rings with its heads-up again`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false, locked = false))
 
     @Test fun `nothing rings without a ringing call`() {
         listOf(true, false).forEach { inFront ->

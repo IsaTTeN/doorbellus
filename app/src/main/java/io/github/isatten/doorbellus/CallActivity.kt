@@ -11,7 +11,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import io.github.isatten.doorbellus.background.ViewedCall
 import io.github.isatten.doorbellus.background.callScreenDone
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
@@ -86,16 +85,9 @@ class CallActivity : ComponentActivity() {
 
     /**
      * "Answer" on the call notification opens this screen and answers that call (once).
-     * "View" (or a tap on the notification) opens it to watch the door: the notification
-     * keeps ringing under it (#39).
+     * "View" (or a tap on the notification) only opens it: the call keeps ringing (#39).
      */
     private fun handle(intent: Intent?) {
-        // Opened from the notification (View, or Answer): the notification keeps ringing.
-        if (intent?.getBooleanExtra(EXTRA_VIEWED, false) == true || intent?.action == ACTION_ANSWER) {
-            // Only for the call still ringing: a stale notification must not mark the next one.
-            val id = intent.getLongExtra(EXTRA_CALL_ID, -1)
-            if (id >= 0 && id == app.engine.call.value.callId) ViewedCall.id.value = id
-        }
         if (intent?.action != ACTION_ANSWER) return
         pendingAnswer = intent.getLongExtra(EXTRA_CALL_ID, -1).takeIf { it >= 0 }
         setIntent(Intent(intent).setAction(Intent.ACTION_VIEW))
@@ -104,21 +96,16 @@ class CallActivity : ComponentActivity() {
     companion object {
         private const val ACTION_ANSWER = "io.github.isatten.doorbellus.ANSWER"
         private const val EXTRA_CALL_ID = "call_id"
-        private const val EXTRA_VIEWED = "viewed"
 
-        /**
-         * The call screen; with [answer], it also answers call [callId]; [viewed]: the user
-         * opened it from the call notification, to watch the door.
-         */
-        fun intent(context: Context, callId: Long? = null, answer: Boolean = false, viewed: Boolean = false): Intent =
+        /** The call screen; with [answer], it also answers call [callId]. */
+        fun intent(context: Context, callId: Long? = null, answer: Boolean = false): Intent =
             Intent(context, CallActivity::class.java)
                 .setAction(if (answer) ACTION_ANSWER else Intent.ACTION_VIEW)
                 .apply {
                     if (callId != null) {
                         putExtra(EXTRA_CALL_ID, callId)
-                        putExtra(EXTRA_VIEWED, viewed)
                         // Part of the PendingIntent's identity: one per call and action.
-                        val action = if (answer) "answer" else if (viewed) "view" else "show"
+                        val action = if (answer) "answer" else "show"
                         data = Uri.parse("doorbellus://call/$callId/$action")
                     }
                 }
