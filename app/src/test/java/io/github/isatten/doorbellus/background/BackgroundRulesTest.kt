@@ -12,10 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
-@Ignore("Skeleton: enable in step 1, once BackgroundRules.kt has no STUB left")
 class BackgroundRulesTest {
     @Test fun `ringing shows the call with the caller and its id`() =
         assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7)))

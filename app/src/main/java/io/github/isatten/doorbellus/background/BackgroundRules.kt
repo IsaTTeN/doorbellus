@@ -4,15 +4,12 @@ import android.content.pm.ServiceInfo
 import android.telecom.DisconnectCause
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.EndReason
 import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 
 /*
  * Pure decisions of the background service, kept apart from Android so they can be unit
  * tested on the JVM. CallService, CallActivity and the receivers call these.
- *
- * Skeleton: the bodies marked STUB(step 1) return fixed values that keep the app as it is
- * on main (the service never starts). Step 1 writes them and enables BackgroundRulesTest;
- * the service still stays off behind BACKGROUND_CALLS_ENABLED until the last step.
  */
 
 /** What the phone shows and holds for a call state. */
@@ -27,25 +24,38 @@ internal sealed interface CallAlert {
     data class InCall(val from: String, val callId: Long) : CallAlert
 }
 
-/** STUB(step 1): Incoming -> Ring, Active -> InCall, anything else -> Quiet. */
-internal fun callAlert(state: CallState): CallAlert = CallAlert.Quiet
+internal fun callAlert(state: CallState): CallAlert = when (state) {
+    is CallState.Incoming -> CallAlert.Ring(state.from, state.id)
+    is CallState.Active -> CallAlert.InCall(state.from, state.id)
+    is CallState.Ended, CallState.Idle -> CallAlert.Quiet
+}
 
 /**
- * Foreground service types: `specialUse` while waiting (Android 15+ does not let
- * `phoneCall` or `microphone` start at boot), plus `phoneCall` while a call rings or goes
- * on, plus `microphone` once answered if the permission is granted.
- *
- * STUB(step 1): always `specialUse`.
+ * Foreground service types. Waiting is `specialUse`: Android 15+ does not let `phoneCall`
+ * or `microphone` services start at boot. While a call rings or goes on, `phoneCall` is
+ * added (the call is registered with Telecom); once answered also `microphone`, so the
+ * other side still hears us if the call screen goes to the background, only when the
+ * microphone permission is granted, or Android refuses the start.
  */
-internal fun serviceTypes(alert: CallAlert, micGranted: Boolean): Int =
-    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+internal fun serviceTypes(alert: CallAlert, micGranted: Boolean): Int {
+    var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+    if (alert !is CallAlert.Quiet) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+    if (alert is CallAlert.InCall && micGranted) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    return types
+}
 
 /**
- * Why the call left Telecom (only LOCAL, REMOTE, MISSED and REJECTED are accepted).
- *
- * STUB(step 1): MISSED -> MISSED, ANSWERED_ELSEWHERE -> REMOTE, the rest -> LOCAL.
+ * Why the call left Telecom (only LOCAL, REMOTE, MISSED and REJECTED are accepted). The
+ * engine does not tell who hung up an answered call, nor a decline from a miss.
  */
-internal fun telecomDisconnectCause(state: CallState): Int = DisconnectCause.LOCAL
+internal fun telecomDisconnectCause(state: CallState): Int = when (state) {
+    is CallState.Ended -> when (state.reason) {
+        EndReason.MISSED -> DisconnectCause.MISSED
+        EndReason.ANSWERED_ELSEWHERE -> DisconnectCause.REMOTE
+        EndReason.HUNG_UP -> DisconnectCause.LOCAL
+    }
+    else -> DisconnectCause.LOCAL
+}
 
 /**
  * Master switch of background calls. It stays off until the last step lands, so `main` is
@@ -59,13 +69,9 @@ internal const val BACKGROUND_CALLS_ENABLED = false
 /**
  * The service runs only while background calls are on and there is a SIP account to keep
  * registered.
- *
- * STUB(step 1): `enabled && config.sipAccount() != null`. Step 1 writes and tests it, but
- * the service still does not start until [BACKGROUND_CALLS_ENABLED] is turned on.
  */
-@Suppress("UNUSED_PARAMETER")
 internal fun shouldRunService(config: DoorbellConfig, enabled: Boolean = BACKGROUND_CALLS_ENABLED): Boolean =
-    false
+    enabled && config.sipAccount() != null
 
 /** The call screen closes once the engine is idle again (the end was already shown). */
 internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle
@@ -84,12 +90,15 @@ enum class BackgroundIssue { LOCAL_NETWORK_OFF, NOTIFICATIONS_OFF, FULL_SCREEN_O
  * @param localNetworkAllowed Android 17+ blocks the home network (the PBX, the door station)
  *   to apps targeting it until the user allows "nearby devices / local network".
  * @param notificationsAllowed for the app and for the doorbell calls channel.
- *
- * STUB(step 1): one issue per `false`, in the enum's order.
  */
 internal fun backgroundIssues(
     localNetworkAllowed: Boolean,
     notificationsAllowed: Boolean,
     fullScreenAllowed: Boolean,
     batteryUnrestricted: Boolean,
-): List<BackgroundIssue> = emptyList()
+): List<BackgroundIssue> = buildList {
+    if (!localNetworkAllowed) add(BackgroundIssue.LOCAL_NETWORK_OFF)
+    if (!notificationsAllowed) add(BackgroundIssue.NOTIFICATIONS_OFF)
+    if (!fullScreenAllowed) add(BackgroundIssue.FULL_SCREEN_OFF)
+    if (!batteryUnrestricted) add(BackgroundIssue.BATTERY_OPTIMIZED)
+}
