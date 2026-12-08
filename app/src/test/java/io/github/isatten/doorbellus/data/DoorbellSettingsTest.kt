@@ -181,6 +181,18 @@ class DoorbellSettingsTest {
         assertEquals(DoorbellConfig("h", "u", "p", true, true, true, "s", "su", "sp", "d"), load())
     }
 
+    @Test fun `the removed button colour settings are forgotten on save`() {
+        runBlocking {
+            store.edit {
+                it[stringPreferencesKey("answer_color")] = "green"
+                it[stringPreferencesKey("decline_color")] = "red"
+            }
+        }
+        save(full)
+        val keys = runBlocking { store.data.first().asMap().keys.map { it.name } }
+        assertTrue("answer_color" !in keys && "decline_color" !in keys)
+    }
+
     @Test fun `missing keys fall back to defaults`() {
         runBlocking { store.edit { it[stringPreferencesKey("host")] = "door.lan" } }
         assertEquals(DoorbellConfig(host = "door.lan"), load())
