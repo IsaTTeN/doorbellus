@@ -11,7 +11,8 @@ import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
  * tested on the JVM. CallService, CallActivity and the receivers call these.
  *
  * Skeleton: the bodies marked STUB(step 1) return fixed values that keep the app as it is
- * on main (the service never starts). Step 1 writes them and enables BackgroundRulesTest.
+ * on main (the service never starts). Step 1 writes them and enables BackgroundRulesTest;
+ * the service still stays off behind BACKGROUND_CALLS_ENABLED until the last step.
  */
 
 /** What the phone shows and holds for a call state. */
@@ -47,11 +48,24 @@ internal fun serviceTypes(alert: CallAlert, micGranted: Boolean): Int =
 internal fun telecomDisconnectCause(state: CallState): Int = DisconnectCause.LOCAL
 
 /**
- * The service runs only while there is a SIP account to keep registered.
+ * Master switch of background calls. It stays off until the last step lands, so `main` is
+ * either as before or has the whole service, never half of it (a fixed notification that
+ * never rings, or a registration that expires in Doze).
  *
- * STUB(step 1): `config.sipAccount() != null`. Until then the service never starts.
+ * SWITCH(step 5): turn on in the last PR, once the service is complete.
  */
-internal fun shouldRunService(config: DoorbellConfig): Boolean = false
+internal const val BACKGROUND_CALLS_ENABLED = false
+
+/**
+ * The service runs only while background calls are on and there is a SIP account to keep
+ * registered.
+ *
+ * STUB(step 1): `enabled && config.sipAccount() != null`. Step 1 writes and tests it, but
+ * the service still does not start until [BACKGROUND_CALLS_ENABLED] is turned on.
+ */
+@Suppress("UNUSED_PARAMETER")
+internal fun shouldRunService(config: DoorbellConfig, enabled: Boolean = BACKGROUND_CALLS_ENABLED): Boolean =
+    false
 
 /** The call screen closes once the engine is idle again (the end was already shown). */
 internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle

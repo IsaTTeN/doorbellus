@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.isatten.doorbellus.background.BACKGROUND_CALLS_ENABLED
 import io.github.isatten.doorbellus.background.BackgroundIssue
 import io.github.isatten.doorbellus.background.CallNotifications
 import io.github.isatten.doorbellus.background.CallService
@@ -153,7 +154,10 @@ class MainActivity : ComponentActivity() {
     private fun runtimePermissions(): Array<String> = buildList {
         if (Build.VERSION.SDK_INT >= ANDROID_17) add(LOCAL_NETWORK)
         add(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        // Only background calls post notifications: no point asking while they are off.
+        if (BACKGROUND_CALLS_ENABLED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }.toTypedArray()
 
     /**

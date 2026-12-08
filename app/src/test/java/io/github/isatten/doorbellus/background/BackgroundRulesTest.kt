@@ -67,11 +67,14 @@ class BackgroundRulesTest {
     }
 
     @Test fun `the service runs only with a complete sip account`() {
-        assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002")))
-        assertFalse(shouldRunService(DoorbellConfig()))
-        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example")))
-        assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer")))
+        assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002"), enabled = true))
+        assertFalse(shouldRunService(DoorbellConfig(), enabled = true))
+        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example"), enabled = true))
+        assertFalse(shouldRunService(DoorbellConfig(host = "192.0.2.10", username = "viewer"), enabled = true))
     }
+
+    @Test fun `the service stays off while background calls are switched off`() =
+        assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002"), enabled = false))
 
     @Test fun `the call screen stays until the end was shown`() {
         assertFalse(callScreenDone(CallState.Incoming("Door")))
