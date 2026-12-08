@@ -63,7 +63,7 @@ class DoorbellListMigrationTest {
         DoorbellConfig(
             doorbells = listOf(migratedDoorbell),
             sipEnabled = false, sipServer = "pbx.example", sipUser = "9002", sipPassword = "s3cr3t",
-            answerColor = "green", videoCallIcon = true, remoteLogs = true, logServer = "logs.lan",
+            videoCallIcon = true, remoteLogs = true, logServer = "logs.lan",
         ),
         migrate(before()).toConfig(),
     )

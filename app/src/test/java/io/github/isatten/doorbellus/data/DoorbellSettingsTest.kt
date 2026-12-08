@@ -61,8 +61,6 @@ class DoorbellSettingsTest {
         sipServer = "pbx.example:5070",
         sipUser = "9002",
         sipPassword = "s3cr3t!",
-        answerColor = "green",
-        declineColor = "red",
         videoCallIcon = true,
         remoteLogs = true,
         logServer = "logs.lan",
@@ -251,8 +249,6 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("sip_server")] = "s"
                 it[stringPreferencesKey("sip_user")] = "su"
                 it[stringPreferencesKey("sip_password")] = "sp"
-                it[stringPreferencesKey("answer_color")] = "ac"
-                it[stringPreferencesKey("decline_color")] = "dc"
                 it[booleanPreferencesKey("video_call_icon")] = true
                 it[booleanPreferencesKey("remote_logs")] = true
                 it[stringPreferencesKey("log_server")] = "ls"
@@ -265,7 +261,7 @@ class DoorbellSettingsTest {
                     Doorbell(id = "b"),
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
-                answerColor = "ac", declineColor = "dc", videoCallIcon = true,
+                videoCallIcon = true,
                 remoteLogs = true, logServer = "ls",
             ),
             load(),
