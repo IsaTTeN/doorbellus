@@ -143,8 +143,9 @@ to line them up with the phone's (then `asterisk -rx "logger reload"`):
 dateformat=%F %T.%3q
 ```
 
-SIP messages only appear in `full.log` with the PJSIP logger on
-(`pjsip set logger on`, or `logger=on` style settings in your config).
+SIP messages only appear in `full.log` with the PJSIP logger on: `pjsip set logger
+on` from the Asterisk CLI, or `debug=yes` in the `[global]` section of `pjsip.conf`
+to keep it after a restart.
 
 ## Searching
 
