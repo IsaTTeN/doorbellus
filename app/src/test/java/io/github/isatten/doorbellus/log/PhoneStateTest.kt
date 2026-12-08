@@ -67,6 +67,23 @@ class CallTagTest {
     }
 }
 
+class UploadPaceTest {
+    @Test fun `often while the screen is on or in a call`() {
+        assertFalse(uploadDue(29_000, active = true, fullBatchWaiting = false, lastFailed = false))
+        assertTrue(uploadDue(30_000, active = true, fullBatchWaiting = false, lastFailed = false))
+    }
+
+    @Test fun `rarely while nobody looks`() {
+        assertFalse(uploadDue(10 * 60_000, active = false, fullBatchWaiting = false, lastFailed = false))
+        assertTrue(uploadDue(15 * 60_000, active = false, fullBatchWaiting = false, lastFailed = false))
+    }
+
+    @Test fun `a whole batch goes at once, but not to a server that just failed`() {
+        assertTrue(uploadDue(1_000, active = false, fullBatchWaiting = true, lastFailed = false))
+        assertFalse(uploadDue(1_000, active = false, fullBatchWaiting = true, lastFailed = true))
+    }
+}
+
 class RemoteLogsConfigTest {
     @Test fun `passes every secret the logs must hide`() {
         val c = DoorbellConfig(password = "cam", sipPassword = "sip", dtmfCode = "1,2,3", remoteLogs = true, logServer = "h")

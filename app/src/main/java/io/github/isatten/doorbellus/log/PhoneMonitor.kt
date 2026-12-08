@@ -29,6 +29,8 @@ import java.net.Inet4Address
 class PhoneMonitor(private val context: Context, private val onNetworkChange: () -> Unit) {
     @Volatile var network: NetworkSnapshot? = null
         private set
+    @Volatile var screenOn: Boolean = true
+        private set
 
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
@@ -140,6 +142,7 @@ class PhoneMonitor(private val context: Context, private val onNetworkChange: ()
     @Synchronized
     private fun logDevice(reason: String) {
         val now = device()
+        screenOn = now.screenOn
         if (now != lastDevice) Log.i(TAG, "Device ($reason): ${now.describe()}")
         lastDevice = now
     }

@@ -64,6 +64,18 @@ data class DeviceSnapshot(
             "standby bucket $standbyBucket"
 }
 
+/**
+ * Whether to upload now, checked every 30 s while the phone is awake. Often while
+ * someone is looking ([active]: screen on or a call going on), rarely otherwise, and
+ * whenever a whole batch is waiting, unless the server just failed (then the normal
+ * pace applies, so an unreachable server doesn't keep the radio busy).
+ */
+internal fun uploadDue(msSinceLastUpload: Long, active: Boolean, fullBatchWaiting: Boolean, lastFailed: Boolean): Boolean =
+    (fullBatchWaiting && !lastFailed) || msSinceLastUpload >= if (active) ACTIVE_UPLOAD_MS else IDLE_UPLOAD_MS
+
+internal const val ACTIVE_UPLOAD_MS = 30_000L
+internal const val IDLE_UPLOAD_MS = 15 * 60_000L
+
 /** Names of UsageStatsManager.STANDBY_BUCKET_* values. */
 internal fun standbyBucketName(bucket: Int): String = when (bucket) {
     5 -> "exempted"

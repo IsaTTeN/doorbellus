@@ -1,0 +1,24 @@
+# Sends Asterisk's log and call records to the DoorBellus log server.
+# Install: see docs/REMOTE-LOGS.md. Set the server in
+# /etc/default/doorbellus-asterisk-logs (LOG_SERVER=http://LOG-SERVER:9428).
+[Unit]
+Description=Send Asterisk logs to the DoorBellus log server
+After=network-online.target asterisk.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/default/doorbellus-asterisk-logs
+ExecStart=/usr/bin/python3 -I /usr/local/bin/doorbellus-asterisk-logs.py ${LOG_SERVER}
+Restart=always
+RestartSec=10
+StateDirectory=doorbellus-asterisk-logs
+# Reads the logs, writes only its own state.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadOnlyPaths=/var/log/asterisk
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

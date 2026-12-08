@@ -30,9 +30,13 @@ data class RemoteLogsConfig(
  * Reads the app's own logcat (`logcat --pid`): every `Log.*` line of the app, PJSIP,
  * ExoPlayer and the system's codecs, with no change to the code that logs. Each line
  * is redacted ([Redactor]), tagged with the network and the current call, and stored
- * in a [LogBuffer] in the app's files; an upload every [UPLOAD_EVERY_S] seconds, and
- * soon after each network change, sends what the server can take. Off by default;
- * nothing is read or kept while off.
+ * in a [LogBuffer] in the app's files, and uploaded when [uploadDue] says so.
+ * Off by default; nothing is read or kept while off.
+ *
+ * Battery: no wake locks and no alarms. Uploads happen only while the phone is awake
+ * anyway: often with the screen on or during a call, rarely otherwise, right after a
+ * call ends and after network changes. Batches are gzip-compressed to keep the radio
+ * on for as little as possible.
  */
 class RemoteLogs(private val context: Context) {
     private val buffer = LogBuffer(File(context.filesDir, "remote-logs"))
@@ -57,6 +61,7 @@ class RemoteLogs(private val context: Context) {
     private var tasks = emptyList<ScheduledFuture<*>>()
 
     @Volatile private var uploadFailing = false
+    private var lastUploadMs = 0L // on the executor only
 
     @Synchronized
     fun apply(new: RemoteLogsConfig) {
@@ -74,7 +79,10 @@ class RemoteLogs(private val context: Context) {
     @Synchronized
     fun onCallState(state: CallState) {
         val tag = nextCallTag(callTag, lastCallState, state, System.currentTimeMillis())
+        val ended = state is CallState.Ended && lastCallState !is CallState.Ended
         lastCallState = state
+        // Send the call's logs while they are fresh (the phone is awake now anyway).
+        if (ended && config.enabled) scheduleUpload(CALL_END_UPLOAD_DELAY_S)
         if (tag != callTag) {
             callTag = tag
             if (tag != null) Log.i(TAG, "Call log tag: $tag")
@@ -86,8 +94,7 @@ class RemoteLogs(private val context: Context) {
         monitor.start()
         startReader()
         tasks = listOf(
-            executor.scheduleWithFixedDelay({ flushMerger() }, 1, 1, TimeUnit.SECONDS),
-            executor.scheduleWithFixedDelay({ safely { upload() } }, UPLOAD_EVERY_S, UPLOAD_EVERY_S, TimeUnit.SECONDS),
+            executor.scheduleWithFixedDelay({ safely { uploadIfDue() } }, CHECK_EVERY_S, CHECK_EVERY_S, TimeUnit.SECONDS),
             executor.scheduleWithFixedDelay({ safely { monitor.logSnapshot() } }, 0, SNAPSHOT_EVERY_S, TimeUnit.SECONDS),
         )
     }
@@ -119,15 +126,19 @@ class RemoteLogs(private val context: Context) {
             try {
                 val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
                 logcat = p
-                p.inputStream.bufferedReader().useLines { lines ->
-                    for (line in lines) {
-                        if (reader !== me) break
-                        val parsed = parseLogcatLine(line) ?: continue
+                p.inputStream.bufferedReader().use { input ->
+                    while (reader === me) {
+                        val line = input.readLine() ?: break
+                        val parsed = parseLogcatLine(line)
                         // -T includes the last line we already have.
-                        if (parsed.timeMs < since) continue
-                        lastLineTimeMs = parsed.timeMs
-                        val done = synchronized(merger) { merger.add(parsed) }
-                        if (done != null) store(done)
+                        if (parsed != null && parsed.timeMs >= since) {
+                            lastLineTimeMs = parsed.timeMs
+                            val done = synchronized(merger) { merger.add(parsed) }
+                            if (done != null) store(done)
+                        }
+                        // Nothing more waiting: the entry being joined is complete.
+                        // (No timer needed, so nothing wakes up while the app is quiet.)
+                        if (!input.ready()) flushMerger()
                     }
                 }
             } catch (e: IOException) {
@@ -153,8 +164,15 @@ class RemoteLogs(private val context: Context) {
         executor.schedule({ safely { upload() } }, delayS, TimeUnit.SECONDS)
     }
 
+    private fun uploadIfDue() {
+        val now = System.currentTimeMillis()
+        val active = monitor.screenOn || lastCallState !is CallState.Idle
+        if (uploadDue(now - lastUploadMs, active, buffer.closedSegments().isNotEmpty(), uploadFailing)) upload()
+    }
+
     /** Runs on [executor] only. */
     private fun upload() {
+        lastUploadMs = System.currentTimeMillis()
         if (!config.enabled) return
         val url = ingestUrl(config.server) ?: return
         flushMerger()
@@ -219,8 +237,9 @@ class RemoteLogs(private val context: Context) {
 
     private companion object {
         const val TAG = "DoorBellus"
-        const val UPLOAD_EVERY_S = 30L
-        const val SNAPSHOT_EVERY_S = 60L
+        const val CHECK_EVERY_S = 30L
+        const val SNAPSHOT_EVERY_S = 5 * 60L
         const val NETWORK_SETTLE_S = 3L
+        const val CALL_END_UPLOAD_DELAY_S = 2L
     }
 }
