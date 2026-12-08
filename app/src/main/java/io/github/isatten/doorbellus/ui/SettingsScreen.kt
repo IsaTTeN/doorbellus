@@ -1,14 +1,6 @@
 package io.github.isatten.doorbellus.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.ui.graphics.Color
-import io.github.isatten.doorbellus.background.ButtonColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -114,8 +106,6 @@ fun SettingsScreen(
         SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
             pick(c.copy(videoCallIcon = it))
         }
-        ColorChoice(stringResource(R.string.answer_color), c.answerColor) { pick(c.copy(answerColor = it)) }
-        ColorChoice(stringResource(R.string.decline_color), c.declineColor) { pick(c.copy(declineColor = it)) }
 
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), c.dtmfCode, KeyboardType.Phone, password = true) {
@@ -131,38 +121,6 @@ fun SettingsScreen(
                 stringResource(R.string.log_server), c.logServer, KeyboardType.Uri,
                 error = if (c.isLogServerInvalid) stringResource(R.string.log_server_invalid) else null,
             ) { type(c.copy(logServer = it)) }
-        }
-    }
-}
-
-/** A button colour of the call notification: the system's, or one of [ButtonColors]. */
-@Composable
-private fun ColorChoice(label: String, selected: String, onSelect: (String) -> Unit) {
-    val names = mapOf(
-        "" to R.string.color_default,
-        "green" to R.string.color_green,
-        "blue" to R.string.color_blue,
-        "red" to R.string.color_red,
-        "orange" to R.string.color_orange,
-        "purple" to R.string.color_purple,
-        "grey" to R.string.color_grey,
-    )
-    Column(Modifier.fillMaxWidth()) {
-        Text(label)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            names.forEach { (key, name) ->
-                FilterChip(
-                    selected = selected == key,
-                    onClick = { onSelect(key) },
-                    label = { Text(stringResource(name)) },
-                    leadingIcon = ButtonColors[key]?.let { argb ->
-                        { Box(Modifier.size(16.dp).background(Color(argb), CircleShape)) }
-                    },
-                )
-            }
         }
     }
 }
