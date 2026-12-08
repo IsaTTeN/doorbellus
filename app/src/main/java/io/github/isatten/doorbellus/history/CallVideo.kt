@@ -1,0 +1,86 @@
+package io.github.isatten.doorbellus.history
+
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaMuxer
+import io.github.isatten.doorbellus.sip.ActiveRecording
+import io.github.isatten.doorbellus.video.FrameTee
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Records the SIP video of the call being recorded (#49): starts the [tee]'s encoder when the
+ * engine starts recording a call's audio, from the same time origin, and stops it when the
+ * call ends. The video-only MP4 lands in [dir], next to the call's WAV.
+ */
+class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
+    private val results = ConcurrentHashMap<Long, CompletableDeferred<File?>>()
+
+    /** Follows the engine's recording state; runs until cancelled. */
+    suspend fun follow(recording: StateFlow<ActiveRecording?>) {
+        var current: ActiveRecording? = null
+        recording.collect { active ->
+            val old = current
+            if (old != null && active?.callId != old.callId) {
+                val result = results[old.callId]
+                tee.stopRecording { result?.complete(it) }
+            }
+            if (active != null && active.callId != old?.callId) {
+                results[active.callId] = CompletableDeferred()
+                dir.mkdirs()
+                tee.startRecording(File(dir, "${active.callId}.video.mp4"), active.startNanos)
+            }
+            current = active
+        }
+    }
+
+    /** Call [callId]'s video, once its encoder has finished; null if it has none. */
+    suspend fun video(callId: Long): File? {
+        val result = results.remove(callId) ?: return null
+        return withTimeoutOrNull(10_000) { result.await() }
+    }
+}
+
+/**
+ * Copies every track of [inputs] (already encoded: the call's H.264 video and AAC audio) into
+ * one MP4 at [out], without re-encoding. Times are kept, so tracks recorded from the same
+ * origin stay in sync.
+ */
+fun mergeTracks(inputs: List<File>, out: File) {
+    val extractors = inputs.map { file -> MediaExtractor().apply { setDataSource(file.path) } }
+    val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    try {
+        val tracks = extractors.flatMap { ex ->
+            (0 until ex.trackCount).map { i -> Triple(ex, i, muxer.addTrack(ex.getTrackFormat(i))) }
+        }
+        muxer.start()
+        val buffer = ByteBuffer.allocate(2 * 1024 * 1024)
+        val info = MediaCodec.BufferInfo()
+        for ((ex, track, target) in tracks) {
+            ex.unselectAllTracks()
+            ex.selectTrack(track)
+            ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            while (true) {
+                info.size = ex.readSampleData(buffer, 0)
+                if (info.size < 0) break
+                info.offset = 0
+                info.presentationTimeUs = ex.sampleTime
+                info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                muxer.writeSampleData(target, buffer, info)
+                ex.advance()
+            }
+        }
+        muxer.stop()
+    } finally {
+        runCatching { muxer.release() }
+        extractors.forEach { it.release() }
+    }
+}
+
+private fun MediaExtractor.unselectAllTracks() {
+    for (i in 0 until trackCount) runCatching { unselectTrack(i) }
+}

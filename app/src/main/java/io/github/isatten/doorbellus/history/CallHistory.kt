@@ -49,8 +49,8 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
         list.map { if (it.id == id) it.copy(recording = name) else it }
     }
 
-    /** Where call [id]'s recording goes, before [setRecording]. */
-    fun newRecordingFile(id: Long): File = File(recordings.apply { mkdirs() }, "$id.m4a")
+    /** Where call [id]'s recording goes, before [setRecording]: `mp4` with video, `m4a` audio only. */
+    fun newRecordingFile(id: Long, extension: String = "m4a"): File = File(recordings.apply { mkdirs() }, "$id.$extension")
 
     fun recordingFile(name: String): File = File(recordings, name)
 
