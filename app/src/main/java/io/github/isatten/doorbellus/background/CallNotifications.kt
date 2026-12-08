@@ -30,8 +30,8 @@ import io.github.isatten.doorbellus.sip.RegistrationState
  * While one of the app's screens is in front and the phone is unlocked, the call screen is
  * already showing: the incoming call notification would only cover it as a heads-up. Then
  * the ringing call is the service's own notification instead, on a silent channel, and the
- * app rings itself (Ringing.APP, AppRinger), or not at all if the user opened the call
- * screen from the notification to watch the door (Ringing.SCREEN).
+ * app rings itself (Ringing.APP, AppRinger). If the user opened the call screen from the
+ * notification (View), the notification stays and keeps ringing under it (#39).
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
