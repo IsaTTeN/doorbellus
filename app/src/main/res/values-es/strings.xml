@@ -1,6 +1,7 @@
 <resources>
     <string name="settings">Ajustes</string>
-    <string name="save">Guardar</string>
+    <string name="back">Atrás</string>
+    <string name="settings_autosave">Los cambios se guardan al momento.</string>
     <string name="section_camera">Vídeo del portero (RTSP)</string>
     <string name="camera_help">Para ver al portero mientras suena y en «Ver en directo». No es tu extensión SIP. Crea en la web del portero un usuario solo para ver vídeo; no uses el admin.</string>
     <string name="section_sip">Línea telefónica (SIP)</string>
@@ -68,10 +69,10 @@
     <string name="call_ended">Llamada terminada</string>
     <string name="show_hidden">Mostrar contraseña</string>
     <string name="hide_hidden">Ocultar contraseña</string>
-    <string name="sip_server_invalid">Dirección no válida. Ejemplos: 192.168.1.10, pbx.local:5070</string>
+    <string name="sip_server_invalid">Dirección no válida, no se guarda. Ejemplos: 192.168.1.10, pbx.local:5070</string>
     <string name="section_logs">Registros de depuración</string>
     <string name="remote_logs">Enviar registros a mi servidor</string>
     <string name="remote_logs_help">Para saber por qué falló una llamada, incluso sin cable. La red, la señal Wi-Fi, la batería y las llamadas van a tu propio servidor de registros (VictoriaLogs); nunca las contraseñas ni el código de la puerta. Mientras el servidor no esté al alcance, los registros esperan en el teléfono.</string>
     <string name="log_server">Servidor de registros (IP o IP:puerto)</string>
-    <string name="log_server_invalid">Dirección no válida. Ejemplos: 192.168.1.20, logs.lan:9428</string>
+    <string name="log_server_invalid">Dirección no válida, no se guarda. Ejemplos: 192.168.1.20, logs.lan:9428</string>
 </resources>

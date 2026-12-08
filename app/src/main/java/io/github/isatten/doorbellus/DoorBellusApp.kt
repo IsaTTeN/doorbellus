@@ -6,12 +6,15 @@ import android.net.Network
 import io.github.isatten.doorbellus.background.AppInFront
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
+import io.github.isatten.doorbellus.data.SettingsSaver
+import io.github.isatten.doorbellus.data.storable
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -28,6 +31,9 @@ import kotlinx.coroutines.launch
 class DoorBellusApp : Application() {
     lateinit var settings: DoorbellSettings
         private set
+    /** Stores Settings as it is edited; on the main thread, outliving the screen (#37). */
+    lateinit var settingsSaver: SettingsSaver
+        private set
     lateinit var engine: SipEngine
         private set
     private lateinit var remoteLogs: RemoteLogs
@@ -38,6 +44,7 @@ class DoorBellusApp : Application() {
         super.onCreate()
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
+        settingsSaver = SettingsSaver(MainScope()) { edited -> settings.update { stored -> storable(edited, stored) } }
         remoteLogs = RemoteLogs(this)
         scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }
         engine = PjsipEngine(this)
