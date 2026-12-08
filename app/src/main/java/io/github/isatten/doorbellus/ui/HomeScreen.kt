@@ -36,6 +36,7 @@ fun HomeScreen(
     /** Their live view opens from here: one button for one doorbell, a card each for several (#17). */
     doorbells: List<Doorbell>,
     onWatch: (doorbellId: String) -> Unit,
+    onCalls: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,6 +77,9 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             doorbells.forEach { d -> LiveCard(d) { onWatch(d.id) } }
+        }
+        OutlinedButton(onClick = onCalls, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.calls))
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings))

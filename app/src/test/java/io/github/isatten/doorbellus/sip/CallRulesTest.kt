@@ -243,4 +243,9 @@ class AcknowledgeEndedTest {
         assertEquals("", sipUser("\"No user\" <sip:pbx.example>"))
         assertEquals("", sipUser("garbage"))
     }
+
+    @Test fun `a call declined while it rang is declined, not missed`() {
+        assertEquals(EndReason.DECLINED, endReason(wasRinging = true, lastReason = "Decline", declined = true))
+        assertEquals(EndReason.HUNG_UP, endReason(wasRinging = false, lastReason = "Normal call clearing", declined = true))
+    }
 }

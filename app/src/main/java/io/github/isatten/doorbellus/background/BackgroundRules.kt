@@ -105,6 +105,7 @@ internal fun telecomDisconnectCause(state: CallState): Int = when (state) {
         EndReason.MISSED -> DisconnectCause.MISSED
         EndReason.ANSWERED_ELSEWHERE -> DisconnectCause.REMOTE
         EndReason.HUNG_UP -> DisconnectCause.LOCAL
+        EndReason.DECLINED -> DisconnectCause.REJECTED
     }
     else -> DisconnectCause.LOCAL
 }

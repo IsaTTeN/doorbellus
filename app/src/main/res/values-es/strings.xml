@@ -93,4 +93,23 @@
         <item quantity="one">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</item>
         <item quantity="other">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
     </plurals>
+    <string name="calls">Llamadas</string>
+    <string name="no_calls">Todavía no hay llamadas del portero.</string>
+    <string name="delete_all">Borrar todo</string>
+    <string name="delete_all_calls_confirm">¿Borrar todo el historial de llamadas, con sus fotos?</string>
+    <string name="close">Cerrar</string>
+    <string name="result_answered">Contestada</string>
+    <string name="result_answered_elsewhere">Contestada en otro teléfono</string>
+    <string name="result_missed">Perdida</string>
+    <string name="result_declined">Rechazada</string>
+    <string name="result_ongoing">En curso</string>
+    <string name="section_history">Historial de llamadas</string>
+    <string name="history_days">Guardar las llamadas</string>
+    <string name="history_forever">Siempre</string>
+    <string name="snapshot_address">Dirección de la foto (opcional)</string>
+    <string name="snapshot_address_help">Para la foto del historial de llamadas: una dirección HTTP que devuelva un JPEG, con {user}, {pass} y {host} como arriba. Ejemplo: http://{host}/snapshot.jpg. Vacío: sin foto.</string>
+    <plurals name="history_n_days">
+        <item quantity="one">%d día</item>
+        <item quantity="other">%d días</item>
+    </plurals>
 </resources>

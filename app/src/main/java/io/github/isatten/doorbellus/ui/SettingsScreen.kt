@@ -1,5 +1,6 @@
 package io.github.isatten.doorbellus.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -32,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
+import io.github.isatten.doorbellus.history.KEEP_FOREVER
 
 /**
  * Settings, stored as they are edited (#37): [onChange] gets the whole config after every
@@ -90,6 +95,24 @@ fun SettingsScreen(
         Section(stringResource(R.string.section_call_notification))
         SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
             onChange(c.copy(videoCallIcon = it), true)
+        }
+
+        // How long the call history keeps calls (#25).
+        Section(stringResource(R.string.section_history))
+        Text(stringResource(R.string.history_days))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HISTORY_DAYS_CHOICES.forEach { days ->
+                FilterChip(
+                    selected = c.historyDays == days,
+                    onClick = { onChange(c.copy(historyDays = days), true) },
+                    label = {
+                        Text(
+                            if (days == KEEP_FOREVER) stringResource(R.string.history_forever)
+                            else pluralStringResource(R.plurals.history_n_days, days, days),
+                        )
+                    },
+                )
+            }
         }
 
         Section(stringResource(R.string.section_logs))

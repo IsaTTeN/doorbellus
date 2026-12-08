@@ -42,12 +42,14 @@ internal fun <T : Any> shouldSendPendingDtmf(startedOn: T, current: T?, state: C
     current === startedOn && state is CallState.Active
 
 /**
- * Why a call ended. A call that never got past ringing was missed, unless the PBX
- * says it was answered elsewhere (another phone of the ring group).
+ * Why a call ended. A call that never got past ringing was missed, unless the user
+ * declined it here ([declined]) or the PBX says it was answered elsewhere (another phone
+ * of the ring group).
  */
-internal fun endReason(wasRinging: Boolean, lastReason: String): EndReason {
+internal fun endReason(wasRinging: Boolean, lastReason: String, declined: Boolean = false): EndReason {
     val elsewhere = lastReason.contains("elsewhere", ignoreCase = true)
     return when {
+        wasRinging && declined -> EndReason.DECLINED
         wasRinging && elsewhere -> EndReason.ANSWERED_ELSEWHERE
         wasRinging -> EndReason.MISSED
         else -> EndReason.HUNG_UP

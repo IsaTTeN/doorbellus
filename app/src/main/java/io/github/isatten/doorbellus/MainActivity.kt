@@ -42,6 +42,8 @@ import io.github.isatten.doorbellus.ui.HomeScreen
 import io.github.isatten.doorbellus.ui.LiveScreen
 import io.github.isatten.doorbellus.ui.SettingsScreen
 import io.github.isatten.doorbellus.ui.DoorbellScreen
+import io.github.isatten.doorbellus.ui.CallsScreen
+import androidx.compose.runtime.rememberCoroutineScope
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.newDoorbellId
@@ -51,7 +53,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Settings, Doorbell, Live }
+private enum class Screen { Home, Settings, Doorbell, Live, Calls }
 
 /**
  * Home, settings and live view. Never shown over the lock screen (settings hold passwords):
@@ -164,6 +166,18 @@ class MainActivity : ComponentActivity() {
                                 onBack = { screen = Screen.Settings },
                                 modifier = Modifier.padding(padding),
                             )
+                        } else if (screen == Screen.Calls) {
+                            BackHandler { screen = Screen.Home }
+                            val records by app.history.records.collectAsStateWithLifecycle()
+                            val scope = rememberCoroutineScope()
+                            CallsScreen(
+                                records = records,
+                                photoFile = app.history::photoFile,
+                                onDelete = { id -> scope.launch { app.history.delete(id) } },
+                                onClear = { scope.launch { app.history.clear() } },
+                                onBack = { screen = Screen.Home },
+                                modifier = Modifier.padding(padding),
+                            )
                         } else if (screen == Screen.Settings || screen == Screen.Doorbell) {
                             fun leave() {
                                 screen = Screen.Home
@@ -200,6 +214,7 @@ class MainActivity : ComponentActivity() {
                                     liveId = it
                                     screen = Screen.Live
                                 },
+                                onCalls = { screen = Screen.Calls },
                                 onSettings = {
                                     editing = cfg
                                     screen = Screen.Settings

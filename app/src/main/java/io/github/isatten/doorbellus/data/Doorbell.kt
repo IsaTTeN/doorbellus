@@ -51,6 +51,11 @@ data class Doorbell(
     val rtspMain: String = "",
     /** [RtspPreset.CUSTOM]: the sub stream's, for the ringing screen; blank: the main one. */
     val rtspSub: String = "",
+    /**
+     * [RtspPreset.CUSTOM]: the still image's HTTP address template, for the call history's
+     * photo (#25), with the same placeholders; blank: no photo. Dahua's is built in.
+     */
+    val snapshotTemplate: String = "",
     // Door opening
     val dtmfCode: String = "",
 ) {

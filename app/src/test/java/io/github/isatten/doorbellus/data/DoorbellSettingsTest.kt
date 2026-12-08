@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
@@ -244,12 +245,14 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("doorbell.a.rtsp_preset")] = "custom"
                 it[stringPreferencesKey("doorbell.a.rtsp_main")] = "m"
                 it[stringPreferencesKey("doorbell.a.rtsp_sub")] = "s"
+                it[stringPreferencesKey("doorbell.a.snapshot")] = "sn"
                 it[stringPreferencesKey("doorbell.a.dtmf_code")] = "d"
                 it[booleanPreferencesKey("sip_enabled")] = false
                 it[stringPreferencesKey("sip_server")] = "s"
                 it[stringPreferencesKey("sip_user")] = "su"
                 it[stringPreferencesKey("sip_password")] = "sp"
                 it[booleanPreferencesKey("video_call_icon")] = true
+                it[intPreferencesKey("history_days")] = 30
                 it[booleanPreferencesKey("remote_logs")] = true
                 it[stringPreferencesKey("log_server")] = "ls"
             }
@@ -257,12 +260,16 @@ class DoorbellSettingsTest {
         assertEquals(
             DoorbellConfig(
                 doorbells = listOf(
-                    Doorbell("a", "n", "c", "h", "u", "p", true, true, RtspPreset.CUSTOM, "m", "s", "d"),
+                    Doorbell(
+                        id = "a", name = "n", sipCaller = "c", host = "h", username = "u", password = "p",
+                        highQuality = true, listen = true, rtspPreset = RtspPreset.CUSTOM,
+                        rtspMain = "m", rtspSub = "s", snapshotTemplate = "sn", dtmfCode = "d",
+                    ),
                     Doorbell(id = "b"),
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
                 videoCallIcon = true,
-                remoteLogs = true, logServer = "ls",
+                historyDays = 30, remoteLogs = true, logServer = "ls",
             ),
             load(),
         )
