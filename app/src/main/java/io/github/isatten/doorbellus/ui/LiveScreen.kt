@@ -41,11 +41,10 @@ fun LiveScreen(
     var status by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // The indoor camera small over the doorbell's video, as during a call.
+        // The indoor camera under the doorbell's video, as during a call.
         WithIndoorCamera(
             indoorUrl = doorbell.indoorRtspUrl(),
-            swapKey = doorbell.id,
-            modifier = Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
         ) {
             RtspVideo(
                 url = doorbell.rtspUrl(),

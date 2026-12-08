@@ -143,10 +143,9 @@ fun CallScreen(
             DoorIndicator(doorState, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
         }
 
-        // The indoor camera, once answered, small over the doorbell's video.
+        // The indoor camera, once answered, under the doorbell's video.
         WithIndoorCamera(
             indoorUrl = if (call is CallState.Active) doorbell?.indoorRtspUrl() else null,
-            swapKey = call.callId,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             // After answering, video comes by SIP with the audio (lip sync). Its view sits

@@ -1,7 +1,6 @@
 package io.github.isatten.doorbellus.video
 
 import android.os.SystemClock
-import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,12 +54,6 @@ fun RtspVideo(
     listen: Boolean,
     onStatus: (RtspStatus) -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * Draw into a TextureView, which stacks like a normal view, instead of the player's
-     * SurfaceView: for a camera drawn over another video (two SurfaceViews overlapping
-     * have no defined order).
-     */
-    textureView: Boolean = false,
 ) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
@@ -125,23 +118,14 @@ fun RtspVideo(
         }
     }
 
-    if (textureView) {
-        // The picture is stretched to the view: give it the camera's shape.
-        AndroidView(
-            modifier = modifier,
-            factory = { TextureView(it) },
-            update = { player.setVideoTextureView(it) },
-        )
-    } else {
-        AndroidView(
-            modifier = modifier,
-            factory = {
-                PlayerView(it).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
-                }
-            },
-            update = { it.player = player },
-        )
-    }
+    AndroidView(
+        modifier = modifier,
+        factory = {
+            PlayerView(it).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
+            }
+        },
+        update = { it.player = player },
+    )
 }

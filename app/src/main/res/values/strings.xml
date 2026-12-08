@@ -95,9 +95,8 @@
         <item quantity="other">The doorbells will ring even with the app closed and the phone locked.</item>
     </plurals>
     <string name="section_indoor_camera">Indoor camera (RTSP)</string>
-    <string name="indoor_camera_help">Optional: a camera inside, looking at the same door. Once the call is answered it shows small over the doorbell\'s video; tap it to swap them. Example: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// and the user and password below are added for you.</string>
+    <string name="indoor_camera_help">Optional: a camera inside, looking at the same door. Once the call is answered it shows under the doorbell\'s video, also in Watch live. Example: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// and the user and password below are added for you.</string>
     <string name="indoor_rtsp">Indoor camera address</string>
-    <string name="swap_cameras">Swap the cameras</string>
     <string name="door_sensor">Door sensor (Home Assistant entity)</string>
     <string name="door_sensor_help">Optional: shows whether the door is open once the call is answered. Example: binary_sensor.front_door. Set up Home Assistant in Settings.</string>
     <string name="door_sensor_invalid">Not an entity id. Example: binary_sensor.front_door</string>
