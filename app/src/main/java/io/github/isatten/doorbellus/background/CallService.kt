@@ -86,7 +86,7 @@ class CallService : Service() {
             combine(app.engine.registration, ringings, ::Pair)
                 .distinctUntilChanged()
                 .collect { (registration, ringing) ->
-                    setForeground(registration, ringing.first, onScreen = ringing.second in setOf(Ringing.APP, Ringing.SCREEN))
+                    setForeground(registration, ringing.first, onScreen = ringing.second == Ringing.APP)
                 }
         }
         scope.launch { TelecomCalls(this@CallService, app.engine).run() }
@@ -112,8 +112,8 @@ class CallService : Service() {
             notifications.cancelIncoming()
             return
         }
-        if (ringing == Ringing.APP || ringing == Ringing.SCREEN) {
-            if (ringing == Ringing.SCREEN || appRinger.start(notifications.callsChannel())) {
+        if (ringing == Ringing.APP) {
+            if (appRinger.start(notifications.callsChannel())) {
                 notifications.cancelIncoming()
             } else {
                 // Better a heads-up over the call screen than a silent doorbell.
@@ -122,7 +122,7 @@ class CallService : Service() {
             }
             return
         }
-        notifications.showIncoming(alert.from, alert.callId)
+        notifications.showIncoming(alert.from, alert.callId, onScreen = ringing == Ringing.VIEWED)
     }
 
     /**

@@ -79,10 +79,11 @@ class CallActivity : ComponentActivity() {
 
     /**
      * "Answer" on the call notification opens this screen and answers that call (once).
-     * "View" (or a tap on the notification) opens it to watch the door: no ringtone then.
+     * "View" (or a tap on the notification) opens it to watch the door: the notification
+     * keeps ringing under it (#39).
      */
     private fun handle(intent: Intent?) {
-        // Opened from the notification (View, or Answer): no ringtone over this screen.
+        // Opened from the notification (View, or Answer): the notification keeps ringing.
         if (intent?.getBooleanExtra(EXTRA_VIEWED, false) == true || intent?.action == ACTION_ANSWER) {
             // Only for the call still ringing: a stale notification must not mark the next one.
             val id = intent.getLongExtra(EXTRA_CALL_ID, -1)

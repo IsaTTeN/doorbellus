@@ -36,11 +36,11 @@ class BackgroundRulesTest {
     @Test fun `a ringing call rings from the app, with no heads-up, while the app is in front`() =
         assertEquals(Ringing.APP, ringing(CallAlert.Ring("Door", 7), appInFront = true))
 
-    @Test fun `a call screen opened from the notification is silent`() {
-        listOf(true, false).forEach { locked ->
-            assertEquals(Ringing.SCREEN, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true, locked = locked))
-        }
-    }
+    @Test fun `a call screen opened with View keeps the notification ringing under it`() =
+        assertEquals(Ringing.VIEWED, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true))
+
+    @Test fun `over the lock screen a viewed call rings as any call screen there`() =
+        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, viewed = true, locked = true))
 
     @Test fun `over the lock screen the notification keeps ringing under the call screen`() =
         assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, locked = true))
@@ -59,13 +59,6 @@ class BackgroundRulesTest {
         assertEquals("Door", callLook(DoorbellConfig()).caller("Door"))
         assertEquals("Street door", callLook(DoorbellConfig(doorbells = listOf(Doorbell(name = " Street door ")))).caller("Door"))
         assertEquals("Door", callLook(DoorbellConfig(doorbells = listOf(Doorbell(name = "  ")))).caller("Door"))
-    }
-
-    @Test fun `button colours come from their names, the system's otherwise`() {
-        val look = callLook(DoorbellConfig(answerColor = "blue", declineColor = "nope"))
-        assertEquals(ButtonColors["blue"], look.answerColor)
-        assertEquals(null, look.declineColor)
-        assertEquals(CallLook(), callLook(DoorbellConfig()))
     }
 
     @Test fun `answer shows a camera only when asked`() {

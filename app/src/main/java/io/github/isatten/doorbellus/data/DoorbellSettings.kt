@@ -27,9 +27,6 @@ data class DoorbellConfig(
     val sipServer: String = "",
     val sipUser: String = "",
     val sipPassword: String = "",
-    // Call notification button colours (names from ButtonColors, blank: the system's)
-    val answerColor: String = "",
-    val declineColor: String = "",
     /** Answer shows a camera (video call) instead of a phone. */
     val videoCallIcon: Boolean = false,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
@@ -123,8 +120,9 @@ internal object Keys {
     val sipServer = stringPreferencesKey("sip_server")
     val sipUser = stringPreferencesKey("sip_user")
     val sipPassword = stringPreferencesKey("sip_password")
-    val answerColor = stringPreferencesKey("answer_color")
-    val declineColor = stringPreferencesKey("decline_color")
+    // Button colours of the call notification, removed (#43): Android ignores them.
+    val oldAnswerColor = stringPreferencesKey("answer_color")
+    val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
     val remoteLogs = booleanPreferencesKey("remote_logs")
     val logServer = stringPreferencesKey("log_server")
@@ -157,8 +155,8 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     this[Keys.sipServer] = config.sipServer.trim()
     this[Keys.sipUser] = config.sipUser.trim()
     this[Keys.sipPassword] = config.sipPassword
-    this[Keys.answerColor] = config.answerColor
-    this[Keys.declineColor] = config.declineColor
+    remove(Keys.oldAnswerColor)
+    remove(Keys.oldDeclineColor)
     this[Keys.videoCallIcon] = config.videoCallIcon
     this[Keys.remoteLogs] = config.remoteLogs
     this[Keys.logServer] = config.logServer.trim()
@@ -194,8 +192,6 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     sipServer = this[Keys.sipServer].orEmpty(),
     sipUser = this[Keys.sipUser].orEmpty(),
     sipPassword = this[Keys.sipPassword].orEmpty(),
-    answerColor = this[Keys.answerColor].orEmpty(),
-    declineColor = this[Keys.declineColor].orEmpty(),
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
     remoteLogs = this[Keys.remoteLogs] ?: false,
     logServer = this[Keys.logServer].orEmpty(),
