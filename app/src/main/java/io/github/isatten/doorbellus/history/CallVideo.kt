@@ -5,6 +5,7 @@ import android.media.MediaExtractor
 import android.media.MediaMuxer
 import io.github.isatten.doorbellus.sip.ActiveRecording
 import io.github.isatten.doorbellus.video.FrameTee
+import io.github.isatten.doorbellus.video.RecordedVideo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -18,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
  * call ends. The video-only MP4 lands in [dir], next to the call's WAV.
  */
 class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
-    private val results = ConcurrentHashMap<Long, CompletableDeferred<File?>>()
+    private val results = ConcurrentHashMap<Long, CompletableDeferred<RecordedVideo?>>()
 
     /** Follows the engine's recording state; runs until cancelled. */
     suspend fun follow(recording: StateFlow<ActiveRecording?>) {
@@ -39,7 +40,7 @@ class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
     }
 
     /** Call [callId]'s video, once its encoder has finished; null if it has none. */
-    suspend fun video(callId: Long): File? {
+    suspend fun video(callId: Long): RecordedVideo? {
         val result = results.remove(callId) ?: return null
         return withTimeoutOrNull(10_000) { result.await() }
     }
@@ -47,11 +48,13 @@ class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
 
 /**
  * Copies every track of [inputs] (already encoded: the call's H.264 video and AAC audio) into
- * one MP4 at [out], without re-encoding. Times are kept, so tracks recorded from the same
- * origin stay in sync.
+ * one MP4 at [out], without re-encoding. Each input's times are shifted by its offset (µs):
+ * the video's first picture comes some seconds after the audio's start, and must stay there
+ * for lips and voice to match.
  */
-fun mergeTracks(inputs: List<File>, out: File) {
-    val extractors = inputs.map { file -> MediaExtractor().apply { setDataSource(file.path) } }
+fun mergeTracks(inputs: List<Pair<File, Long>>, out: File) {
+    val extractors = inputs.map { (file, _) -> MediaExtractor().apply { setDataSource(file.path) } }
+    val offsets = extractors.zip(inputs.map { it.second }).toMap()
     val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     try {
         val tracks = extractors.flatMap { ex ->
@@ -68,7 +71,7 @@ fun mergeTracks(inputs: List<File>, out: File) {
                 info.size = ex.readSampleData(buffer, 0)
                 if (info.size < 0) break
                 info.offset = 0
-                info.presentationTimeUs = ex.sampleTime
+                info.presentationTimeUs = ex.sampleTime + (offsets[ex] ?: 0L)
                 info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 muxer.writeSampleData(target, buffer, info)
                 ex.advance()

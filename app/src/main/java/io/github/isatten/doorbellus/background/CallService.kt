@@ -146,7 +146,7 @@ class CallService : Service() {
                     val stored = video?.let { v ->
                         // Video and audio share their time origin: one MP4, in sync.
                         val mp4 = app.history.newRecordingFile(callId, "mp4")
-                        runCatching { mergeTracks(listOf(v, audio), mp4) }
+                        runCatching { mergeTracks(listOf(v.file to v.startUs, audio to 0L), mp4) }
                             .onFailure { Log.e(TAG, "Could not add the video, keeping the audio", it); mp4.delete() }
                             .getOrNull()?.let { mp4 }
                     } ?: app.history.newRecordingFile(callId).also { audio.copyTo(it, overwrite = true) }
@@ -157,7 +157,7 @@ class CallService : Service() {
                 } finally {
                     wav.delete()
                     audio.delete()
-                    video?.delete()
+                    video?.file?.delete()
                 }
             }
         }

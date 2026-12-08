@@ -98,8 +98,8 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
         }
     }
 
-    /** Stops encoding; [done] gets the MP4, or null if no picture was recorded. */
-    fun stopRecording(done: (File?) -> Unit) {
+    /** Stops encoding; [done] gets the video, or null if no picture was recorded. */
+    fun stopRecording(done: (RecordedVideo?) -> Unit) {
         gl.post {
             val e = encoder
             encoder = null
@@ -119,7 +119,7 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
                 program.draw(texture, matrix)
                 egl.swap(surface)
             }
-            encoder?.let { e ->
+            encoder?.takeIf { it.wants(time) }?.let { e ->
                 egl.makeCurrent(e.eglSurface)
                 GLES20.glViewport(0, 0, width, height)
                 program.draw(texture, matrix)
@@ -136,6 +136,12 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
     }
 }
 
+/**
+ * A video-only MP4 and when its first picture came, in microseconds from the recording's
+ * origin. The MP4 itself starts at 0 (a lone track loses its delay), so merging adds it back.
+ */
+data class RecordedVideo(val file: File, val startUs: Long)
+
 /** The H.264 encoder fed by a GL surface, writing a video-only MP4 as frames come. */
 private class TeeEncoder(
     private val file: File,
@@ -151,6 +157,7 @@ private class TeeEncoder(
     private var track = -1
     private var samples = 0
     private var lastNanos = -1L
+    private var firstNanos = -1L
     private val codecInput: Surface
     val eglSurface: EGLSurface
 
@@ -191,16 +198,24 @@ private class TeeEncoder(
         codec.start()
     }
 
+    /**
+     * Whether to encode a frame drawn at [timeNanos]. PJSIP redraws the same picture now and
+     * then, a few ms apart: keeping at most one frame every [MIN_FRAME_NANOS] (the door sends
+     * 25 a second) leaves out those copies, and the near-equal times they would get.
+     */
+    fun wants(timeNanos: Long): Boolean = lastNanos < 0 || timeNanos - originNanos - lastNanos >= MIN_FRAME_NANOS
+
     /** The frame about to be swapped in: its time, from the recording's origin. */
     fun frame(timeNanos: Long) {
         // Increasing and from the audio's origin, so both tracks line up in the MP4.
         val t = maxOf(timeNanos - originNanos, lastNanos + 1, 0)
         lastNanos = t
+        if (firstNanos < 0) firstNanos = t
         EGLExt.eglPresentationTimeANDROID(egl.display, eglSurface, t)
     }
 
     /** Ends the MP4; returns it, or null (deleted) when no picture got in. */
-    fun finish(): File? {
+    fun finish(): RecordedVideo? {
         try {
             codec.signalEndOfInputStream()
             ended.await(3, TimeUnit.SECONDS)
@@ -215,12 +230,15 @@ private class TeeEncoder(
         runCatching { muxer.release() }
         drain.quitSafely()
         if (!ok) file.delete()
-        return file.takeIf { ok }
+        return if (ok) RecordedVideo(file, firstNanos.coerceAtLeast(0) / 1000) else null
     }
 
     private companion object {
         /** About 15 MB a minute at 720p, enough for a door camera. */
         const val VIDEO_BIT_RATE = 2_000_000
+
+        /** At most about 33 frames a second. */
+        const val MIN_FRAME_NANOS = 30_000_000L
     }
 }
 
