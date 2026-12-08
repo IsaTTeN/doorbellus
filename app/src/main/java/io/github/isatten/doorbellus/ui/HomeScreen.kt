@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Card
@@ -47,12 +48,12 @@ fun HomeScreen(
         val (text, color) = when {
             // Switched off in Settings: say so, not "not configured" (#24).
             sipOff -> stringResource(R.string.reg_off) to MaterialTheme.colorScheme.onSurfaceVariant
-            else -> registrationText(registration)
+            else -> registrationText(registration, doorbells.size)
         }
         Text(text, color = color, style = MaterialTheme.typography.bodyLarge)
         if (!sipOff && registration == RegistrationState.Registered && issues.isEmpty()) {
             Text(
-                stringResource(R.string.background_ok),
+                pluralStringResource(R.plurals.background_ok, doorbells.size.coerceAtLeast(1)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -83,8 +84,8 @@ fun HomeScreen(
 }
 
 @Composable
-private fun registrationText(registration: RegistrationState) = when (registration) {
-    RegistrationState.Registered -> stringResource(R.string.reg_ok) to MaterialTheme.colorScheme.primary
+private fun registrationText(registration: RegistrationState, doorbells: Int) = when (registration) {
+    RegistrationState.Registered -> pluralStringResource(R.plurals.reg_ok, doorbells.coerceAtLeast(1)) to MaterialTheme.colorScheme.primary
     RegistrationState.Registering -> stringResource(R.string.reg_progress) to MaterialTheme.colorScheme.onSurfaceVariant
     RegistrationState.Unregistered -> stringResource(R.string.reg_none) to MaterialTheme.colorScheme.onSurfaceVariant
     is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to MaterialTheme.colorScheme.error
