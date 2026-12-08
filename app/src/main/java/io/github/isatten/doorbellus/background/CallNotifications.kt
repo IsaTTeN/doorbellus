@@ -130,7 +130,7 @@ internal class CallNotifications(private val context: Context) {
     private fun ongoing(alert: CallAlert.InCall): Notification =
         NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.in_call, look.caller(alert.from)))
+            .setContentTitle(context.getString(R.string.in_call, alert.from))
             .setStyle(
                 NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId)),
             )
@@ -182,7 +182,7 @@ internal class CallNotifications(private val context: Context) {
         val show = callScreen(callId, REQUEST_SHOW, viewed = true)
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.ringing, look.caller(from)))
+            .setContentTitle(context.getString(R.string.ringing, from))
             .setStyle(
                 NotificationCompat.CallStyle.forIncomingCall(
                     caller(from),
@@ -202,7 +202,7 @@ internal class CallNotifications(private val context: Context) {
 
     fun cancelIncoming() = manager.cancel(ID_INCOMING)
 
-    private fun caller(from: String) = Person.Builder().setName(look.caller(from)).setImportant(true).build()
+    private fun caller(from: String) = Person.Builder().setName(from).setImportant(true).build()
 
     /*
      * Each call gets its own PendingIntents: the call id is in the intent's data, part of a

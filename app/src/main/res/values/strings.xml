@@ -12,7 +12,7 @@
     <string name="section_call_notification">Call notification</string>
     <string name="default_doorbell_name">Doorbell</string>
     <string name="doorbell_name">Doorbell name</string>
-    <string name="doorbell_name_help">Shown as the caller. Empty: the name the PBX sends.</string>
+    <string name="doorbell_name_help">Shown in its calls and live view, to tell the doorbells apart.</string>
     <string name="video_call_icon">Answer with a camera icon</string>
     <string name="video_call_icon_help">Shows the call as a video call. Off: a phone icon.</string>
     <string name="doorbell_address">Doorbell address (IP)</string>
@@ -69,4 +69,22 @@
     <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
     <string name="log_server">Log server (IP or IP:port)</string>
     <string name="log_server_invalid">Not a valid address, so it is not saved. Examples: 192.168.1.20, logs.lan:9428</string>
+    <string name="section_doorbells">Doorbells</string>
+    <string name="add_doorbell">Add doorbell</string>
+    <string name="doorbell_caller">Doorbell extension</string>
+    <string name="doorbell_caller_help">Its user on the PBX, to know which doorbell is calling. Empty: any call no other doorbell takes, if it is the only doorbell without one.</string>
+    <string name="doorbell_caller_summary">Extension %1$s</string>
+    <string name="doorbell_caller_any">Any caller</string>
+    <string name="doorbell_name_required">Give it a name</string>
+    <string name="doorbell_name_taken">Another doorbell has this name</string>
+    <string name="rtsp_address">Camera address</string>
+    <string name="rtsp_preset_dahua">Dahua</string>
+    <string name="rtsp_preset_custom">Custom</string>
+    <string name="rtsp_main">Main stream address (RTSP)</string>
+    <string name="rtsp_sub">Sub stream address (optional)</string>
+    <string name="rtsp_custom_help">{user}, {pass} and {host} are replaced by the user, password and address above. Example: rtsp://{user}:{pass}@{host}:554/stream1. The sub stream is used while it rings, unless High quality is on; empty: the main one.</string>
+    <string name="delete_doorbell">Delete doorbell</string>
+    <string name="delete_doorbell_confirm">Delete %1$s? Its settings are lost.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
 </resources>

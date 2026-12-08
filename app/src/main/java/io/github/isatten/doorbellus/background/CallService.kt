@@ -64,7 +64,9 @@ class CallService : Service() {
             stopSelf()
         }
         scope.launch { app.settings.config.map(::callLook).distinctUntilChanged().collect { notifications.look = it } }
-        val alerts = app.engine.call.map(::callAlert).distinctUntilChanged()
+        // The calling doorbell's name, from the settings as they are now (#17).
+        val alerts = combine(app.engine.call, app.settings.config) { call, config -> callAlert(call, config.doorbells) }
+            .distinctUntilChanged()
         val keyguard = getSystemService(KeyguardManager::class.java)
         val ringings = combine(alerts, AppInFront.inFront, ViewedCall.id) { alert, inFront, viewedId ->
             val viewed = alert is CallAlert.Ring && alert.callId == viewedId
@@ -89,7 +91,11 @@ class CallService : Service() {
                     setForeground(registration, ringing.first, onScreen = ringing.second == Ringing.APP)
                 }
         }
-        scope.launch { TelecomCalls(this@CallService, app.engine).run() }
+        scope.launch {
+            TelecomCalls(this@CallService, app.engine) { from, caller ->
+                callerName(from, caller, app.settings.config.first().doorbells)
+            }.run()
+        }
         scheduleKeepAlive(this)
     }
 

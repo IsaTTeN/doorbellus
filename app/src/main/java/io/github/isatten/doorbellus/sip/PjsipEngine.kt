@@ -345,7 +345,8 @@ class PjsipEngine(context: Context) : SipEngine {
                 // 180 without SDP: ringing, no media yet. Sent before telling the app, so a
                 // failure here never shows a call.
                 call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
-                _call.value = CallState.Incoming(displayName(call.info.remoteUri), call.id)
+                val remote = call.info.remoteUri
+                _call.value = CallState.Incoming(displayName(remote), call.id, sipUser(remote))
             } catch (e: Exception) {
                 Log.e(TAG, "Incoming call setup failed", e)
                 current = null
@@ -376,7 +377,7 @@ class PjsipEngine(context: Context) : SipEngine {
             }
             when (info.state) {
                 pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED ->
-                    _call.value = CallState.Active(displayName(info.remoteUri), id)
+                    _call.value = CallState.Active(displayName(info.remoteUri), id, sipUser(info.remoteUri))
 
                 pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")

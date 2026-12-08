@@ -15,10 +15,14 @@ internal const val SETTINGS_TYPING_PAUSE_MS = 1_000L
 
 /**
  * What to store from [edited]: [stored]'s value for any field that is not valid as typed,
- * so an address being typed (or mistyped) never replaces a working one. A cleared field
- * is valid and stored.
+ * so an address being typed (or mistyped) never replaces a working one. A cleared address
+ * is valid and stored; a doorbell name must not be blank nor another doorbell's (#17).
  */
 internal fun storable(edited: DoorbellConfig, stored: DoorbellConfig): DoorbellConfig = edited.copy(
+    doorbells = edited.doorbells.map { d ->
+        if (nameProblem(d, edited.doorbells) == null) d
+        else d.copy(name = stored.doorbells.firstOrNull { it.id == d.id }?.name ?: d.name)
+    },
     sipServer = if (edited.isSipServerInvalid) stored.sipServer else edited.sipServer,
     logServer = if (edited.isLogServerInvalid) stored.logServer else edited.logServer,
 )

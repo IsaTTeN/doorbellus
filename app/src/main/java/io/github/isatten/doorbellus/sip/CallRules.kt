@@ -16,6 +16,10 @@ internal const val DTMF_PAUSE_MS = 500L
  */
 internal const val REGISTRATION_EXPIRES_SEC = 30 * 60
 
+/** `"Doorbell" <sip:9001@host>` -> `9001`: who calls, to find the doorbell (#17); blank if none. */
+internal fun sipUser(uri: String): String =
+    Regex("sips?:([^@>;:]+)@").find(uri)?.groupValues?.get(1)?.trim().orEmpty()
+
 /** `"Doorbell" <sip:9001@host>` -> `Doorbell`; falls back to the user part. */
 internal fun displayName(uri: String): String =
     Regex("^\\s*\"([^\"]+)\"").find(uri)?.groupValues?.get(1)

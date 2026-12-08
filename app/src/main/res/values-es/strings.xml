@@ -11,7 +11,7 @@
     <string name="section_call_notification">Notificación de llamada</string>
     <string name="default_doorbell_name">Portero</string>
     <string name="doorbell_name">Nombre del portero</string>
-    <string name="doorbell_name_help">Se muestra como quien llama. Vacío: el nombre que envía la centralita.</string>
+    <string name="doorbell_name_help">Se muestra en sus llamadas y en el directo, para distinguir los porteros.</string>
     <string name="video_call_icon">Contestar con icono de cámara</string>
     <string name="video_call_icon_help">Muestra la llamada como videollamada. Desactivado: icono de teléfono.</string>
     <string name="doorbell_address">Dirección del portero (IP)</string>
@@ -68,4 +68,22 @@
     <string name="remote_logs_help">Para saber por qué falló una llamada, incluso sin cable. La red, la señal Wi-Fi, la batería y las llamadas van a tu propio servidor de registros (VictoriaLogs); nunca las contraseñas ni el código de la puerta. Mientras el servidor no esté al alcance, los registros esperan en el teléfono.</string>
     <string name="log_server">Servidor de registros (IP o IP:puerto)</string>
     <string name="log_server_invalid">Dirección no válida, no se guarda. Ejemplos: 192.168.1.20, logs.lan:9428</string>
+    <string name="section_doorbells">Porteros</string>
+    <string name="add_doorbell">Añadir portero</string>
+    <string name="doorbell_caller">Extensión del portero</string>
+    <string name="doorbell_caller_help">Su usuario en la centralita, para saber qué portero llama. Vacío: cualquier llamada que no sea de otro portero, si es el único sin extensión.</string>
+    <string name="doorbell_caller_summary">Extensión %1$s</string>
+    <string name="doorbell_caller_any">Cualquier llamada</string>
+    <string name="doorbell_name_required">Ponle un nombre</string>
+    <string name="doorbell_name_taken">Otro portero ya tiene este nombre</string>
+    <string name="rtsp_address">Dirección de la cámara</string>
+    <string name="rtsp_preset_dahua">Dahua</string>
+    <string name="rtsp_preset_custom">Personalizada</string>
+    <string name="rtsp_main">Dirección del flujo principal (RTSP)</string>
+    <string name="rtsp_sub">Dirección del flujo secundario (opcional)</string>
+    <string name="rtsp_custom_help">{user}, {pass} y {host} se cambian por el usuario, la contraseña y la dirección de arriba. Ejemplo: rtsp://{user}:{pass}@{host}:554/stream1. Mientras suena se usa el secundario, salvo con Alta calidad; vacío: el principal.</string>
+    <string name="delete_doorbell">Borrar portero</string>
+    <string name="delete_doorbell_confirm">¿Borrar %1$s? Se pierden sus ajustes.</string>
+    <string name="delete">Borrar</string>
+    <string name="cancel">Cancelar</string>
 </resources>

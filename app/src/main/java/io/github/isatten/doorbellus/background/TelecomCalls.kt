@@ -10,6 +10,7 @@ import androidx.core.telecom.CallsManager
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
+import io.github.isatten.doorbellus.sip.caller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
@@ -26,7 +27,12 @@ import kotlinx.coroutines.launch
  * turns Telecom's requests (answer, hang up) into engine calls. Our own notification and call
  * screen are unchanged. If Telecom is not available, calls simply work without it.
  */
-internal class TelecomCalls(context: Context, private val engine: SipEngine) {
+internal class TelecomCalls(
+    context: Context,
+    private val engine: SipEngine,
+    /** The name shown for a call, from its PBX name and SIP user (the calling doorbell's, #17). */
+    private val displayName: suspend (from: String, caller: String) -> String = { from, _ -> from },
+) {
     private val manager = CallsManager(context)
 
     /** Runs until cancelled (the service stops). */
@@ -55,7 +61,7 @@ internal class TelecomCalls(context: Context, private val engine: SipEngine) {
             else -> return
         }
         val attributes = CallAttributesCompat(
-            displayName = from,
+            displayName = displayName(from, live.caller),
             address = Uri.fromParts("sip", from, null),
             direction = CallAttributesCompat.DIRECTION_INCOMING,
             callType = CallAttributesCompat.CALL_TYPE_VIDEO_CALL,
