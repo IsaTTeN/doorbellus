@@ -28,12 +28,10 @@
     <string name="connecting">Conectando…</string>
     <string name="first_frame_ms">En directo · imagen en %1$d ms</string>
     <string name="video_error">Sin vídeo (%1$s). Reintentando…</string>
-    <string name="reg_ok">Listo: el portero sonará aquí</string>
     <string name="reg_progress">Conectando con el servidor SIP…</string>
     <string name="reg_none">Línea SIP sin configurar</string>
     <string name="reg_off">Línea SIP desactivada</string>
     <string name="reg_failed">Fallo al registrar en SIP: %1$s</string>
-    <string name="background_ok">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</string>
     <string name="issue_local_network">DoorBellus no puede llegar a tu red de casa (centralita y portero): permite el acceso a dispositivos cercanos.</string>
     <string name="fix_local_network">Permitir</string>
     <string name="issue_notifications">Las notificaciones están desactivadas: el portero no puede sonar con la app cerrada.</string>
@@ -86,4 +84,13 @@
     <string name="delete_doorbell_confirm">¿Borrar %1$s? Se pierden sus ajustes.</string>
     <string name="delete">Borrar</string>
     <string name="cancel">Cancelar</string>
+    <string name="camera_not_set">Cámara sin configurar</string>
+    <plurals name="reg_ok">
+        <item quantity="one">Listo: el portero sonará aquí</item>
+        <item quantity="other">Listo: los porteros sonarán aquí</item>
+    </plurals>
+    <plurals name="background_ok">
+        <item quantity="one">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</item>
+        <item quantity="other">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
+    </plurals>
 </resources>
