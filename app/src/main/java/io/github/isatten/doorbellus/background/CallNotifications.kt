@@ -132,8 +132,7 @@ internal class CallNotifications(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.in_call, look.caller(alert.from)))
             .setStyle(
-                NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId))
-                    .also { style -> look.declineColor?.let { style.setDeclineButtonColorHint(it) } },
+                NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId)),
             )
             .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
             .setOngoing(true)
@@ -191,8 +190,6 @@ internal class CallNotifications(private val context: Context) {
                     callScreen(callId, REQUEST_ANSWER, answer = true),
                 ).also { style -> // not apply {}: Style has a method of its own called apply
                     style.setIsVideo(look.video)
-                    look.answerColor?.let { style.setAnswerButtonColorHint(it) }
-                    look.declineColor?.let { style.setDeclineButtonColorHint(it) }
                 },
             )
             .addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())

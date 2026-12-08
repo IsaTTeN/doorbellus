@@ -30,11 +30,8 @@ data class DoorbellConfig(
     val sipPassword: String = "",
     // Door opening
     val dtmfCode: String = "",
-    // Call notification: name shown as the caller (blank: the PBX's), button colours
-    // (names from ButtonColors, blank: the system's)
+    // Call notification: name shown as the caller (blank: the PBX's)
     val doorbellName: String = "",
-    val answerColor: String = "",
-    val declineColor: String = "",
     /** Answer shows a camera (video call) instead of a phone. */
     val videoCallIcon: Boolean = false,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
@@ -127,8 +124,9 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         val sipPassword = stringPreferencesKey("sip_password")
         val dtmfCode = stringPreferencesKey("dtmf_code")
         val doorbellName = stringPreferencesKey("doorbell_name")
-        val answerColor = stringPreferencesKey("answer_color")
-        val declineColor = stringPreferencesKey("decline_color")
+        // Button colours of the call notification, removed (#43): Android ignores them.
+        val oldAnswerColor = stringPreferencesKey("answer_color")
+        val oldDeclineColor = stringPreferencesKey("decline_color")
         val videoCallIcon = booleanPreferencesKey("video_call_icon")
         val remoteLogs = booleanPreferencesKey("remote_logs")
         val logServer = stringPreferencesKey("log_server")
@@ -157,8 +155,8 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         this[Keys.sipPassword] = config.sipPassword
         this[Keys.dtmfCode] = config.dtmfCode.trim()
         this[Keys.doorbellName] = config.doorbellName.trim()
-        this[Keys.answerColor] = config.answerColor
-        this[Keys.declineColor] = config.declineColor
+        remove(Keys.oldAnswerColor)
+        remove(Keys.oldDeclineColor)
         this[Keys.videoCallIcon] = config.videoCallIcon
         this[Keys.remoteLogs] = config.remoteLogs
         this[Keys.logServer] = config.logServer.trim()
@@ -176,8 +174,6 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         sipPassword = this[Keys.sipPassword].orEmpty(),
         dtmfCode = this[Keys.dtmfCode].orEmpty(),
         doorbellName = this[Keys.doorbellName].orEmpty(),
-        answerColor = this[Keys.answerColor].orEmpty(),
-        declineColor = this[Keys.declineColor].orEmpty(),
         videoCallIcon = this[Keys.videoCallIcon] ?: false,
         remoteLogs = this[Keys.remoteLogs] ?: false,
         logServer = this[Keys.logServer].orEmpty(),

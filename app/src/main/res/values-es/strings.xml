@@ -13,15 +13,6 @@
     <string name="doorbell_name_help">Se muestra como quien llama. Vacío: el nombre que envía la centralita.</string>
     <string name="video_call_icon">Contestar con icono de cámara</string>
     <string name="video_call_icon_help">Muestra la llamada como videollamada. Desactivado: icono de teléfono.</string>
-    <string name="answer_color">Color del botón Contestar</string>
-    <string name="decline_color">Color del botón Rechazar</string>
-    <string name="color_default">Predeterminado</string>
-    <string name="color_green">Verde</string>
-    <string name="color_blue">Azul</string>
-    <string name="color_red">Rojo</string>
-    <string name="color_orange">Naranja</string>
-    <string name="color_purple">Morado</string>
-    <string name="color_grey">Gris</string>
     <string name="doorbell_address">Dirección del portero (IP)</string>
     <string name="doorbell_user">Usuario del portero</string>
     <string name="doorbell_password">Contraseña del portero</string>

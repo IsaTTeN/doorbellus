@@ -60,13 +60,6 @@ class BackgroundRulesTest {
         assertEquals("Door", callLook(DoorbellConfig(doorbellName = "  ")).caller("Door"))
     }
 
-    @Test fun `button colours come from their names, the system's otherwise`() {
-        val look = callLook(DoorbellConfig(answerColor = "blue", declineColor = "nope"))
-        assertEquals(ButtonColors["blue"], look.answerColor)
-        assertEquals(null, look.declineColor)
-        assertEquals(CallLook(), callLook(DoorbellConfig()))
-    }
-
     @Test fun `answer shows a camera only when asked`() {
         assertFalse(callLook(DoorbellConfig()).video)
         assertTrue(callLook(DoorbellConfig(videoCallIcon = true)).video)
