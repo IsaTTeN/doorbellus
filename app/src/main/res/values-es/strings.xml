@@ -94,7 +94,7 @@
         <item quantity="other">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
     </plurals>
     <string name="section_indoor_camera">Cámara interior (RTSP)</string>
-    <string name="indoor_camera_help">Opcional: una cámara dentro, que mira a la misma puerta. Al contestar la llamada se ve en pequeño sobre el vídeo del portero; tócala para intercambiarlas. {user} y {pass} en la dirección se cambian por el usuario y la contraseña de abajo.</string>
+    <string name="indoor_camera_help">Opcional: una cámara dentro, que mira a la misma puerta. Al contestar la llamada se ve en pequeño sobre el vídeo del portero; tócala para intercambiarlas. Ejemplo: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// y el usuario y la contraseña de abajo se añaden solos.</string>
     <string name="indoor_rtsp">Dirección de la cámara interior</string>
     <string name="swap_cameras">Intercambiar las cámaras</string>
     <string name="door_sensor">Sensor de la puerta (entidad de Home Assistant)</string>

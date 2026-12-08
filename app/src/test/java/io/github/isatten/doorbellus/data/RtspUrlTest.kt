@@ -123,4 +123,23 @@ class RtspUrlTest {
         "rtsp://viewer:pw@cam.lan/live",
         camera.copy(indoorRtsp = "rtsp://viewer:pw@cam.lan/live").indoorRtspUrl(),
     )
+
+    @Test fun `indoor address without scheme gets rtsp and the credentials`() = assertEquals(
+        "rtsp://hall:in%23door@192.0.2.20/cam/realmonitor?channel=1&subtype=1",
+        camera.copy(
+            indoorRtsp = "192.0.2.20/cam/realmonitor?channel=1&subtype=1",
+            indoorUser = " hall ",
+            indoorPassword = "in#door",
+        ).indoorRtspUrl(),
+    )
+
+    @Test fun `indoor full address gets the credentials too`() = assertEquals(
+        "rtsp://hall:pw@192.0.2.20:554/stream",
+        camera.copy(indoorRtsp = "rtsp://192.0.2.20:554/stream", indoorUser = "hall", indoorPassword = "pw").indoorRtspUrl(),
+    )
+
+    @Test fun `indoor address without user is used as typed`() = assertEquals(
+        "rtsp://192.0.2.20/stream",
+        camera.copy(indoorRtsp = "192.0.2.20/stream").indoorRtspUrl(),
+    )
 }

@@ -85,10 +85,25 @@ data class Doorbell(
             .replace(RTSP_HOST, host.trim())
     }
 
-    /** The indoor camera's RTSP address; null when there is none. */
-    fun indoorRtspUrl(): String? = indoorRtsp.trim().ifEmpty { null }
-        ?.replace(RTSP_USER, Uri.encode(indoorUser))
-        ?.replace(RTSP_PASS, Uri.encode(indoorPassword))
+    /**
+     * The indoor camera's RTSP address; null when there is none. Typed as a full address, or
+     * just `host/path` (as `192.168.1.50/cam/realmonitor?channel=1&subtype=1`): `rtsp://` is
+     * added, and so are [indoorUser] and [indoorPassword] when the address holds neither
+     * credentials nor the [RTSP_USER] / [RTSP_PASS] placeholders.
+     */
+    fun indoorRtspUrl(): String? {
+        val typed = indoorRtsp.trim().ifEmpty { return null }
+        val withScheme = if ("://" in typed) typed else "rtsp://$typed"
+        val start = withScheme.indexOf("://") + 3
+        val authority = withScheme.substring(start).substringBefore('/')
+        val placeholders = RTSP_USER in withScheme || RTSP_PASS in withScheme
+        val url = if (!placeholders && '@' !in authority && indoorUser.isNotBlank()) {
+            withScheme.substring(0, start) + "{user}:{pass}@" + withScheme.substring(start)
+        } else {
+            withScheme
+        }
+        return url.replace(RTSP_USER, Uri.encode(indoorUser.trim())).replace(RTSP_PASS, Uri.encode(indoorPassword))
+    }
 
     private fun credentials() = "${Uri.encode(username)}:${Uri.encode(password)}"
 }
