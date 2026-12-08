@@ -31,6 +31,8 @@ data class DoorbellConfig(
     val sipPassword: String = "",
     /** Answer shows a camera (video call) instead of a phone. */
     val videoCallIcon: Boolean = false,
+    /** Record answered calls, both voices (#49). Off unless the user turns it on (privacy). */
+    val recordCalls: Boolean = false,
     /** Days the call history keeps a call (#25); KEEP_FOREVER (0): always. */
     val historyDays: Int = DEFAULT_HISTORY_DAYS,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
@@ -125,6 +127,7 @@ internal object Keys {
     val oldAnswerColor = stringPreferencesKey("answer_color")
     val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
+    val recordCalls = booleanPreferencesKey("record_calls")
     val historyDays = intPreferencesKey("history_days")
     val remoteLogs = booleanPreferencesKey("remote_logs")
     val logServer = stringPreferencesKey("log_server")
@@ -160,6 +163,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     remove(Keys.oldAnswerColor)
     remove(Keys.oldDeclineColor)
     this[Keys.videoCallIcon] = config.videoCallIcon
+    this[Keys.recordCalls] = config.recordCalls
     this[Keys.historyDays] = config.historyDays
     this[Keys.remoteLogs] = config.remoteLogs
     this[Keys.logServer] = config.logServer.trim()
@@ -197,6 +201,7 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     sipUser = this[Keys.sipUser].orEmpty(),
     sipPassword = this[Keys.sipPassword].orEmpty(),
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
+    recordCalls = this[Keys.recordCalls] ?: false,
     historyDays = this[Keys.historyDays] ?: DEFAULT_HISTORY_DAYS,
     remoteLogs = this[Keys.remoteLogs] ?: false,
     logServer = this[Keys.logServer].orEmpty(),

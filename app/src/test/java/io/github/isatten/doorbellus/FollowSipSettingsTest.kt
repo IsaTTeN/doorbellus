@@ -27,6 +27,8 @@ private class FakeSipEngine : SipEngine {
     override fun stop() { calls += null }
     override fun refresh(networkChanged: Boolean) = Unit
     override fun renewRegistration() = Unit
+    override var recordingDir: java.io.File? = null
+    override val recordings: kotlinx.coroutines.flow.Flow<io.github.isatten.doorbellus.sip.CallRecording> = kotlinx.coroutines.flow.emptyFlow()
     override fun answer(callId: Long) = Unit
     override fun hangUp(callId: Long) = Unit
     override fun sendDtmf(callId: Long, digits: String) = Unit

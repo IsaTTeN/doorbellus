@@ -56,7 +56,19 @@ interface SipEngine {
 
     /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
     fun acknowledgeEnded(callId: Long)
+
+    /**
+     * Where answered calls are recorded (#49), both voices mixed into `<call id>.wav`; null
+     * records nothing. Read when a call's audio starts: a change applies to the next call.
+     */
+    var recordingDir: java.io.File?
+
+    /** A call's recording, complete once the call has ended. */
+    val recordings: kotlinx.coroutines.flow.Flow<CallRecording>
 }
+
+/** The WAV of call [callId], both voices mixed, closed and complete. */
+data class CallRecording(val callId: Long, val wav: java.io.File)
 
 data class VideoSize(val width: Int, val height: Int)
 
