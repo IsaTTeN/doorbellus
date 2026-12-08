@@ -55,10 +55,14 @@ class BackgroundRulesTest {
         }
     }
 
-    @Test fun `the call shows the PBX's caller unless the doorbell has a name`() {
-        assertEquals("Door", callLook(DoorbellConfig()).caller("Door"))
-        assertEquals("Street door", callLook(DoorbellConfig(doorbells = listOf(Doorbell(name = " Street door ")))).caller("Door"))
-        assertEquals("Door", callLook(DoorbellConfig(doorbells = listOf(Doorbell(name = "  ")))).caller("Door"))
+    @Test fun `the call shows the calling doorbell's name, the PBX's otherwise`() {
+        val front = Doorbell(id = "f", name = " Front door ", sipCaller = "9010")
+        val gate = Doorbell(id = "g", name = "Gate", sipCaller = "9011")
+        assertEquals(CallAlert.Ring("Front door", 7), callAlert(CallState.Incoming("Door", 7, "9010"), listOf(front, gate)))
+        assertEquals(CallAlert.InCall("Gate", 7), callAlert(CallState.Active("Door", 7, "9011"), listOf(front, gate)))
+        assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7, "9099"), listOf(front, gate)))
+        assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7, "9010"), listOf(front.copy(name = " "))))
+        assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7, "9010")))
     }
 
     @Test fun `answer shows a camera only when asked`() {

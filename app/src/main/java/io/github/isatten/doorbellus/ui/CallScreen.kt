@@ -94,7 +94,8 @@ private val BUTTON_SLOT = 88.dp
 @Composable
 fun CallScreen(
     call: CallState,
-    doorbell: Doorbell,
+    /** The calling doorbell; null for an unknown caller: no preview, no door button. */
+    doorbell: Doorbell?,
     sipVideoSize: VideoSize?,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onVideoRendered: () -> Unit,
@@ -109,9 +110,10 @@ fun CallScreen(
         onDispose { view.keepScreenOn = false }
     }
 
+    val name = doorbell?.name?.trim()?.ifEmpty { null }
     val title = when (call) {
-        is CallState.Incoming -> stringResource(R.string.ringing, call.from)
-        is CallState.Active -> stringResource(R.string.in_call, call.from)
+        is CallState.Incoming -> stringResource(R.string.ringing, name ?: call.from)
+        is CallState.Active -> stringResource(R.string.in_call, name ?: call.from)
         is CallState.Ended -> when (call.reason) {
             EndReason.ANSWERED_ELSEWHERE -> stringResource(R.string.answered_elsewhere)
             EndReason.MISSED -> stringResource(R.string.missed)
@@ -145,7 +147,7 @@ fun CallScreen(
                 )
             }
             val sipVideoShown = call is CallState.Active && sipVideoSize != null
-            if (call !is CallState.Ended && doorbell.isCameraComplete && !sipVideoShown) {
+            if (call !is CallState.Ended && doorbell != null && doorbell.isCameraComplete && !sipVideoShown) {
                 RtspVideo(
                     url = doorbell.rtspUrl(),
                     listen = doorbell.listen && call is CallState.Incoming,
@@ -173,7 +175,7 @@ fun CallScreen(
                 // was, open the door where "answer" was.
                 is CallState.Active -> DoorControls(
                     callId = call.id,
-                    hasCode = doorbell.dtmfCode.isNotBlank(),
+                    hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
                     onHangUp = onHangUp,
                     onOpenDoor = onOpenDoor,
                 )

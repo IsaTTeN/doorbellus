@@ -2,7 +2,9 @@ package io.github.isatten.doorbellus.background
 
 import android.content.pm.ServiceInfo
 import android.telecom.DisconnectCause
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.forCaller
 import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
@@ -24,9 +26,14 @@ internal sealed interface CallAlert {
     data class InCall(val from: String, val callId: Long) : CallAlert
 }
 
-internal fun callAlert(state: CallState): CallAlert = when (state) {
-    is CallState.Incoming -> CallAlert.Ring(state.from, state.id)
-    is CallState.Active -> CallAlert.InCall(state.from, state.id)
+/** Who a call shows as calling: its doorbell's name (#17), or the PBX's caller name. */
+internal fun callerName(from: String, caller: String, doorbells: List<Doorbell>): String =
+    doorbells.forCaller(caller)?.name?.trim()?.ifEmpty { null } ?: from
+
+/** [doorbells]: to show the calling doorbell's name instead of the PBX's. */
+internal fun callAlert(state: CallState, doorbells: List<Doorbell> = emptyList()): CallAlert = when (state) {
+    is CallState.Incoming -> CallAlert.Ring(callerName(state.from, state.caller, doorbells), state.id)
+    is CallState.Active -> CallAlert.InCall(callerName(state.from, state.caller, doorbells), state.id)
     is CallState.Ended, CallState.Idle -> CallAlert.Quiet
 }
 
@@ -73,17 +80,13 @@ internal fun ringing(alert: CallAlert, appInFront: Boolean, viewed: Boolean = fa
     else -> Ringing.APP
 }
 
-/** How the call notification looks, from the settings: null means the default. */
+/** How the call notification looks, from the settings. */
 internal data class CallLook(
-    val name: String? = null,
+    /** Answer shows a camera (video call) instead of a phone. */
     val video: Boolean = false,
-) {
-    /** The caller shown: the doorbell's name from the settings, or the PBX's. */
-    fun caller(from: String): String = name ?: from
-}
+)
 
 internal fun callLook(config: DoorbellConfig) = CallLook(
-    name = config.doorbell.name.trim().ifEmpty { null },
     video = config.videoCallIcon,
 )
 
