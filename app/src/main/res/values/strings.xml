@@ -50,4 +50,9 @@
     <string name="show_hidden">Show password</string>
     <string name="hide_hidden">Hide password</string>
     <string name="sip_server_invalid">Not a valid address. Examples: 192.168.1.10, pbx.local:5070</string>
+    <string name="section_logs">Debug logs</string>
+    <string name="remote_logs">Send logs to my server</string>
+    <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
+    <string name="log_server">Log server (IP or IP:port)</string>
+    <string name="log_server_invalid">Not a valid address. Examples: 192.168.1.20, logs.lan:9428</string>
 </resources>
