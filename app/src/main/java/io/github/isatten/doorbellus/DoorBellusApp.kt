@@ -6,6 +6,8 @@ import android.net.Network
 import io.github.isatten.doorbellus.background.AppInFront
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
+import io.github.isatten.doorbellus.log.RemoteLogs
+import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,7 @@ class DoorBellusApp : Application() {
         private set
     lateinit var engine: SipEngine
         private set
+    private lateinit var remoteLogs: RemoteLogs
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -35,8 +38,11 @@ class DoorBellusApp : Application() {
         super.onCreate()
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
+        remoteLogs = RemoteLogs(this)
+        scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }
         engine = PjsipEngine(this)
         scope.launch { followSipSettings(settings.config, engine) }
+        scope.launch { engine.call.collect(remoteLogs::onCallState) }
         watchNetwork()
     }
 
@@ -51,6 +57,13 @@ class DoorBellusApp : Application() {
         })
     }
 }
+
+/** Remote logs settings, with every secret the logs must never show. */
+internal fun DoorbellConfig.remoteLogsConfig() = RemoteLogsConfig(
+    enabled = remoteLogs,
+    server = logServer,
+    secrets = listOf(password, sipPassword, dtmfCode, dtmfCode.replace(",", "")).filter { it.isNotBlank() },
+)
 
 /**
  * Registers with the SIP account of the settings, again only when that account changes

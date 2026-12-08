@@ -30,6 +30,14 @@ internal fun dtmfGroups(digits: String): List<String> =
     digits.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
+ * Whether a door code group, sent after a pause, may still go out: only to the call
+ * where the code was started, while it is answered. If that call ended and another one
+ * came in during the pause, the pending digits are dropped (#13).
+ */
+internal fun <T : Any> shouldSendPendingDtmf(startedOn: T, current: T?, state: CallState): Boolean =
+    current === startedOn && state is CallState.Active
+
+/**
  * Why a call ended. A call that never got past ringing was missed, unless the PBX
  * says it was answered elsewhere (another phone of the ring group).
  */

@@ -11,6 +11,20 @@ import org.junit.Test
 class DoorbellConfigTest {
     private val sip = DoorbellConfig(sipServer = "pbx.example", sipUser = "9002", sipPassword = "secret")
 
+    // ---- SIP line switch (#24) ----------------------------------------------
+
+    @Test fun `switched off line means no account`() = assertNull(sip.copy(sipEnabled = false).sipAccount())
+
+    @Test fun `switching the line back on gives the same account`() =
+        assertEquals(sip.sipAccount(), sip.copy(sipEnabled = false).copy(sipEnabled = true).sipAccount())
+
+    @Test fun `switched off line keeps its settings`() {
+        val off = sip.copy(sipEnabled = false)
+        assertEquals(sip.sipServer, off.sipServer)
+        assertEquals(sip.sipUser, off.sipUser)
+        assertEquals(sip.sipPassword, off.sipPassword)
+    }
+
     // ---- defaults ------------------------------------------------------------
 
     @Test fun `new config is empty`() {
@@ -20,6 +34,7 @@ class DoorbellConfigTest {
         assertEquals("", c.password)
         assertFalse(c.highQuality)
         assertFalse(c.listen)
+        assertTrue(c.sipEnabled)
         assertEquals("", c.sipServer)
         assertEquals("", c.sipUser)
         assertEquals("", c.sipPassword)
@@ -62,10 +77,60 @@ class DoorbellConfigTest {
     @Test fun `server is the part before the port`() =
         assertEquals("192.0.2.1", sip.copy(sipServer = "192.0.2.1:5080").sipAccount()!!.server)
 
-    @Test fun `non numeric port falls back to 5060`() {
-        val acc = sip.copy(sipServer = "pbx.example:sip").sipAccount()!!
+    @Test fun `non numeric port means no account`() =
+        assertNull(sip.copy(sipServer = "pbx.example:sip").sipAccount())
+
+    // #12
+    @Test fun `port without host means no account`() = assertNull(sip.copy(sipServer = ":5070").sipAccount())
+
+    @Test fun `port 0 means no account`() = assertNull(sip.copy(sipServer = "pbx.example:0").sipAccount())
+
+    @Test fun `port above 65535 means no account`() = assertNull(sip.copy(sipServer = "pbx.example:65536").sipAccount())
+
+    @Test fun `negative port means no account`() = assertNull(sip.copy(sipServer = "pbx.example:-5").sipAccount())
+
+    @Test fun `lowest and highest ports are valid`() {
+        assertEquals(1, sip.copy(sipServer = "pbx.example:1").sipAccount()!!.port)
+        assertEquals(65535, sip.copy(sipServer = "pbx.example:65535").sipAccount()!!.port)
+    }
+
+    @Test fun `spaces around host and port are ignored`() {
+        val acc = sip.copy(sipServer = " pbx.example : 5070 ").sipAccount()!!
         assertEquals("pbx.example", acc.server)
+        assertEquals(5070, acc.port)
+    }
+
+    @Test fun `space inside the host means no account`() = assertNull(sip.copy(sipServer = "pbx example").sipAccount())
+
+    @Test fun `ipv6 in brackets with port`() {
+        val acc = sip.copy(sipServer = "[2001:db8::1]:5070").sipAccount()!!
+        assertEquals("[2001:db8::1]", acc.server)
+        assertEquals(5070, acc.port)
+    }
+
+    @Test fun `ipv6 in brackets without port uses 5060`() {
+        val acc = sip.copy(sipServer = "[2001:db8::1]").sipAccount()!!
+        assertEquals("[2001:db8::1]", acc.server)
         assertEquals(5060, acc.port)
+    }
+
+    @Test fun `bare ipv6 gets brackets and port 5060`() {
+        val acc = sip.copy(sipServer = "2001:db8::1").sipAccount()!!
+        assertEquals("[2001:db8::1]", acc.server)
+        assertEquals(5060, acc.port)
+    }
+
+    @Test fun `unclosed bracket means no account`() = assertNull(sip.copy(sipServer = "[2001:db8::1:5070").sipAccount())
+
+    @Test fun `empty brackets mean no account`() = assertNull(sip.copy(sipServer = "[]:5070").sipAccount())
+
+    @Test fun `text after the bracket that is not a port means no account`() =
+        assertNull(sip.copy(sipServer = "[2001:db8::1]5070").sipAccount())
+
+    @Test fun `invalid server is flagged for the settings screen`() {
+        assertTrue(sip.copy(sipServer = ":5070").isSipServerInvalid)
+        assertFalse(sip.copy(sipServer = "pbx.example:5070").isSipServerInvalid)
+        assertFalse(sip.copy(sipServer = "").isSipServerInvalid) // empty is "not configured", not an error
     }
 
     @Test fun `empty port falls back to 5060`() {

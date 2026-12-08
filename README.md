@@ -73,6 +73,12 @@ SDK installed:
 ./gradlew assembleDebug
 ```
 
+Unit tests (JVM, no phone needed) run on every pull request:
+
+```bash
+./gradlew testDebugUnitTest
+```
+
 The SIP engine is [PJSIP](https://www.pjsip.org/) 2.18 (pjsua2), shipped
 prebuilt in the `pjsip` module (`libpjsua2.so` and its Java bindings), so no NDK
 is needed to build the app. To rebuild it from source (NDK r30 and SWIG):

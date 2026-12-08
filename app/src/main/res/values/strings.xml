@@ -5,6 +5,8 @@
     <string name="section_camera">Doorbell video (RTSP)</string>
     <string name="camera_help">To see the doorbell while it rings and in Watch live. This is not your SIP extension. Create a view-only user in the doorbell\'s web page; don\'t use admin.</string>
     <string name="section_sip">Phone line (SIP)</string>
+    <string name="sip_enabled">Connect to the SIP server</string>
+    <string name="sip_enabled_help">Turn off to stop receiving doorbell calls on this phone. Your settings are kept.</string>
     <string name="section_door">Door</string>
     <string name="section_call_notification">Call notification</string>
     <string name="doorbell_name">Doorbell name</string>
@@ -37,6 +39,7 @@
     <string name="reg_ok">Ready: the doorbell will ring here</string>
     <string name="reg_progress">Connecting to the SIP server…</string>
     <string name="reg_none">SIP line not configured</string>
+    <string name="reg_off">SIP line turned off</string>
     <string name="reg_failed">SIP registration failed: %1$s</string>
     <string name="background_ok">The doorbell will ring even with the app closed and the phone locked.</string>
     <string name="issue_local_network">DoorBellus cannot reach your home network (PBX and doorbell): allow access to nearby devices.</string>
@@ -59,9 +62,17 @@
     <string name="view_call">View</string>
     <string name="hang_up">Hang up</string>
     <string name="open_door">Open door</string>
+    <string name="hold_to_open">Hold to open the door</string>
+    <string name="door_opened">Door opened</string>
     <string name="answered_elsewhere">Answered on another phone</string>
     <string name="missed">Missed call</string>
     <string name="call_ended">Call ended</string>
     <string name="show_hidden">Show password</string>
     <string name="hide_hidden">Hide password</string>
+    <string name="sip_server_invalid">Not a valid address. Examples: 192.168.1.10, pbx.local:5070</string>
+    <string name="section_logs">Debug logs</string>
+    <string name="remote_logs">Send logs to my server</string>
+    <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
+    <string name="log_server">Log server (IP or IP:port)</string>
+    <string name="log_server_invalid">Not a valid address. Examples: 192.168.1.20, logs.lan:9428</string>
 </resources>

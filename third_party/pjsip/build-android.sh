@@ -24,6 +24,25 @@ export ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/$NDK_VERSION}
 command -v swig >/dev/null || { echo "swig not found (Arch/Manjaro: sudo pacman -S swig)"; exit 1; }
 [ -d "$ANDROID_NDK_ROOT" ] || { echo "NDK not found at $ANDROID_NDK_ROOT"; exit 1; }
 
+# PJSIP collects the RTP packets of each incoming video frame in an array sized
+# from the *outgoing* video format, min 100 packets. Our door station's offer has
+# no H.264 fmtp, so level 1.0 is negotiated, we send 176x144 and the limit stays
+# at 100, while its 720p key frames are 85-120 packets: the rest are dropped
+# ("Discarding N frames because array is full!") and the picture freezes until
+# the next key frame (issue #10). Raise only that array to 512 packets; the
+# jitter buffer, sized from the same number, stays as it is. MIN_CHUNKS_PER_FRM
+# has no #ifndef, so config_site.h can't do it. sed doesn't fail when the line
+# isn't there (e.g. a newer PJSIP), so check the result and stop if it's missing.
+RX_FRAME_PATCHED='    stream->rx_frame_cnt = PJ_MAX(chunks_per_frm * 2, 512);'
+patch_rx_frame_limit() {
+  local file="$1"
+  sed -i 's/^    stream->rx_frame_cnt = chunks_per_frm \* 2;$/'"$RX_FRAME_PATCHED"'/' "$file"
+  if [ "$(grep -cxF "$RX_FRAME_PATCHED" "$file")" != 1 ]; then
+    echo "Could not patch the video receive limit in $file (issue #10): check the code"
+    exit 1
+  fi
+}
+
 mkdir -p "$WORK"
 TARBALL="$WORK/pjproject-$PJ_VERSION.tar.gz"
 if [ ! -f "$TARBALL" ]; then
@@ -39,6 +58,7 @@ for ABI in "${ABIS[@]}"; do
   rm -rf "$SRC"
   tar xzf "$TARBALL" -C "$WORK"
   cp "$HERE/config_site.h" "$SRC/pjlib/include/pj/config_site.h"
+  patch_rx_frame_limit "$SRC/pjmedia/src/pjmedia/vid_stream.c"
   (
     cd "$SRC"
     TARGET_ABI="$ABI" APP_PLATFORM="$APP_PLATFORM" ./configure-android --use-ndk-cflags \

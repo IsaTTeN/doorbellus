@@ -17,6 +17,7 @@
 ## Fase 1: prototipo técnico (spike)
 Objetivo: demostrar que el motor funciona con el Dahua antes de diseñar la UI.
 - [x] Proyecto Android base (Kotlin, Compose, Gradle con versiones fijadas).
+- [x] Tests unitarios (JVM) de ajustes y lógica SIP, ejecutados en cada PR (#11).
 Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
 1. Vídeo RTSP
    - [x] Configuración del portero (IP, usuario, contraseña) y vista RTSP con
@@ -41,6 +42,11 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
          clave; GOP del portero = 50 a 25 fps). Barras de relleno a 10 fps para que
          Asterisk aprenda la dirección enseguida.
    - [x] Estabilidad: 4 llamadas seguidas con vídeo y audio, sin cierres (2026-12-06).
+   - [x] Imágenes clave cortadas (vídeo congelado o a tirones, sobre todo en el Pixel):
+         PJSIP parcheado para recibir imágenes de hasta 512 paquetes (antes 100;
+         #15 no bastaba con el portero real, ver #10).
+   - [ ] Confirmarlo con el portero real y movimiento delante, en los dos móviles
+         (sin "array is full" en el log).
    - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
          contestar el vídeo iba ~4 s por detrás del audio SIP: hace falta el paso 3.
 
@@ -49,18 +55,23 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 ## Fase 2: app usable (MVP)
 - [ ] Servicio en primer plano para recibir llamadas con la app cerrada.
 - [ ] Pantalla de llamada entrante a pantalla completa, también con el móvil bloqueado.
-- [ ] Integración con Telecom / `ConnectionService` (`core-telecom`; falta probarla).
-- [ ] Configuración de uno o varios porteros (cuenta SIP, extensión, método de apertura).
+- [ ] Integración con Telecom / `ConnectionService`.
+- [ ] Varios porteros y de otros fabricantes (#17): una línea SIP y una lista de
+      porteros, cada uno con su nombre, su extensión (para saber cuál llama), su RTSP
+      (plantilla por fabricante o personalizada) y su método y código de apertura.
+      Migrar automáticamente el portero actual.
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
 - [ ] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
-      (contestada aquí / en otro teléfono / perdida).
-- [ ] Grabación de cada llamada, desde que suena hasta que se cuelga, en un MP4:
+      (contestada aquí / en otro teléfono / perdida). Página «Calls» (#25).
+- [ ] Grabación de cada llamada (#25), desde que suena hasta que se cuelga, en un MP4:
       - Mientras suena (y llamadas perdidas): vídeo + audio del portero por RTSP.
       - Tras contestar: vídeo SIP (recodificado con el codificador del móvil) y
         **las dos voces** mezcladas en el puente de audio de PJSIP, como hace
         Wadophone (liblinphone `call.startRecording()`, MKV, solo desde que contesta).
       - Paso intermedio posible: grabar solo desde que se contesta.
-      - Carpeta elegida por el usuario (selector de carpetas de Android).
+      - Ajustes: grabar sí/no (apagado por defecto), carpeta elegida por el
+        usuario (selector de carpetas de Android), calidad, qué grabar (toda la
+        llamada o solo las contestadas) y espacio máximo.
       - Reproducir la grabación al tocar la entrada del historial.
       - Borrado automático pasados N días.
       - Medir: ¿720p o flujo secundario? (RTSP 720p + SIP 720p se atascan por VPN).

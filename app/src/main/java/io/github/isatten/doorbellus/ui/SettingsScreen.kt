@@ -39,10 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.log.ingestUrl
 
 @Composable
 fun SettingsScreen(
@@ -67,7 +71,13 @@ fun SettingsScreen(
         SwitchRow(stringResource(R.string.listen), c.listen, stringResource(R.string.listen_help)) { c = c.copy(listen = it) }
 
         Section(stringResource(R.string.section_sip))
-        Field(stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri) { c = c.copy(sipServer = it) }
+        SwitchRow(stringResource(R.string.sip_enabled), c.sipEnabled, stringResource(R.string.sip_enabled_help)) {
+            c = c.copy(sipEnabled = it)
+        }
+        Field(
+            stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri,
+            error = if (c.isSipServerInvalid) stringResource(R.string.sip_server_invalid) else null,
+        ) { c = c.copy(sipServer = it) }
         Field(stringResource(R.string.sip_user), c.sipUser) { c = c.copy(sipUser = it) }
         Field(stringResource(R.string.password), c.sipPassword, password = true) { c = c.copy(sipPassword = it) }
 
@@ -83,6 +93,17 @@ fun SettingsScreen(
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), c.dtmfCode, KeyboardType.Phone, password = true) {
             c = c.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' })
+        }
+
+        Section(stringResource(R.string.section_logs))
+        SwitchRow(stringResource(R.string.remote_logs), c.remoteLogs, stringResource(R.string.remote_logs_help)) {
+            c = c.copy(remoteLogs = it)
+        }
+        if (c.remoteLogs) {
+            Field(
+                stringResource(R.string.log_server), c.logServer, KeyboardType.Uri,
+                error = if (c.logServer.isNotBlank() && ingestUrl(c.logServer) == null) stringResource(R.string.log_server_invalid) else null,
+            ) { c = c.copy(logServer = it) }
         }
 
         Button(onClick = { onSave(c) }, modifier = Modifier.fillMaxWidth()) {
@@ -139,6 +160,7 @@ private fun Field(
     value: String,
     keyboard: KeyboardType = KeyboardType.Text,
     password: Boolean = false,
+    error: String? = null,
     onChange: (String) -> Unit,
 ) {
     if (password) {
@@ -150,6 +172,8 @@ private fun Field(
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -193,9 +217,16 @@ private fun SecretField(
             keyboardType = if (keyboard == KeyboardType.Text) KeyboardType.Password else keyboard,
             autoCorrectEnabled = false,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        // The secure field gives its real text to accessibility services even when
+        // hidden and "speak passwords" is off (#21). Expose dots instead while hidden,
+        // as Android's own password fields do; the field stays marked as a password.
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { if (!revealed) editableText = AnnotatedString(MASK.repeat(state.text.length)) },
     )
 }
+
+private const val MASK = "\u2022"
 
 /** Short explanation under a section title or a switch. */
 @Composable

@@ -4,6 +4,8 @@
     <string name="section_camera">Vídeo del portero (RTSP)</string>
     <string name="camera_help">Para ver al portero mientras suena y en «Ver en directo». No es tu extensión SIP. Crea en la web del portero un usuario solo para ver vídeo; no uses el admin.</string>
     <string name="section_sip">Línea telefónica (SIP)</string>
+    <string name="sip_enabled">Conectar al servidor SIP</string>
+    <string name="sip_enabled_help">Desactívalo para dejar de recibir llamadas del portero en este móvil. Los ajustes se conservan.</string>
     <string name="section_door">Puerta</string>
     <string name="section_call_notification">Notificación de llamada</string>
     <string name="doorbell_name">Nombre del portero</string>
@@ -36,6 +38,7 @@
     <string name="reg_ok">Listo: el portero sonará aquí</string>
     <string name="reg_progress">Conectando con el servidor SIP…</string>
     <string name="reg_none">Línea SIP sin configurar</string>
+    <string name="reg_off">Línea SIP desactivada</string>
     <string name="reg_failed">Fallo al registrar en SIP: %1$s</string>
     <string name="background_ok">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</string>
     <string name="issue_local_network">DoorBellus no puede llegar a tu red de casa (centralita y portero): permite el acceso a dispositivos cercanos.</string>
@@ -58,9 +61,17 @@
     <string name="view_call">Ver</string>
     <string name="hang_up">Colgar</string>
     <string name="open_door">Abrir puerta</string>
+    <string name="hold_to_open">Mantén pulsado para abrir la puerta</string>
+    <string name="door_opened">Puerta abierta</string>
     <string name="answered_elsewhere">Contestado en otro teléfono</string>
     <string name="missed">Llamada perdida</string>
     <string name="call_ended">Llamada terminada</string>
     <string name="show_hidden">Mostrar contraseña</string>
     <string name="hide_hidden">Ocultar contraseña</string>
+    <string name="sip_server_invalid">Dirección no válida. Ejemplos: 192.168.1.10, pbx.local:5070</string>
+    <string name="section_logs">Registros de depuración</string>
+    <string name="remote_logs">Enviar registros a mi servidor</string>
+    <string name="remote_logs_help">Para saber por qué falló una llamada, incluso sin cable. La red, la señal Wi-Fi, la batería y las llamadas van a tu propio servidor de registros (VictoriaLogs); nunca las contraseñas ni el código de la puerta. Mientras el servidor no esté al alcance, los registros esperan en el teléfono.</string>
+    <string name="log_server">Servidor de registros (IP o IP:puerto)</string>
+    <string name="log_server_invalid">Dirección no válida. Ejemplos: 192.168.1.20, logs.lan:9428</string>
 </resources>

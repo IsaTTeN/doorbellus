@@ -121,6 +121,9 @@ class BackgroundRulesTest {
         assertTrue(callScreenDone(CallState.Idle))
     }
 
+    @Test fun `the service stays off while the sip line is switched off`() =
+        assertFalse(shouldRunService(DoorbellConfig(sipEnabled = false, sipServer = "pbx.example", sipUser = "9002")))
+
     @Test fun `registration outlives several missed keep-alives`() =
         assertTrue(REGISTRATION_EXPIRES_SEC * 1000L >= 3 * KEEP_ALIVE_INTERVAL_MS)
 

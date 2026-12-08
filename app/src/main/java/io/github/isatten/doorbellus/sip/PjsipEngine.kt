@@ -125,6 +125,8 @@ class PjsipEngine(context: Context) : SipEngine {
     /**
      * Sends the door code. A comma is a pause, as in Wadophone: "1,2,3" sends 1, waits
      * [DTMF_PAUSE_MS], sends 2, and so on. Some door stations miss digits sent back to back.
+     * Digits still pending when the call that started the code is no longer the current
+     * one are dropped, never sent to a newer call (#13).
      */
     override fun sendDtmf(callId: Long, digits: String) {
         dtmfGroups(digits).forEachIndexed { i, group ->
@@ -271,6 +273,9 @@ class PjsipEngine(context: Context) : SipEngine {
             if (!codec.codecId.startsWith("H264", ignoreCase = true)) continue
             val prm = ep.getVideoCodecParam(codec.codecId)
             prm.encFmt = prm.encFmt.apply {
+                // The size we send. With the door station's offer (H.264 with no fmtp,
+                // so level 1.0) PJSIP caps it at 176x144 anyway. The receive-side
+                // packet limit no longer depends on it: see build-android.sh (#10).
                 width = 176
                 height = 144
                 // Asterisk switches its RTP target only after a few packets in a row from

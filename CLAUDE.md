@@ -36,6 +36,12 @@ Lee antes de trabajar:
   `fix(sip): ...`, `docs: ...`); tipos y ámbitos en CONTRIBUTING.md. Ramas
   `<tipo>/<descripcion>`. La PR lleva `Closes #N`; se fusiona con *Squash and
   merge*, así que el título de la PR es el mensaje final en `main`.
+- Antes de cada commit: `./gradlew testDebugUnitTest assembleDebug`. Lógica nueva
+  que se pueda probar sin móvil, con su test en `app/src/test`.
+- Para abrir la app por adb: `adb shell am start -n
+  io.github.isatten.doorbellus.debug/io.github.isatten.doorbellus.MainActivity`.
+  Nunca `monkey` (manda una pulsación al azar: activó Accesibilidad con
+  interruptores en el móvil del usuario).
 
 ## Decisiones fijadas (no re-litigar sin motivo nuevo)
 - Kotlin + Jetpack Compose + Material 3.
@@ -57,7 +63,7 @@ Lee antes de trabajar:
 
 ## Entorno de compilación (este PC, Linux)
 - Android SDK en `~/Android/Sdk` (instalado para Wadophone). compileSdk 37.1.
-- JDK 17 del sistema. Gradle 9.6.0 (wrapper), AGP 9.2.1 con Kotlin integrado, Kotlin 2.4.0.
+- JDK 17 del sistema. Gradle 9.6.0 (wrapper), AGP 9.5.3 con Kotlin integrado, Kotlin 2.4.0.
 - `applicationId` = `io.github.isatten.doorbellus` (permanente). Debug añade `.debug`.
 - Firma de release: clave de subida en `~/keystores/doorbellus/doorbellus-upload.jks`
   (alias `doorbellus-upload`), leída desde `keystore.properties` en la raíz (no se
