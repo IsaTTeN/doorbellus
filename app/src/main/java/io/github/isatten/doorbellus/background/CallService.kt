@@ -122,7 +122,7 @@ class CallService : Service() {
             }
             return
         }
-        notifications.showIncoming(alert.from, alert.callId)
+        notifications.showIncoming(alert.from, alert.callId, onScreen = ringing == Ringing.VIEWED)
     }
 
     /**

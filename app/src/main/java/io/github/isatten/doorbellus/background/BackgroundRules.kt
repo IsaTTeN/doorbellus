@@ -47,6 +47,13 @@ internal enum class Ringing {
      * call stays in the shade as the service's own silent notification.
      */
     APP,
+
+    /**
+     * The call screen, opened with View on the notification (#39): the notification keeps
+     * ringing under it without a heads-up, so the ringtone neither stops nor restarts, and
+     * the volume buttons silence it as over the lock screen.
+     */
+    VIEWED,
 }
 
 /**
@@ -55,14 +62,14 @@ internal enum class Ringing {
  * "listen" is on.
  *
  * @param viewed the user opened the call screen for this call from its notification (View),
- *   to see who is at the door: the notification keeps ringing under the call screen, as over
- *   the lock screen. Handing the ringtone over to the app would restart it.
+ *   to see who is at the door. Handing the ringtone over to the app would restart it.
  * @param locked over the lock screen the notification shows no heads-up: it keeps ringing
  *   under the call screen, for the same reason.
  */
 internal fun ringing(alert: CallAlert, appInFront: Boolean, viewed: Boolean = false, locked: Boolean = false): Ringing = when {
     alert !is CallAlert.Ring -> Ringing.NONE
-    !appInFront || viewed || locked -> Ringing.NOTIFICATION
+    !appInFront || locked -> Ringing.NOTIFICATION
+    viewed -> Ringing.VIEWED
     else -> Ringing.APP
 }
 
