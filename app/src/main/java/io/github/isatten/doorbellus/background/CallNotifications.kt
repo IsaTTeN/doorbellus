@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import io.github.isatten.doorbellus.CallActivity
@@ -30,8 +31,9 @@ import io.github.isatten.doorbellus.sip.RegistrationState
  * While one of the app's screens is in front and the phone is unlocked, the call screen is
  * already showing: the incoming call notification would only cover it as a heads-up. Then
  * the ringing call is the service's own notification instead, on a silent channel, and the
- * app rings itself (Ringing.APP, AppRinger), or not at all if the user opened the call
- * screen from the notification to watch the door (Ringing.SCREEN).
+ * app rings itself (Ringing.APP, AppRinger). If the user opened the call screen from the
+ * notification (View), the notification keeps ringing under it, without heads-up
+ * (Ringing.VIEWED, #39).
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -58,6 +60,23 @@ internal class CallNotifications(private val context: Context) {
                 )
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 800, 800)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
+        // The same ringing call once its call screen is open (View): as loud, but no heads-up
+        // over that screen. Same sound and vibration as the calls channel as the user left it.
+        val calls = manager.getNotificationChannel(CHANNEL_CALLS)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_CALLS_ON_SCREEN, context.getString(R.string.channel_calls_on_screen), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(
+                    calls?.sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                enableVibration(calls?.shouldVibrate() ?: true)
+                vibrationPattern = calls?.vibrationPattern ?: longArrayOf(0, 800, 800)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
@@ -124,15 +143,37 @@ internal class CallNotifications(private val context: Context) {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
-    /** Ringing: Answer / Decline / View, and the call screen at once when the phone is locked. */
-    fun showIncoming(from: String, callId: Long) {
-        val notification = incoming(CHANNEL_CALLS, from, callId)
-            .setFullScreenIntent(callScreen(callId, REQUEST_FULL_SCREEN), true)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .build()
-            .apply { flags = flags or Notification.FLAG_INSISTENT } // ring until it is gone
-        manager.notify(ID_INCOMING, notification)
+    /**
+     * Ringing: Answer / Decline / View, and the call screen at once when the phone is locked.
+     *
+     * [onScreen]: the user opened the call screen with View (#39). The same notification is
+     * updated, not replaced, onto a channel without heads-up: the heads-up over the call screen
+     * goes away while the ringtone, an insistent sound, goes on without restarting, and the
+     * volume buttons still silence it (Android silences notification sounds itself; while a
+     * Telecom call rings, those buttons never reach the app).
+     */
+    fun showIncoming(from: String, callId: Long, onScreen: Boolean = false) {
+        if (onScreen) {
+            try {
+                manager.notify(ID_INCOMING, incoming(CHANNEL_CALLS_ON_SCREEN, from, callId).withFullScreen(callId).build().ringing())
+                return
+            } catch (e: Exception) {
+                // Better a heads-up over the call screen than no ringing notification.
+                Log.w(TAG, "Could not move the ringing call off heads-up", e)
+            }
+        }
+        manager.notify(ID_INCOMING, incoming(CHANNEL_CALLS, from, callId).withFullScreen(callId).setPriority(NotificationCompat.PRIORITY_MAX).build().ringing())
     }
+
+    /**
+     * The call screen at once when the phone is locked. An incoming CallStyle that is not the
+     * service's own notification must have it, or Android refuses to post it.
+     */
+    private fun NotificationCompat.Builder.withFullScreen(callId: Long) =
+        setFullScreenIntent(callScreen(callId, REQUEST_FULL_SCREEN), true)
+
+    /** Insistent: rings until the notification is gone. */
+    private fun Notification.ringing() = apply { flags = flags or Notification.FLAG_INSISTENT }
 
     /**
      * A ringing call: Answer, Decline, and View, which opens the call screen without
@@ -196,7 +237,9 @@ internal class CallNotifications(private val context: Context) {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
         private const val CHANNEL_SERVICE = "service"
+        private const val TAG = "DoorBellus"
         private const val CHANNEL_CALLS = "calls"
+        private const val CHANNEL_CALLS_ON_SCREEN = "calls_on_screen"
         private const val CHANNEL_ONGOING = "ongoing"
         private const val REQUEST_OPEN = 0
         private const val REQUEST_SHOW = 1
