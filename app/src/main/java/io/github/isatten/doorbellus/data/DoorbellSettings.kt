@@ -26,6 +26,9 @@ data class DoorbellConfig(
     val sipPassword: String = "",
     // Door opening
     val dtmfCode: String = "",
+    // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
+    val remoteLogs: Boolean = false,
+    val logServer: String = "",
 ) {
     val isCameraComplete: Boolean get() = host.isNotBlank() && username.isNotBlank()
 
@@ -107,6 +110,8 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         val sipUser = stringPreferencesKey("sip_user")
         val sipPassword = stringPreferencesKey("sip_password")
         val dtmfCode = stringPreferencesKey("dtmf_code")
+        val remoteLogs = booleanPreferencesKey("remote_logs")
+        val logServer = stringPreferencesKey("log_server")
     }
 
     val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
@@ -122,6 +127,8 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
             it[Keys.sipUser] = config.sipUser.trim()
             it[Keys.sipPassword] = config.sipPassword
             it[Keys.dtmfCode] = config.dtmfCode.trim()
+            it[Keys.remoteLogs] = config.remoteLogs
+            it[Keys.logServer] = config.logServer.trim()
         }
     }
 
@@ -135,5 +142,7 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
         sipUser = this[Keys.sipUser].orEmpty(),
         sipPassword = this[Keys.sipPassword].orEmpty(),
         dtmfCode = this[Keys.dtmfCode].orEmpty(),
+        remoteLogs = this[Keys.remoteLogs] ?: false,
+        logServer = this[Keys.logServer].orEmpty(),
     )
 }

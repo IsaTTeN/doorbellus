@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Plain HTTP is allowed: the servers this app talks to live on the user's home
+    network (reached directly or through a VPN), where HTTPS is rare. Today that is
+    only the log server (docs/REMOTE-LOGS.md); its address is set in Settings, so it
+    cannot be listed here as a domain.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

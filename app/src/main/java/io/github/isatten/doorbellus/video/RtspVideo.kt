@@ -21,6 +21,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
+import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
@@ -66,6 +67,8 @@ fun RtspVideo(
                     .build(),
             )
             .build()
+            // Player events and errors to logcat (tag EventLogger), so they reach the remote logs.
+            .apply { addAnalyticsListener(EventLogger()) }
     }
 
     DisposableEffect(player) {
