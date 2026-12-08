@@ -21,20 +21,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.video.RtspStatus
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 
 @Composable
-fun LiveScreen(config: DoorbellConfig, onClose: () -> Unit) {
+fun LiveScreen(doorbell: Doorbell, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     var status by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         RtspVideo(
-            url = config.rtspUrl(),
-            listen = config.listen,
+            url = doorbell.rtspUrl(),
+            listen = doorbell.listen,
             onStatus = { status = it },
             modifier = Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(CAMERA_ASPECT),
         )

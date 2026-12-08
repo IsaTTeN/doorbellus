@@ -51,13 +51,13 @@ class CallActivity : ComponentActivity() {
                 if (callScreenDone(call)) return@DoorBellusTheme
                 CallScreen(
                     call = call,
-                    config = cfg,
+                    doorbell = cfg.doorbell,
                     sipVideoSize = videoSize,
                     onVideoSurface = app.engine::setVideoSurface,
                     onVideoRendered = app.engine::videoRendered,
                     onAnswer = { call.callId?.let(app.engine::answer) },
                     onHangUp = { call.callId?.let(app.engine::hangUp) },
-                    onOpenDoor = { call.callId?.let { app.engine.sendDtmf(it, cfg.dtmfCode) } },
+                    onOpenDoor = { call.callId?.let { app.engine.sendDtmf(it, cfg.doorbell.dtmfCode) } },
                     onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
                 )
             }

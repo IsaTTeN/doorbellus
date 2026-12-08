@@ -12,9 +12,9 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsSaverTest {
     private val stored = mutableListOf<DoorbellConfig>()
-    private val a = DoorbellConfig(host = "door.lan")
-    private val b = DoorbellConfig(host = "door.lan", listen = true)
-    private val c = DoorbellConfig(host = "door2.lan", listen = true)
+    private val a = DoorbellConfig(sipUser = "9002")
+    private val b = DoorbellConfig(sipUser = "9002", videoCallIcon = true)
+    private val c = DoorbellConfig(sipUser = "9003", videoCallIcon = true)
 
     private fun TestScope.saver() = SettingsSaver(this) { stored += it }
 
@@ -91,7 +91,11 @@ class SettingsSaverTest {
     }
 
     @Test fun `every other field is stored as edited`() {
-        val edited = DoorbellConfig(host = "door.lan", password = " p ", listen = true, dtmfCode = "1#")
+        val edited = DoorbellConfig(
+            doorbells = listOf(Doorbell(id = "1", host = "door.lan", password = " p ", listen = true, dtmfCode = "1#")),
+            sipPassword = " s ",
+            remoteLogs = true,
+        )
         assertEquals(edited, storable(edited, DoorbellConfig()))
     }
 }

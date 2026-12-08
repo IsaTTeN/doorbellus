@@ -9,6 +9,7 @@
     <string name="sip_enabled_help">Desactívalo para dejar de recibir llamadas del portero en este móvil. Los ajustes se conservan.</string>
     <string name="section_door">Puerta</string>
     <string name="section_call_notification">Notificación de llamada</string>
+    <string name="default_doorbell_name">Portero</string>
     <string name="doorbell_name">Nombre del portero</string>
     <string name="doorbell_name_help">Se muestra como quien llama. Vacío: el nombre que envía la centralita.</string>
     <string name="video_call_icon">Contestar con icono de cámara</string>
