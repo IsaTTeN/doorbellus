@@ -29,12 +29,10 @@
     <string name="connecting">Connecting…</string>
     <string name="first_frame_ms">Live · image in %1$d ms</string>
     <string name="video_error">No video (%1$s). Retrying…</string>
-    <string name="reg_ok">Ready: the doorbell will ring here</string>
     <string name="reg_progress">Connecting to the SIP server…</string>
     <string name="reg_none">SIP line not configured</string>
     <string name="reg_off">SIP line turned off</string>
     <string name="reg_failed">SIP registration failed: %1$s</string>
-    <string name="background_ok">The doorbell will ring even with the app closed and the phone locked.</string>
     <string name="issue_local_network">DoorBellus cannot reach your home network (PBX and doorbell): allow access to nearby devices.</string>
     <string name="fix_local_network">Allow</string>
     <string name="issue_notifications">Notifications are off: the doorbell cannot ring with the app closed.</string>
@@ -87,4 +85,13 @@
     <string name="delete_doorbell_confirm">Delete %1$s? Its settings are lost.</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
+    <string name="camera_not_set">Camera not set up</string>
+    <plurals name="reg_ok">
+        <item quantity="one">Ready: the doorbell will ring here</item>
+        <item quantity="other">Ready: the doorbells will ring here</item>
+    </plurals>
+    <plurals name="background_ok">
+        <item quantity="one">The doorbell will ring even with the app closed and the phone locked.</item>
+        <item quantity="other">The doorbells will ring even with the app closed and the phone locked.</item>
+    </plurals>
 </resources>

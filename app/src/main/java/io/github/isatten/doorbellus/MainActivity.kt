@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
                 // open: the store may not have the last edit yet (SettingsSaver waits for a pause).
                 var editing by remember { mutableStateOf<DoorbellConfig?>(null) }
                 var doorbellId by remember { mutableStateOf<String?>(null) }
+                var liveId by remember { mutableStateOf<String?>(null) }
                 fun edit(new: DoorbellConfig, immediate: Boolean) {
                     if (new == editing) return
                     editing = new
@@ -140,7 +141,11 @@ class MainActivity : ComponentActivity() {
 
                 val cfg = config ?: return@DoorBellusTheme
                 when (screen) {
-                    Screen.Live -> LiveScreen(cfg.doorbell, onClose = { screen = Screen.Home })
+                    Screen.Live -> {
+                        val watched = cfg.doorbells.firstOrNull { it.id == liveId }
+                        if (watched != null) LiveScreen(watched, onClose = { screen = Screen.Home })
+                        else LaunchedEffect(Unit) { screen = Screen.Home } // deleted meanwhile
+                    }
 
                     else -> Scaffold(Modifier.fillMaxSize()) { padding ->
                         val e = editing ?: cfg
@@ -190,8 +195,11 @@ class MainActivity : ComponentActivity() {
                                 sipOff = !cfg.sipEnabled,
                                 issues = if (shouldRunService(cfg)) issues else emptyList(),
                                 onFix = ::fix,
-                                canWatch = cfg.doorbell.isCameraComplete,
-                                onWatch = { screen = Screen.Live },
+                                doorbells = cfg.doorbells,
+                                onWatch = {
+                                    liveId = it
+                                    screen = Screen.Live
+                                },
                                 onSettings = {
                                     editing = cfg
                                     screen = Screen.Settings

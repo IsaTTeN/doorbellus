@@ -56,10 +56,11 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Servicio en primer plano para recibir llamadas con la app cerrada.
 - [ ] Pantalla de llamada entrante a pantalla completa, también con el móvil bloqueado.
 - [ ] Integración con Telecom / `ConnectionService`.
-- [ ] Varios porteros y de otros fabricantes (#17): una línea SIP y una lista de
-      porteros, cada uno con su nombre, su extensión (para saber cuál llama), su RTSP
-      (plantilla por fabricante o personalizada) y su método y código de apertura.
-      Migrar automáticamente el portero actual.
+- [x] Varios porteros (#17): una línea SIP y una lista de porteros, cada uno con su
+      nombre, su extensión (para saber cuál llama), su RTSP (Dahua o plantilla
+      personalizada) y su código de apertura; el portero actual se migró solo. En
+      Inicio, una tarjeta por portero para ver su directo.
+- [ ] Vídeo antes de descolgar por portero: RTSP / SIP / ninguno (fase 4, issue aparte).
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
 - [ ] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
       (contestada aquí / en otro teléfono / perdida). Página «Calls» (#25).
