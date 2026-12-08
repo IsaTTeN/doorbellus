@@ -1,0 +1,147 @@
+package io.github.isatten.doorbellus.history
+
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * The call history (#25), kept in the app's private storage: `calls.json` and a `photos`
+ * folder in [dir]. Never backed up nor shared (allowBackup=false). Each change rewrites the
+ * file through a temporary one, so a crash never leaves it half written.
+ */
+class CallHistory(private val dir: File, scope: CoroutineScope) {
+    private val file = File(dir, "calls.json")
+    private val photos = File(dir, "photos")
+    private val lock = Mutex()
+    private val _records = MutableStateFlow<List<CallRecord>>(emptyList())
+
+    /** Newest first. */
+    val records: StateFlow<List<CallRecord>> = _records.asStateFlow()
+
+    init {
+        scope.launch { change { it } }
+    }
+
+    /** Adds [record], or replaces the one with its id, keeping its photo if [record] has none. */
+    suspend fun put(record: CallRecord) = change { list ->
+        val photo = record.photo ?: list.firstOrNull { it.id == record.id }?.photo
+        listOf(record.copy(photo = photo)) + list.filter { it.id != record.id }
+    }
+
+    /** Sets the photo of call [id], if it is still in the history. */
+    suspend fun setPhoto(id: Long, name: String) = change { list ->
+        list.map { if (it.id == id) it.copy(photo = name) else it }
+    }
+
+    suspend fun delete(id: Long) = change { list ->
+        list.firstOrNull { it.id == id }?.photo?.let(::deletePhoto)
+        list.filter { it.id != id }
+    }
+
+    suspend fun clear() = change { list ->
+        list.mapNotNull { it.photo }.forEach(::deletePhoto)
+        emptyList()
+    }
+
+    /** Drops what is older than [days] of history, photos included. */
+    suspend fun prune(now: Long, days: Int) = change { list ->
+        val keep = kept(list, now, days)
+        val ids = keep.map { it.id }.toSet()
+        list.filter { it.id !in ids }.mapNotNull { it.photo }.forEach(::deletePhoto)
+        keep
+    }
+
+    /** Stores the caller's photo of call [id]; returns its name for [CallRecord.photo]. */
+    suspend fun savePhoto(id: Long, jpeg: ByteArray): String = withContext(Dispatchers.IO) {
+        photos.mkdirs()
+        val name = "$id.jpg"
+        val tmp = File(photos, "$name.tmp")
+        tmp.writeBytes(jpeg)
+        if (!tmp.renameTo(File(photos, name))) error("Could not store photo $name")
+        name
+    }
+
+    fun photoFile(name: String): File = File(photos, name)
+
+    private fun deletePhoto(name: String) {
+        File(photos, name).delete()
+    }
+
+    /** Reads the stored list on first use, applies [edit] and writes it back. */
+    private suspend fun change(edit: (List<CallRecord>) -> List<CallRecord>) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val current = if (loaded) _records.value else read().also { loaded = true }
+            val next = edit(current).sortedByDescending { it.startedAt }
+            if (next != current || !file.exists()) write(next)
+            _records.value = next
+        }
+    }
+
+    private var loaded = false
+
+    private fun read(): List<CallRecord> = try {
+        if (file.exists()) decodeRecords(file.readText()) else emptyList()
+    } catch (e: Exception) {
+        Log.e(TAG, "Call history unreadable, starting a new one", e)
+        emptyList()
+    }
+
+    private fun write(records: List<CallRecord>) {
+        dir.mkdirs()
+        val tmp = File(dir, "calls.json.tmp")
+        tmp.writeText(encodeRecords(records))
+        if (!tmp.renameTo(file)) Log.e(TAG, "Could not store the call history")
+    }
+
+    private companion object {
+        const val TAG = "DoorBellus"
+    }
+}
+
+/** The stored form of the history. Field names are a contract with stored histories. */
+internal fun encodeRecords(records: List<CallRecord>): String = JSONArray().apply {
+    records.forEach { r ->
+        put(
+            JSONObject()
+                .put("id", r.id)
+                .put("started", r.startedAt)
+                .put("doorbell", r.doorbellId)
+                .put("name", r.doorbellName)
+                .put("result", r.result.key)
+                .apply {
+                    r.answeredAt?.let { put("answered", it) }
+                    r.endedAt?.let { put("ended", it) }
+                    r.photo?.let { put("photo", it) }
+                },
+        )
+    }
+}.toString()
+
+/** Reads [encodeRecords]'s output; skips entries it cannot read. */
+internal fun decodeRecords(text: String): List<CallRecord> {
+    val array = JSONArray(text)
+    return (0 until array.length()).mapNotNull { i ->
+        val o = array.optJSONObject(i) ?: return@mapNotNull null
+        if (!o.has("id") || !o.has("started")) return@mapNotNull null
+        CallRecord(
+            id = o.getLong("id"),
+            startedAt = o.getLong("started"),
+            doorbellId = o.optString("doorbell"),
+            doorbellName = o.optString("name"),
+            result = CallResult.fromKey(o.optString("result")),
+            answeredAt = if (o.has("answered")) o.getLong("answered") else null,
+            endedAt = if (o.has("ended")) o.getLong("ended") else null,
+            photo = if (o.has("photo")) o.getString("photo") else null,
+        )
+    }
+}

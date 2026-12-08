@@ -94,4 +94,23 @@
         <item quantity="one">The doorbell will ring even with the app closed and the phone locked.</item>
         <item quantity="other">The doorbells will ring even with the app closed and the phone locked.</item>
     </plurals>
+    <string name="calls">Calls</string>
+    <string name="no_calls">No doorbell calls yet.</string>
+    <string name="delete_all">Delete all</string>
+    <string name="delete_all_calls_confirm">Delete the whole call history, photos included?</string>
+    <string name="close">Close</string>
+    <string name="result_answered">Answered</string>
+    <string name="result_answered_elsewhere">Answered on another phone</string>
+    <string name="result_missed">Missed</string>
+    <string name="result_declined">Declined</string>
+    <string name="result_ongoing">In progress</string>
+    <string name="section_history">Call history</string>
+    <string name="history_days">Keep calls for</string>
+    <string name="history_forever">Always</string>
+    <string name="snapshot_address">Photo address (optional)</string>
+    <string name="snapshot_address_help">For the photo in the call history: an HTTP address that returns a JPEG, with {user}, {pass} and {host} as above. Example: http://{host}/snapshot.jpg. Empty: no photo.</string>
+    <plurals name="history_n_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
 </resources>

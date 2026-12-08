@@ -74,7 +74,14 @@ sealed interface RegistrationState {
     data class Failed(val reason: String) : RegistrationState
 }
 
-enum class EndReason { HUNG_UP, MISSED, ANSWERED_ELSEWHERE }
+enum class EndReason {
+    HUNG_UP,
+    MISSED,
+    ANSWERED_ELSEWHERE,
+
+    /** Declined here while it rang (#25: the history tells it from a missed call). */
+    DECLINED,
+}
 
 /**
  * One doorbell call at a time. [id] tells calls apart (also two in a row from the same

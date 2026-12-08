@@ -8,6 +8,8 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.data.SettingsSaver
 import io.github.isatten.doorbellus.data.storable
+import io.github.isatten.doorbellus.history.CallHistory
+import java.io.File
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.sip.PjsipEngine
@@ -36,6 +38,9 @@ class DoorBellusApp : Application() {
         private set
     lateinit var engine: SipEngine
         private set
+    /** The call history (#25), written by the background service. */
+    lateinit var history: CallHistory
+        private set
     private lateinit var remoteLogs: RemoteLogs
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -45,6 +50,11 @@ class DoorBellusApp : Application() {
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         settingsSaver = SettingsSaver(MainScope()) { edited -> settings.update { stored -> storable(edited, stored) } }
+        history = CallHistory(File(filesDir, "history"), scope)
+        // Old calls go at start and whenever the kept days change; the service prunes after calls.
+        scope.launch {
+            settings.config.map { it.historyDays }.distinctUntilChanged().collect { history.prune(System.currentTimeMillis(), it) }
+        }
         remoteLogs = RemoteLogs(this)
         scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }
         engine = PjsipEngine(this)
