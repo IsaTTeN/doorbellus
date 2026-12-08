@@ -39,6 +39,9 @@ data class DoorbellConfig(
      */
     val doorbell: Doorbell get() = doorbells.firstOrNull() ?: Doorbell()
 
+    /** The doorbell calling from [caller], its SIP user; see [forCaller]. */
+    fun doorbellFor(caller: String): Doorbell? = doorbells.forCaller(caller)
+
     /** With [changed] in place of the doorbell with its id, or added if there is none. */
     fun withDoorbell(changed: Doorbell): DoorbellConfig = copy(
         doorbells = if (doorbells.any { it.id == changed.id }) {

@@ -41,12 +41,17 @@ import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.ui.HomeScreen
 import io.github.isatten.doorbellus.ui.LiveScreen
 import io.github.isatten.doorbellus.ui.SettingsScreen
+import io.github.isatten.doorbellus.ui.DoorbellScreen
+import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.newDoorbellId
+import io.github.isatten.doorbellus.data.uniqueDoorbellName
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Settings, Live }
+private enum class Screen { Home, Settings, Doorbell, Live }
 
 /**
  * Home, settings and live view. Never shown over the lock screen (settings hold passwords):
@@ -115,6 +120,15 @@ class MainActivity : ComponentActivity() {
                 val registration by app.engine.registration.collectAsStateWithLifecycle()
                 val call by app.engine.call.collectAsStateWithLifecycle()
                 var screen by remember { mutableStateOf(Screen.Home) }
+                // What Settings and the doorbell screen edit, one copy for both while they are
+                // open: the store may not have the last edit yet (SettingsSaver waits for a pause).
+                var editing by remember { mutableStateOf<DoorbellConfig?>(null) }
+                var doorbellId by remember { mutableStateOf<String?>(null) }
+                fun edit(new: DoorbellConfig, immediate: Boolean) {
+                    if (new == editing) return
+                    editing = new
+                    app.settingsSaver.edit(new, immediate)
+                }
 
                 val permissions = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
@@ -129,14 +143,45 @@ class MainActivity : ComponentActivity() {
                     Screen.Live -> LiveScreen(cfg.doorbell, onClose = { screen = Screen.Home })
 
                     else -> Scaffold(Modifier.fillMaxSize()) { padding ->
-                        if (screen == Screen.Settings) {
-                            BackHandler { screen = Screen.Home }
+                        val e = editing ?: cfg
+                        val doorbell = e.doorbells.firstOrNull { it.id == doorbellId }
+                        if (screen == Screen.Doorbell && doorbell != null) {
+                            BackHandler { screen = Screen.Settings }
+                            DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
+                            DoorbellScreen(
+                                config = e,
+                                doorbell = doorbell,
+                                onChange = ::edit,
+                                onDelete = {
+                                    edit(e.copy(doorbells = e.doorbells.filter { it.id != doorbell.id }), immediate = true)
+                                    screen = Screen.Settings
+                                },
+                                onBack = { screen = Screen.Settings },
+                                modifier = Modifier.padding(padding),
+                            )
+                        } else if (screen == Screen.Settings || screen == Screen.Doorbell) {
+                            fun leave() {
+                                screen = Screen.Home
+                                editing = null
+                            }
+                            BackHandler { leave() }
                             // Whatever is still waiting is stored on leaving, however that happens.
                             DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
                             SettingsScreen(
-                                initial = cfg,
-                                onChange = app.settingsSaver::edit,
-                                onBack = { screen = Screen.Home },
+                                config = e,
+                                onChange = ::edit,
+                                onEditDoorbell = {
+                                    doorbellId = it
+                                    screen = Screen.Doorbell
+                                },
+                                onAddDoorbell = {
+                                    val name = uniqueDoorbellName(getString(R.string.default_doorbell_name), e.doorbells)
+                                    val added = Doorbell(id = newDoorbellId(), name = name)
+                                    edit(e.withDoorbell(added), immediate = true)
+                                    doorbellId = added.id
+                                    screen = Screen.Doorbell
+                                },
+                                onBack = { leave() },
                                 modifier = Modifier.padding(padding),
                             )
                         } else {
@@ -147,7 +192,10 @@ class MainActivity : ComponentActivity() {
                                 onFix = ::fix,
                                 canWatch = cfg.doorbell.isCameraComplete,
                                 onWatch = { screen = Screen.Live },
-                                onSettings = { screen = Screen.Settings },
+                                onSettings = {
+                                    editing = cfg
+                                    screen = Screen.Settings
+                                },
                                 modifier = Modifier.padding(padding),
                             )
                         }

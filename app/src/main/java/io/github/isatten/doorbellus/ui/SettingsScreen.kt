@@ -15,6 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -37,7 +39,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.DOORBELL_NAME_MAX
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 
@@ -45,94 +46,95 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
  * Settings, stored as they are edited (#37): [onChange] gets the whole config after every
  * change, with `immediate` for switches and choices and not for text (stored once typing
  * pauses, see SettingsSaver). There is no Save button: Back, or [onBack], just leaves.
+ *
+ * [config] is what is being edited, held by the caller for this screen and the doorbell
+ * screen alike, so neither reads back a value still waiting to be stored.
  */
 @Composable
 fun SettingsScreen(
-    initial: DoorbellConfig,
+    config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+    onEditDoorbell: (id: String) -> Unit,
+    onAddDoorbell: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The stored config is read once: while editing, what is shown leads (the store trims
-    // spaces and skips invalid addresses, which must not jump back into a field being typed).
-    var c by remember { mutableStateOf(initial) }
-    /** Text: stored once typing pauses. */
-    fun type(new: DoorbellConfig) {
-        if (new == c) return
-        c = new
-        onChange(new, false)
-    }
-    /** Switches and choices: stored at once. */
-    fun pick(new: DoorbellConfig) {
-        if (new == c) return
-        c = new
-        onChange(new, true)
-    }
-    // The doorbell's fields edit the first doorbell for now; a list comes next (#17).
-    val d = c.doorbell
-    fun typeDoorbell(new: Doorbell) = type(c.withDoorbell(new))
-    fun pickDoorbell(new: Doorbell) = pick(c.withDoorbell(new))
-
+    val c = config
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = (-12).dp)) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-            }
-            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
-        }
+        ScreenHeader(stringResource(R.string.settings), onBack)
         Help(stringResource(R.string.settings_autosave))
 
-        Section(stringResource(R.string.section_camera))
-        Help(stringResource(R.string.camera_help))
-        Field(stringResource(R.string.doorbell_address), d.host, KeyboardType.Uri) { typeDoorbell(d.copy(host = it)) }
-        Field(stringResource(R.string.doorbell_user), d.username) { typeDoorbell(d.copy(username = it)) }
-        Field(stringResource(R.string.doorbell_password), d.password, password = true) { typeDoorbell(d.copy(password = it)) }
-        SwitchRow(stringResource(R.string.high_quality), d.highQuality) { pickDoorbell(d.copy(highQuality = it)) }
-        SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) { pickDoorbell(d.copy(listen = it)) }
+        // Doorbells (#17): each one's camera, extension and door code on its own screen.
+        Section(stringResource(R.string.section_doorbells))
+        c.doorbells.forEach { d -> DoorbellRow(d) { onEditDoorbell(d.id) } }
+        OutlinedButton(onClick = onAddDoorbell, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.add_doorbell))
+        }
 
         Section(stringResource(R.string.section_sip))
         SwitchRow(stringResource(R.string.sip_enabled), c.sipEnabled, stringResource(R.string.sip_enabled_help)) {
-            pick(c.copy(sipEnabled = it))
+            onChange(c.copy(sipEnabled = it), true)
         }
         Field(
             stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri,
             error = if (c.isSipServerInvalid) stringResource(R.string.sip_server_invalid) else null,
-        ) { type(c.copy(sipServer = it)) }
-        Field(stringResource(R.string.sip_user), c.sipUser) { type(c.copy(sipUser = it)) }
-        Field(stringResource(R.string.password), c.sipPassword, password = true) { type(c.copy(sipPassword = it)) }
+        ) { onChange(c.copy(sipServer = it), false) }
+        Field(stringResource(R.string.sip_user), c.sipUser) { onChange(c.copy(sipUser = it), false) }
+        Field(stringResource(R.string.password), c.sipPassword, password = true) { onChange(c.copy(sipPassword = it), false) }
 
         Section(stringResource(R.string.section_call_notification))
-        Field(stringResource(R.string.doorbell_name), d.name) { typeDoorbell(d.copy(name = it.take(DOORBELL_NAME_MAX))) }
-        Help(stringResource(R.string.doorbell_name_help))
         SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
-            pick(c.copy(videoCallIcon = it))
-        }
-
-        Section(stringResource(R.string.section_door))
-        Field(stringResource(R.string.dtmf_code), d.dtmfCode, KeyboardType.Phone, password = true) {
-            typeDoorbell(d.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' }))
+            onChange(c.copy(videoCallIcon = it), true)
         }
 
         Section(stringResource(R.string.section_logs))
         SwitchRow(stringResource(R.string.remote_logs), c.remoteLogs, stringResource(R.string.remote_logs_help)) {
-            pick(c.copy(remoteLogs = it))
+            onChange(c.copy(remoteLogs = it), true)
         }
         if (c.remoteLogs) {
             Field(
                 stringResource(R.string.log_server), c.logServer, KeyboardType.Uri,
                 error = if (c.isLogServerInvalid) stringResource(R.string.log_server_invalid) else null,
-            ) { type(c.copy(logServer = it)) }
+            ) { onChange(c.copy(logServer = it), false) }
         }
     }
 }
 
+/** A doorbell in the Settings list: its name and the extension it calls from. */
 @Composable
-private fun Section(title: String) {
+private fun DoorbellRow(doorbell: Doorbell, onClick: () -> Unit) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(doorbell.name.ifBlank { stringResource(R.string.default_doorbell_name) }, style = MaterialTheme.typography.titleSmall)
+                Help(
+                    if (doorbell.sipCaller.isBlank()) stringResource(R.string.doorbell_caller_any)
+                    else stringResource(R.string.doorbell_caller_summary, doorbell.sipCaller),
+                )
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+        }
+    }
+}
+
+/** Back arrow and title, at the top of Settings and its sub-screens. */
+@Composable
+internal fun ScreenHeader(title: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = (-12).dp)) {
+        IconButton(onClick = onBack) {
+            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+        }
+        Text(title, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+internal fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
@@ -142,12 +144,14 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     label: String,
     value: String,
     keyboard: KeyboardType = KeyboardType.Text,
     password: Boolean = false,
     error: String? = null,
+    /** Shown under the field when there is no [error], e.g. a character count. */
+    supporting: String? = null,
     onChange: (String) -> Unit,
 ) {
     if (password) {
@@ -160,7 +164,7 @@ private fun Field(
         label = { Text(label) },
         singleLine = true,
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = (error ?: supporting)?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -217,7 +221,7 @@ private const val MASK = "\u2022"
 
 /** Short explanation under a section title or a switch. */
 @Composable
-private fun Help(text: String, modifier: Modifier = Modifier) {
+internal fun Help(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
@@ -227,7 +231,7 @@ private fun Help(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, help: String? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, help: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label)

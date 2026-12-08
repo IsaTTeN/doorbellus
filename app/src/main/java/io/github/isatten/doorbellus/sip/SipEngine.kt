@@ -82,10 +82,19 @@ enum class EndReason { HUNG_UP, MISSED, ANSWERED_ELSEWHERE }
  */
 sealed interface CallState {
     data object Idle : CallState
-    data class Incoming(val from: String, val id: Long = 0) : CallState
-    data class Active(val from: String, val id: Long = 0) : CallState
+    /** [from]: the caller's name for display; [caller]: its SIP user (extension), to tell doorbells apart. */
+    data class Incoming(val from: String, val id: Long = 0, val caller: String = "") : CallState
+    data class Active(val from: String, val id: Long = 0, val caller: String = "") : CallState
     data class Ended(val reason: EndReason, val id: Long = 0) : CallState
 }
+
+/** The caller's SIP user (extension) while the call rings or goes on; blank otherwise. */
+val CallState.caller: String
+    get() = when (this) {
+        is CallState.Incoming -> caller
+        is CallState.Active -> caller
+        else -> ""
+    }
 
 /** The call this state belongs to; null when idle. */
 val CallState.callId: Long?

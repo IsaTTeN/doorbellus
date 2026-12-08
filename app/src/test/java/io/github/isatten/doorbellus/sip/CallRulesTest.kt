@@ -235,4 +235,12 @@ class AcknowledgeEndedTest {
         call.acknowledgeEnded(0)
         assertEquals(CallState.Idle, call.value)
     }
+
+    @Test fun `the caller's sip user tells doorbells apart`() {
+        assertEquals("9001", sipUser("\"Doorbell\" <sip:9001@192.0.2.1>"))
+        assertEquals("9001", sipUser("<sip:9001@pbx:5060;transport=udp>"))
+        assertEquals("gate", sipUser("sips:gate@pbx.example"))
+        assertEquals("", sipUser("\"No user\" <sip:pbx.example>"))
+        assertEquals("", sipUser("garbage"))
+    }
 }

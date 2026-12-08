@@ -79,3 +79,43 @@ data class Doorbell(
 
 /** A new doorbell's [Doorbell.id]. */
 fun newDoorbellId(): String = UUID.randomUUID().toString()
+
+/**
+ * The doorbell calling from [caller], its SIP user (#17): the one with that extension; or,
+ * if none has it, the only doorbell left without an extension, so a single doorbell works
+ * without setting one. Null when no doorbell matches: the call rings without a preview
+ * and the door code is never sent (it could open the wrong door).
+ */
+fun List<Doorbell>.forCaller(caller: String): Doorbell? {
+    val user = caller.trim()
+    if (user.isNotEmpty()) firstOrNull { it.sipCaller.trim().equals(user, ignoreCase = true) }?.let { return it }
+    return filter { it.sipCaller.isBlank() }.singleOrNull()
+}
+
+/** Why a doorbell's name cannot be stored. */
+enum class NameProblem {
+    /** Blank: every doorbell needs a name, to tell them apart. */
+    EMPTY,
+
+    /** Another doorbell already has it (case ignored). */
+    TAKEN,
+}
+
+/** What is wrong with [doorbell]'s name among [all] the doorbells; null when it can be stored. */
+fun nameProblem(doorbell: Doorbell, all: List<Doorbell>): NameProblem? {
+    val name = doorbell.name.trim()
+    return when {
+        name.isEmpty() -> NameProblem.EMPTY
+        all.any { it.id != doorbell.id && it.name.trim().equals(name, ignoreCase = true) } -> NameProblem.TAKEN
+        else -> null
+    }
+}
+
+/** [base], or `base 2`, `base 3`... : the first name no doorbell in [all] has. */
+fun uniqueDoorbellName(base: String, all: List<Doorbell>): String =
+    generateSequence(1) { it + 1 }
+        .map { n ->
+            val suffix = if (n == 1) "" else " $n"
+            base.trim().take(DOORBELL_NAME_MAX - suffix.length) + suffix
+        }
+        .first { name -> all.none { it.name.trim().equals(name, ignoreCase = true) } }

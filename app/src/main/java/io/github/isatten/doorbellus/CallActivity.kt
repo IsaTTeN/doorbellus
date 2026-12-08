@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.isatten.doorbellus.background.ViewedCall
 import io.github.isatten.doorbellus.background.callScreenDone
 import io.github.isatten.doorbellus.sip.callId
+import io.github.isatten.doorbellus.sip.caller
 import io.github.isatten.doorbellus.ui.CallScreen
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
 import kotlinx.coroutines.flow.first
@@ -51,13 +52,19 @@ class CallActivity : ComponentActivity() {
                 if (callScreenDone(call)) return@DoorBellusTheme
                 CallScreen(
                     call = call,
-                    doorbell = cfg.doorbell,
+                    // The calling doorbell (#17); none for an unknown caller.
+                    doorbell = cfg.doorbellFor(call.caller),
                     sipVideoSize = videoSize,
                     onVideoSurface = app.engine::setVideoSurface,
                     onVideoRendered = app.engine::videoRendered,
                     onAnswer = { call.callId?.let(app.engine::answer) },
                     onHangUp = { call.callId?.let(app.engine::hangUp) },
-                    onOpenDoor = { call.callId?.let { app.engine.sendDtmf(it, cfg.doorbell.dtmfCode) } },
+                    onOpenDoor = {
+                        // Only the calling doorbell's own code, never another's.
+                        val code = cfg.doorbellFor(call.caller)?.dtmfCode.orEmpty()
+                        val id = call.callId
+                        if (id != null && code.isNotBlank()) app.engine.sendDtmf(id, code)
+                    },
                     onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
                 )
             }
