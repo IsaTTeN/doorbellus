@@ -37,6 +37,7 @@ enum class CallResult(
  *   or the PBX's caller name for an unknown caller.
  * @param answeredAt when it was answered here; null if it never was.
  * @param photo the caller's photo, a file name in the history's folder; null if none.
+ * @param recording the call's audio recording (#49), an M4A in the history's folder; null if none.
  */
 data class CallRecord(
     val id: Long,
@@ -47,6 +48,7 @@ data class CallRecord(
     val answeredAt: Long? = null,
     val endedAt: Long? = null,
     val photo: String? = null,
+    val recording: String? = null,
 ) {
     /** How long it was answered; null if it was not answered here or has not ended. */
     val talkMs: Long? get() = if (answeredAt != null && endedAt != null) endedAt - answeredAt else null

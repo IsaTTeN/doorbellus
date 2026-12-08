@@ -7,6 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -173,6 +177,7 @@ class MainActivity : ComponentActivity() {
                             CallsScreen(
                                 records = records,
                                 photoFile = app.history::photoFile,
+                                onPlay = { record -> record.recording?.let { play(app.history.recordingFile(it)) } },
                                 onDelete = { id -> scope.launch { app.history.delete(id) } },
                                 onClear = { scope.launch { app.history.clear() } },
                                 onBack = { screen = Screen.Home },
@@ -225,6 +230,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** Opens a call recording in the system's player (#49), through the app's FileProvider. */
+    private fun play(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_player, Toast.LENGTH_LONG).show()
         }
     }
 

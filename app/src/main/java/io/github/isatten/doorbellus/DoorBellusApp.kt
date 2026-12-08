@@ -51,6 +51,16 @@ class DoorBellusApp : Application() {
         settings = DoorbellSettings(this)
         settingsSaver = SettingsSaver(MainScope()) { edited -> settings.update { stored -> storable(edited, stored) } }
         history = CallHistory(File(filesDir, "history"), scope)
+        // Recordings (#49): the engine writes each answered call's WAV here while it lasts;
+        // the service turns it into an M4A in the history. A WAV left here is from a call the
+        // app never saw end (killed): useless, gone at start.
+        val recordingDir = File(cacheDir, "recording")
+        recordingDir.listFiles()?.forEach { it.delete() }
+        scope.launch {
+            settings.config.map { it.recordCalls }.distinctUntilChanged().collect {
+                engine.recordingDir = if (it) recordingDir else null
+            }
+        }
         // Old calls go at start and whenever the kept days change; the service prunes after calls.
         scope.launch {
             settings.config.map { it.historyDays }.distinctUntilChanged().collect { history.prune(System.currentTimeMillis(), it) }

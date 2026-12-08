@@ -19,6 +19,7 @@ import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.fetchSnapshot
 import io.github.isatten.doorbellus.history.followCall
+import io.github.isatten.doorbellus.history.wavToM4a
 import kotlinx.coroutines.channels.Channel
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
@@ -131,6 +132,22 @@ class CallService : Service() {
             for (record in writes) {
                 runCatching { app.history.put(record) }.onFailure { Log.e(TAG, "Call history not written", it) }
                 if (record.endedAt != null) runCatching { app.history.prune(System.currentTimeMillis(), days) }
+            }
+        }
+        // A call's recording, once it has ended (#49): to M4A, then into its history entry.
+        scope.launch(Dispatchers.IO) {
+            app.engine.recordings.collect { (callId, wav) ->
+                val m4a = app.history.newRecordingFile(callId)
+                try {
+                    wavToM4a(wav, m4a)
+                    app.history.setRecording(callId, m4a.name)
+                    Log.i(TAG, "Call recorded (${m4a.length() / 1024} KB)")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Could not encode the recording", e)
+                    m4a.delete()
+                } finally {
+                    wav.delete()
+                }
             }
         }
         var record: CallRecord? = null

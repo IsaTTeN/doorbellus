@@ -22,6 +22,7 @@ import java.io.File
 class CallHistory(private val dir: File, scope: CoroutineScope) {
     private val file = File(dir, "calls.json")
     private val photos = File(dir, "photos")
+    private val recordings = File(dir, "recordings")
     private val lock = Mutex()
     private val _records = MutableStateFlow<List<CallRecord>>(emptyList())
 
@@ -32,11 +33,26 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
         scope.launch { change { it } }
     }
 
-    /** Adds [record], or replaces the one with its id, keeping its photo if [record] has none. */
+    /**
+     * Adds [record], or replaces the one with its id, keeping its photo and recording if
+     * [record] has none (they arrive apart from the call's states).
+     */
     suspend fun put(record: CallRecord) = change { list ->
-        val photo = record.photo ?: list.firstOrNull { it.id == record.id }?.photo
-        listOf(record.copy(photo = photo)) + list.filter { it.id != record.id }
+        val old = list.firstOrNull { it.id == record.id }
+        val kept = record.copy(photo = record.photo ?: old?.photo, recording = record.recording ?: old?.recording)
+        listOf(kept) + list.filter { it.id != record.id }
     }
+
+    /** Sets the recording of call [id], if it is still in the history; else deletes the file. */
+    suspend fun setRecording(id: Long, name: String) = change { list ->
+        if (list.none { it.id == id }) File(recordings, name).delete()
+        list.map { if (it.id == id) it.copy(recording = name) else it }
+    }
+
+    /** Where call [id]'s recording goes, before [setRecording]. */
+    fun newRecordingFile(id: Long): File = File(recordings.apply { mkdirs() }, "$id.m4a")
+
+    fun recordingFile(name: String): File = File(recordings, name)
 
     /** Sets the photo of call [id], if it is still in the history. */
     suspend fun setPhoto(id: Long, name: String) = change { list ->
@@ -44,12 +60,12 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
     }
 
     suspend fun delete(id: Long) = change { list ->
-        list.firstOrNull { it.id == id }?.photo?.let(::deletePhoto)
+        list.firstOrNull { it.id == id }?.let(::deleteFiles)
         list.filter { it.id != id }
     }
 
     suspend fun clear() = change { list ->
-        list.mapNotNull { it.photo }.forEach(::deletePhoto)
+        list.forEach(::deleteFiles)
         emptyList()
     }
 
@@ -57,7 +73,7 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
     suspend fun prune(now: Long, days: Int) = change { list ->
         val keep = kept(list, now, days)
         val ids = keep.map { it.id }.toSet()
-        list.filter { it.id !in ids }.mapNotNull { it.photo }.forEach(::deletePhoto)
+        list.filter { it.id !in ids }.forEach(::deleteFiles)
         keep
     }
 
@@ -73,8 +89,10 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
 
     fun photoFile(name: String): File = File(photos, name)
 
-    private fun deletePhoto(name: String) {
-        File(photos, name).delete()
+    /** A call's photo and recording, when the call leaves the history. */
+    private fun deleteFiles(record: CallRecord) {
+        record.photo?.let { File(photos, it).delete() }
+        record.recording?.let { File(recordings, it).delete() }
     }
 
     /** Reads the stored list on first use, applies [edit] and writes it back. */
@@ -122,6 +140,7 @@ internal fun encodeRecords(records: List<CallRecord>): String = JSONArray().appl
                     r.answeredAt?.let { put("answered", it) }
                     r.endedAt?.let { put("ended", it) }
                     r.photo?.let { put("photo", it) }
+                    r.recording?.let { put("recording", it) }
                 },
         )
     }
@@ -142,6 +161,7 @@ internal fun decodeRecords(text: String): List<CallRecord> {
             answeredAt = if (o.has("answered")) o.getLong("answered") else null,
             endedAt = if (o.has("ended")) o.getLong("ended") else null,
             photo = if (o.has("photo")) o.getString("photo") else null,
+            recording = if (o.has("recording")) o.getString("recording") else null,
         )
     }
 }

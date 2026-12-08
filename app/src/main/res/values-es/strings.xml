@@ -112,4 +112,11 @@
         <item quantity="one">%d día</item>
         <item quantity="other">%d días</item>
     </plurals>
+    <string name="record_calls">Grabar las llamadas contestadas</string>
+    <string name="record_calls_help">Tu voz y la del portero, guardadas en este móvil con la llamada en Llamadas.</string>
+    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil y se borran con el historial de llamadas.</string>
+    <string name="record_calls_turn_on">Activar</string>
+    <string name="play_recording">Reproducir grabación</string>
+    <string name="recorded">Grabada</string>
+    <string name="no_player">Ninguna app puede reproducir esta grabación.</string>
 </resources>

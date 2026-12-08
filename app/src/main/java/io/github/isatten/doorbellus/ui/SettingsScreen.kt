@@ -15,7 +15,9 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -97,8 +99,27 @@ fun SettingsScreen(
             onChange(c.copy(videoCallIcon = it), true)
         }
 
-        // How long the call history keeps calls (#25).
+        // How long the call history keeps calls (#25), and recording them (#49).
         Section(stringResource(R.string.section_history))
+        var confirmRecording by remember { mutableStateOf(false) }
+        SwitchRow(stringResource(R.string.record_calls), c.recordCalls, stringResource(R.string.record_calls_help)) {
+            // Turning it on asks first: recording voices may need the other side's consent.
+            if (it) confirmRecording = true else onChange(c.copy(recordCalls = false), true)
+        }
+        if (confirmRecording) {
+            AlertDialog(
+                onDismissRequest = { confirmRecording = false },
+                title = { Text(stringResource(R.string.record_calls)) },
+                text = { Text(stringResource(R.string.record_calls_notice)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmRecording = false
+                        onChange(c.copy(recordCalls = true), true)
+                    }) { Text(stringResource(R.string.record_calls_turn_on)) }
+                },
+                dismissButton = { TextButton(onClick = { confirmRecording = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
         Text(stringResource(R.string.history_days))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HISTORY_DAYS_CHOICES.forEach { days ->

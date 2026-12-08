@@ -113,4 +113,11 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
+    <string name="record_calls">Record answered calls</string>
+    <string name="record_calls_help">Your voice and the doorbell\'s, kept on this phone with the call in Calls.</string>
+    <string name="record_calls_notice">Each answered call will be recorded: the visitor\'s voice and yours. In some countries recording a conversation needs the other person\'s consent or a notice. The recordings stay on this phone and are deleted with the call history.</string>
+    <string name="record_calls_turn_on">Turn on</string>
+    <string name="play_recording">Play recording</string>
+    <string name="recorded">Recorded</string>
+    <string name="no_player">No app can play this recording.</string>
 </resources>

@@ -30,6 +30,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DoorBellus">
 
+        <!-- Lets the system's player open a call recording (#49), and only those. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

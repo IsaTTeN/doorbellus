@@ -27,7 +27,7 @@ class HistoryStorageTest {
 
     @After fun tearDown() = scope.cancel()
 
-    private val answered = CallRecord(7, 1_000, "f", "Front door", CallResult.ANSWERED, 2_000, 9_000, "7.jpg")
+    private val answered = CallRecord(7, 1_000, "f", "Front door", CallResult.ANSWERED, 2_000, 9_000, "7.jpg", "7.m4a")
     private val missed = CallRecord(8, 5_000, "", "Somebody", CallResult.MISSED, null, 6_000, null)
 
     @Test fun `records are stored and read back as they were`() =
@@ -48,6 +48,24 @@ class HistoryStorageTest {
         h.setPhoto(7, h.savePhoto(7, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1)))
         h.put(answered.copy(photo = null))
         assertEquals("7.jpg", h.records.value.single().photo)
+    }
+
+    @Test fun `a recording is kept with its call and deleted with it`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(missed.copy(id = 7, recording = null))
+        h.newRecordingFile(7).writeBytes(byteArrayOf(1, 2))
+        h.setRecording(7, "7.m4a")
+        h.put(missed.copy(id = 7, recording = null)) // a later state keeps it
+        assertEquals("7.m4a", h.records.value.single().recording)
+        h.delete(7)
+        assertFalse(h.recordingFile("7.m4a").exists())
+    }
+
+    @Test fun `a recording for a call no longer in the history is deleted`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.newRecordingFile(9).writeBytes(byteArrayOf(1))
+        h.setRecording(9, "9.m4a")
+        assertFalse(h.recordingFile("9.m4a").exists())
     }
 
     @Test fun `deleting a call deletes its photo`() = runBlocking {
