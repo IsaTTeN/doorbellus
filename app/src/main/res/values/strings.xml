@@ -87,4 +87,5 @@
     <string name="delete_doorbell_confirm">Delete %1$s? Its settings are lost.</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
+    <string name="camera_not_set">Camera not set up</string>
 </resources>

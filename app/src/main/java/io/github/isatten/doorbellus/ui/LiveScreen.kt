@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +44,13 @@ fun LiveScreen(doorbell: Doorbell, onClose: () -> Unit) {
             is RtspStatus.Playing -> stringResource(R.string.first_frame_ms, s.startupMs)
             is RtspStatus.Error -> stringResource(R.string.video_error, s.message)
         }
+        // Which doorbell this is (#17).
+        Text(
+            doorbell.name.ifBlank { stringResource(R.string.default_doorbell_name) },
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp),
+        )
         Surface(
             color = Color.Black.copy(alpha = 0.6f),
             contentColor = Color.White,

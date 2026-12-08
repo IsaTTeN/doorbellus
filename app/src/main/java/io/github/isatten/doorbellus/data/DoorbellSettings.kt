@@ -33,12 +33,6 @@ data class DoorbellConfig(
     val remoteLogs: Boolean = false,
     val logServer: String = "",
 ) {
-    /**
-     * The doorbell the app uses for now: the first. Telling the caller apart, and picking one
-     * to watch live, come next (#17).
-     */
-    val doorbell: Doorbell get() = doorbells.firstOrNull() ?: Doorbell()
-
     /** The doorbell calling from [caller], its SIP user; see [forCaller]. */
     fun doorbellFor(caller: String): Doorbell? = doorbells.forCaller(caller)
 

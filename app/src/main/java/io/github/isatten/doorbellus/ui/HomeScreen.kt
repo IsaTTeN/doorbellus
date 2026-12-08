@@ -18,6 +18,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.TextButton
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.data.Doorbell
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import io.github.isatten.doorbellus.background.BackgroundIssue
 import io.github.isatten.doorbellus.sip.RegistrationState
 
@@ -27,8 +32,9 @@ fun HomeScreen(
     sipOff: Boolean,
     issues: List<BackgroundIssue>,
     onFix: (BackgroundIssue) -> Unit,
-    canWatch: Boolean,
-    onWatch: () -> Unit,
+    /** Their live view opens from here: one button for one doorbell, a card each for several (#17). */
+    doorbells: List<Doorbell>,
+    onWatch: (doorbellId: String) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -52,8 +58,23 @@ fun HomeScreen(
             )
         }
         issues.forEach { IssueCard(it, onFix = { onFix(it) }) }
-        Button(onClick = onWatch, enabled = canWatch, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.watch_live))
+        if (doorbells.size <= 1) {
+            val only = doorbells.firstOrNull()
+            Button(
+                onClick = { only?.let { onWatch(it.id) } },
+                enabled = only?.isCameraComplete == true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.watch_live))
+            }
+        } else {
+            Text(
+                stringResource(R.string.watch_live),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            doorbells.forEach { d -> LiveCard(d) { onWatch(d.id) } }
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings))
@@ -67,6 +88,27 @@ private fun registrationText(registration: RegistrationState) = when (registrati
     RegistrationState.Registering -> stringResource(R.string.reg_progress) to MaterialTheme.colorScheme.onSurfaceVariant
     RegistrationState.Unregistered -> stringResource(R.string.reg_none) to MaterialTheme.colorScheme.onSurfaceVariant
     is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to MaterialTheme.colorScheme.error
+}
+
+/** A doorbell to watch live; disabled, and saying so, while its camera is not set up. */
+@Composable
+private fun LiveCard(doorbell: Doorbell, onClick: () -> Unit) {
+    ElevatedCard(onClick = onClick, enabled = doorbell.isCameraComplete, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_videocam), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(doorbell.name.ifBlank { stringResource(R.string.default_doorbell_name) }, style = MaterialTheme.typography.titleMedium)
+                if (!doorbell.isCameraComplete) {
+                    Text(
+                        stringResource(R.string.camera_not_set),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+        }
+    }
 }
 
 /** Something that stops the doorbell from ringing with the app closed, and its fix. */
