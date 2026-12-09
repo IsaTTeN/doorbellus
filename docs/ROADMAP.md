@@ -10,7 +10,8 @@
   - [x] Código DTMF de apertura (lo conoce el usuario; no va al repo).
   - [x] **Captura** de llamadas reales: ver [DOORBELL-DAHUA.md](DOORBELL-DAHUA.md).
         Resultado: el portero no manda vídeo SIP antes de descolgar.
-  - [ ] Probar RTSP y `snapshot.cgi` del portero (también durante una llamada).
+  - [x] Probar RTSP y `snapshot.cgi` del portero: RTSP mientras suena y en directo;
+        la foto (Digest) se pide al sonar y va al historial (#25).
 - [x] Nueva clave de firma solo para DoorBellus (no reutilizar la de Wadophone).
   - [ ] Copia de seguridad **fuera del PC** de `~/keystores/doorbellus/`.
 
@@ -33,7 +34,8 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
    - [x] Contestar con audio bidireccional; manos libres sin eco apreciable.
    - [x] Abrir la puerta por DTMF (la coma es una pausa de 500 ms, como en Wadophone).
    - [x] Re-registrar al volver a la app o cambiar de red (salía 503 al volver).
-   - [ ] "Contestado en otro teléfono": cerrar vídeo y pantalla al recibir CANCEL.
+   - [x] "Contestado en otro teléfono": cerrar vídeo y pantalla al recibir CANCEL
+         (y queda así en el historial).
 3. Vídeo SIP tras descolgar
    - [x] Vídeo H.264 de Asterisk tras contestar (solo recepción, cámara del móvil nunca
          abierta), con relevo RTSP → SIP al dibujarse la primera imagen. Probado por VPN:
@@ -45,17 +47,30 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
    - [x] Imágenes clave cortadas (vídeo congelado o a tirones, sobre todo en el Pixel):
          PJSIP parcheado para recibir imágenes de hasta 512 paquetes (antes 100;
          #15 no bastaba con el portero real, ver #10).
-   - [ ] Confirmarlo con el portero real y movimiento delante, en los dos móviles
-         (sin "array is full" en el log).
-   - [ ] Prueba de sincronía (palmadas) frente a Wadophone. Con RTSP tras
-         contestar el vídeo iba ~4 s por detrás del audio SIP: hace falta el paso 3.
+   - [x] Confirmarlo con el portero real y movimiento delante, en los dos móviles:
+         ya no sale "array is full" en el log.
+   - [x] Prueba de sincronía (palmadas) frente a Wadophone (#1): con el vídeo SIP
+         tras contestar, labios y voz van a la par.
+   - [ ] Vídeo SIP que se congela en el Pixel (#10): PJSIP decodifica por software
+         (`OMX.google.h264.decoder`) y no da abasto. Primero, bajar imágenes por
+         segundo y bitrate en el portero; después, parchear PJSIP para usar el
+         decodificador por hardware (`c2.*`) con su formato de color real.
 
 Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphone).
 
 ## Fase 2: app usable (MVP)
-- [ ] Servicio en primer plano para recibir llamadas con la app cerrada.
-- [ ] Pantalla de llamada entrante a pantalla completa, también con el móvil bloqueado.
-- [ ] Integración con Telecom / `ConnectionService`.
+- [x] Servicio en primer plano para recibir llamadas con la app cerrada (#27).
+- [x] Pantalla de llamada entrante a pantalla completa, también con el móvil
+      bloqueado; con el móvil en uso, notificación con Contestar / Ver / Rechazar.
+      El tono sigue al pulsar Ver y los botones de volumen lo silencian (#39, #47).
+- [x] Integración con Telecom (core-telecom, autogestionada): llamadas normales a
+      la vez, auriculares Bluetooth y relojes.
+- [ ] Llamadas que se pierden al cambiar entre Wi-Fi y datos móviles (#30).
+- [x] Ajustes que se guardan solos, sin botón Guardar (#37); interruptor para
+      desconectar la línea SIP (#24); campos ocultos que no se filtran a la
+      accesibilidad y se pueden mostrar (#4, #21).
+- [x] Abrir la puerta pide confirmación: un toque por error no abre (#32).
+- [x] Registros de depuración enviados a un servidor propio en casa (#31).
 - [x] Varios porteros (#17): una línea SIP y una lista de porteros, cada uno con su
       nombre, su extensión (para saber cuál llama), su RTSP (Dahua o plantilla
       personalizada) y su código de apertura; el portero actual se migró solo. En
