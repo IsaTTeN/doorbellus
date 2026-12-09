@@ -50,7 +50,7 @@ class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
  * Copies every track of [inputs] (already encoded: the call's H.264 video and AAC audio) into
  * one MP4 at [out], without re-encoding. Each input's times are shifted by its offset (µs):
  * the video's first picture comes some seconds after the audio's start, and must stay there
- * for lips and voice to match.
+ * for lips and voice to match. See [mergedTime] for how every track still starts at 0.
  */
 fun mergeTracks(inputs: List<Pair<File, Long>>, out: File) {
     val extractors = inputs.map { (file, _) -> MediaExtractor().apply { setDataSource(file.path) } }
@@ -67,11 +67,13 @@ fun mergeTracks(inputs: List<Pair<File, Long>>, out: File) {
             ex.unselectAllTracks()
             ex.selectTrack(track)
             ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            var first = true
             while (true) {
                 info.size = ex.readSampleData(buffer, 0)
                 if (info.size < 0) break
                 info.offset = 0
-                info.presentationTimeUs = ex.sampleTime + (offsets[ex] ?: 0L)
+                info.presentationTimeUs = mergedTime(ex.sampleTime, offsets[ex] ?: 0L, first)
+                first = false
                 info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 muxer.writeSampleData(target, buffer, info)
                 ex.advance()
@@ -83,6 +85,16 @@ fun mergeTracks(inputs: List<Pair<File, Long>>, out: File) {
         extractors.forEach { it.release() }
     }
 }
+
+/**
+ * A sample's time in the merged MP4: its own time shifted by its track's [offset], except the
+ * track's [first] sample, which starts at 0 and shows until the next one (the first picture
+ * stays still while the audio before it plays). A track starting later than 0 would need an
+ * edit list, which the phone's player follows but apps that re-encode a shared video (Signal)
+ * drop, putting the video seconds ahead of the voices.
+ */
+internal fun mergedTime(sampleTime: Long, offset: Long, first: Boolean): Long =
+    if (first) 0L else (sampleTime + offset).coerceAtLeast(1L)
 
 private fun MediaExtractor.unselectAllTracks() {
     for (i in 0 until trackCount) runCatching { unselectTrack(i) }
