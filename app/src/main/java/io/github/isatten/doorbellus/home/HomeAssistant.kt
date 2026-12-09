@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -109,6 +110,7 @@ fun rememberDoorState(server: String, token: String, entity: String, active: Boo
         while (isActive) {
             val state = runCatching { readDoorState(url, token.trim()) }
                 .onFailure {
+                    if (it is CancellationException) throw it // the screen closed: not an error
                     val message = "${it.javaClass.simpleName}: ${it.message}"
                     if (message != lastError) Log.w(TAG, "Door sensor not readable ($message)")
                     lastError = message
