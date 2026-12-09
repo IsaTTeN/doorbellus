@@ -41,8 +41,14 @@ class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
 
     /** Call [callId]'s video, once its encoder has finished; null if it has none. */
     suspend fun video(callId: Long): RecordedVideo? {
-        val result = results.remove(callId) ?: return null
-        return withTimeoutOrNull(10_000) { result.await() }
+        // Left in [results] until it is done: the call's end reaches [follow], which completes
+        // it, and the caller of this, in either order.
+        val result = results[callId] ?: return null
+        return try {
+            withTimeoutOrNull(10_000) { result.await() }
+        } finally {
+            results.remove(callId)
+        }
     }
 }
 
