@@ -54,7 +54,7 @@ class HistoryStorageTest {
         val h = CallHistory(tmp.newFolder(), scope)
         h.put(missed.copy(id = 7, recording = null))
         h.newRecordingFile(7).writeBytes(byteArrayOf(1, 2))
-        h.setRecording(7, "7.m4a")
+        h.setRecording(7, "7.m4a", bytes = 2, video = false)
         h.put(missed.copy(id = 7, recording = null)) // a later state keeps it
         assertEquals("7.m4a", h.records.value.single().recording)
         h.delete(7)
@@ -64,8 +64,52 @@ class HistoryStorageTest {
     @Test fun `a recording for a call no longer in the history is deleted`() = runBlocking {
         val h = CallHistory(tmp.newFolder(), scope)
         h.newRecordingFile(9).writeBytes(byteArrayOf(1))
-        h.setRecording(9, "9.m4a")
+        h.setRecording(9, "9.m4a", bytes = 1, video = false)
         assertFalse(h.recordingFile("9.m4a").exists())
+    }
+
+    @Test fun `a recording's size and kind are stored`() {
+        val r = answered.copy(recording = "7.mp4", recordingBytes = 1234, recordingVideo = true)
+        assertEquals(listOf(r), decodeRecords(encodeRecords(listOf(r))))
+    }
+
+    @Test fun `an mp4 recorded before its kind was stored has the video`() {
+        val text = """[{"id":7,"started":1,"recording":"7.mp4"},{"id":8,"started":2,"recording":"8.m4a"}]"""
+        assertEquals(listOf(true, false), decodeRecords(text).map { it.recordingVideo })
+    }
+
+    @Test fun `a recording in the user's folder is deleted through its document`() = runBlocking {
+        val deleted = mutableListOf<String>()
+        val h = CallHistory(tmp.newFolder(), scope) { deleted += it }
+        val uri = "content://docs/tree/x/document/x%2F2027-01-15_18-42-07_Gate.mp4"
+        h.put(missed.copy(id = 7))
+        h.setRecording(7, uri, bytes = 10, video = true)
+        h.delete(7)
+        assertEquals(listOf(uri), deleted)
+    }
+
+    @Test fun `pruning recordings keeps the calls`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(missed.copy(id = 1, startedAt = 1_000))
+        h.put(missed.copy(id = 2, startedAt = 2_000))
+        h.newRecordingFile(1).writeBytes(ByteArray(600))
+        h.setRecording(1, "1.m4a", bytes = 600, video = false)
+        h.newRecordingFile(2).writeBytes(ByteArray(600))
+        h.setRecording(2, "2.m4a", bytes = 600, video = false)
+        h.pruneRecordings(now = 3_000, days = KEEP_FOREVER, maxBytes = 1_000)
+        assertEquals(listOf(2L to "2.m4a", 1L to null), h.records.value.map { it.id to it.recording })
+        assertFalse(h.recordingFile("1.m4a").exists())
+        assertTrue(h.recordingFile("2.m4a").exists())
+    }
+
+    @Test fun `an old recording without a stored size counts its file`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(missed.copy(id = 1, startedAt = 1_000, recording = "1.m4a"))
+        h.put(missed.copy(id = 2, startedAt = 2_000, recording = "2.m4a"))
+        h.newRecordingFile(1).writeBytes(ByteArray(800))
+        h.newRecordingFile(2).writeBytes(ByteArray(800))
+        h.pruneRecordings(now = 3_000, days = KEEP_FOREVER, maxBytes = 1_000)
+        assertNull(h.records.value.single { it.id == 1L }.recording)
     }
 
     @Test fun `deleting a call deletes its photo`() = runBlocking {

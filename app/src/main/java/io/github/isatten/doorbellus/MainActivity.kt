@@ -10,7 +10,12 @@ import android.os.Bundle
 import android.content.ActivityNotFoundException
 import android.widget.Toast
 import androidx.core.content.FileProvider
-import java.io.File
+import io.github.isatten.doorbellus.history.CallRecord
+import io.github.isatten.doorbellus.history.FOLDER_ACCESS
+import io.github.isatten.doorbellus.history.documentExists
+import io.github.isatten.doorbellus.history.folderName
+import io.github.isatten.doorbellus.history.isDocument
+import io.github.isatten.doorbellus.history.recordingMime
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -177,7 +182,7 @@ class MainActivity : ComponentActivity() {
                             CallsScreen(
                                 records = records,
                                 photoFile = app.history::photoFile,
-                                onPlay = { record -> record.recording?.let { play(app.history.recordingFile(it)) } },
+                                onPlay = ::play,
                                 onDelete = { id -> scope.launch { app.history.delete(id) } },
                                 onClear = { scope.launch { app.history.clear() } },
                                 onBack = { screen = Screen.Home },
@@ -191,9 +196,26 @@ class MainActivity : ComponentActivity() {
                             BackHandler { leave() }
                             // Whatever is still waiting is stored on leaving, however that happens.
                             DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
+                            // The recordings' folder (#49): Android's picker, and access kept across restarts.
+                            val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                                if (uri == null) return@rememberLauncherForActivityResult
+                                try {
+                                    contentResolver.takePersistableUriPermission(uri, FOLDER_ACCESS)
+                                    editing?.let { edit(it.copy(recordingFolder = uri.toString()), immediate = true) }
+                                } catch (ex: SecurityException) {
+                                    Log.e("DoorBellus", "No lasting access to the chosen folder", ex)
+                                    Toast.makeText(this, R.string.folder_not_usable, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            val records by app.history.records.collectAsStateWithLifecycle()
+                            val folder = e.recordingFolder
+                            val folderName = remember(folder) { folder.takeIf { it.isNotBlank() }?.let { folderName(contentResolver, it) } }
                             SettingsScreen(
                                 config = e,
                                 onChange = ::edit,
+                                recordingsBytes = records.sumOf { it.recordingBytes ?: 0L },
+                                folderName = folderName,
+                                onPickFolder = { pickFolder.launch(null) },
                                 onEditDoorbell = {
                                     doorbellId = it
                                     screen = Screen.Doorbell
@@ -233,13 +255,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Opens a call recording in the system's player (#49), through the app's FileProvider. */
-    private fun play(file: File) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+    /**
+     * Opens a call's recording in the system's player (#49): from the chosen folder, or from
+     * the app's own storage through its FileProvider.
+     */
+    private fun play(record: CallRecord) {
+        val name = record.recording ?: return
+        val uri = if (isDocument(name)) {
+            if (!documentExists(contentResolver, name)) {
+                Toast.makeText(this, R.string.recording_missing, Toast.LENGTH_LONG).show()
+                return
+            }
+            Uri.parse(name)
+        } else {
+            FileProvider.getUriForFile(this, "$packageName.files", app.history.recordingFile(name))
+        }
         try {
             startActivity(
                 Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, if (file.extension == "mp4") "video/mp4" else "audio/mp4")
+                    .setDataAndType(uri, recordingMime(record.recordingVideo))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
             )
         } catch (e: ActivityNotFoundException) {

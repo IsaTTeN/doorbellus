@@ -76,4 +76,33 @@ class CallRecordTest {
         assertEquals("1:05", formatDuration(65_900))
         assertEquals("12:00", formatDuration(720_000))
     }
+
+    private val day = 24 * 60 * 60 * 1000L
+    private fun rec(id: Long, startedAt: Long, bytes: Long? = 100, recording: String? = "$id.m4a") =
+        CallRecord(id, startedAt, recording = recording, recordingBytes = bytes)
+
+    @Test fun `no limits drop no recording`() =
+        assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 0), rec(2, day)), now = 100 * day, days = KEEP_FOREVER, maxBytes = 0))
+
+    @Test fun `recordings older than the kept days go`() =
+        assertEquals(setOf(1L), recordingsToDrop(listOf(rec(1, 0), rec(2, 90 * day)), now = 100 * day, days = 30, maxBytes = 0))
+
+    @Test fun `over the space limit the oldest go first`() {
+        val records = listOf(rec(1, 1), rec(2, 2), rec(3, 3), rec(4, 4))
+        assertEquals(setOf(1L, 2L), recordingsToDrop(records, now = 5, days = KEEP_FOREVER, maxBytes = 250))
+    }
+
+    @Test fun `the newest recording stays even alone over the limit`() =
+        assertEquals(setOf(1L), recordingsToDrop(listOf(rec(1, 1, 50), rec(2, 2, 900)), now = 3, days = KEEP_FOREVER, maxBytes = 100))
+
+    @Test fun `calls without a recording are not counted`() =
+        assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 1, null, null), rec(2, 2)), now = 3, days = 1, maxBytes = 100))
+
+    @Test fun `a recording's file name has its time and doorbell`() {
+        val utc = java.time.ZoneOffset.UTC
+        // 2027-01-15 18:42:07 UTC
+        assertEquals("2027-01-15_18-42-07_Street-gate.mp4", recordingFileName(1_800_038_527_000, "Street gate", "mp4", utc))
+        assertEquals("2027-01-15_18-42-07_Puerta-ñ-2.m4a", recordingFileName(1_800_038_527_000, " Puerta / ñ: 2 ", "m4a", utc))
+        assertEquals("2027-01-15_18-42-07.m4a", recordingFileName(1_800_038_527_000, "  ", "m4a", utc))
+    }
 }

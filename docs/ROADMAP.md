@@ -62,21 +62,17 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       Inicio, una tarjeta por portero para ver su directo.
 - [ ] Vídeo antes de descolgar por portero: RTSP / SIP / ninguno (fase 4, issue aparte).
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
-- [ ] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
+- [x] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
       (contestada aquí / en otro teléfono / perdida). Página «Calls» (#25).
-- [ ] Grabación de cada llamada (#25), desde que suena hasta que se cuelga, en un MP4:
-      - Mientras suena (y llamadas perdidas): vídeo + audio del portero por RTSP.
-      - Tras contestar: vídeo SIP (recodificado con el codificador del móvil) y
-        **las dos voces** mezcladas en el puente de audio de PJSIP, como hace
-        Wadophone (liblinphone `call.startRecording()`, MKV, solo desde que contesta).
-      - Paso intermedio posible: grabar solo desde que se contesta.
-      - Ajustes: grabar sí/no (apagado por defecto), carpeta elegida por el
-        usuario (selector de carpetas de Android), calidad, qué grabar (toda la
-        llamada o solo las contestadas) y espacio máximo.
-      - Reproducir la grabación al tocar la entrada del historial.
-      - Borrado automático pasados N días.
-      - Medir: ¿720p o flujo secundario? (RTSP 720p + SIP 720p se atascan por VPN).
-      - Depende del servicio en primer plano: solo se graba si la app está en marcha.
+- [x] Grabación de las llamadas contestadas (#49), como Wadophone (solo desde que
+      se contesta): **las dos voces** mezcladas en el puente de audio de PJSIP y,
+      si se elige, el vídeo SIP (recodificado con el codificador del móvil), en un
+      MP4 (o M4A solo audio). Ajustes: grabar sí/no (apagado por defecto), vídeo
+      sí/no, carpeta elegida con el selector de Android (o dentro de la app),
+      borrado pasados N días y espacio máximo. Se reproduce desde Llamadas.
+- [ ] Grabar también mientras suena y las llamadas perdidas, por RTSP (issue aparte):
+      con la app cerrada nadie reproduce el RTSP; el servicio necesitaría su propia
+      conexión, guardada sin recodificar.
 - [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
 - [ ] Diseño visual definitivo de las pantallas.
 

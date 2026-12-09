@@ -113,10 +113,26 @@
         <item quantity="other">%d días</item>
     </plurals>
     <string name="record_calls">Grabar las llamadas contestadas</string>
-    <string name="record_calls_help">Tu voz y la del portero, guardadas en este móvil con la llamada en Llamadas.</string>
-    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil y se borran con el historial de llamadas.</string>
+    <string name="record_calls_help">Tu voz y la del portero, guardadas con la llamada en Llamadas.</string>
+    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya, y la imagen si activas el vídeo. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil, en la app o en la carpeta que elijas.</string>
     <string name="record_calls_turn_on">Activar</string>
     <string name="play_recording">Reproducir grabación</string>
     <string name="recorded">Grabada</string>
+    <string name="record_video">Grabar también el vídeo</string>
+    <string name="record_video_help">La imagen del portero con las dos voces, en vídeo. Unos 7,5 MB por minuto.</string>
+    <string name="recording_folder">Guardar las grabaciones en</string>
+    <string name="recording_folder_app">Este móvil, dentro de la app: se reproducen desde Llamadas.</string>
+    <string name="recording_folder_unavailable">La carpeta elegida ya no está disponible: las grabaciones nuevas se guardan en la app.</string>
+    <string name="recording_folder_help">Las grabaciones que ya hay se quedan donde están.</string>
+    <string name="choose_folder">Elegir carpeta</string>
+    <string name="use_app_storage">Guardar en la app</string>
+    <string name="folder_not_usable">No se puede usar esa carpeta. Elige otra.</string>
+    <string name="recording_missing">Esta grabación ya no está en su carpeta.</string>
+    <string name="recording_days">Borrar las grabaciones de más de</string>
+    <string name="recording_days_never">Nunca</string>
+    <string name="recording_days_help">Al borrar una llamada del historial también se borra su grabación.</string>
+    <string name="recording_space">Espacio máximo</string>
+    <string name="recording_space_unlimited">Sin límite</string>
+    <string name="recording_space_help">Al pasarse, se borran las grabaciones más antiguas. Ahora ocupan %1$s.</string>
     <string name="no_player">Ninguna app puede reproducir esta grabación.</string>
 </resources>
