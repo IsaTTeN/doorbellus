@@ -19,8 +19,8 @@ import java.io.File
  * folder in [dir]. Never backed up nor shared (allowBackup=false). Each change rewrites the
  * file through a temporary one, so a crash never leaves it half written.
  *
- * Recordings (#49) are in [dir] too, or in a folder the user chose: those, `content:` URIs,
- * are deleted with [deleteDocument].
+ * Recordings (#49) are in [dir] too, or outside the app (Downloads, a folder the user
+ * chose): those, `content:` URIs, are deleted with [deleteDocument].
  */
 class CallHistory(
     private val dir: File,
@@ -200,5 +200,5 @@ internal fun decodeRecords(text: String): List<CallRecord> {
     }
 }
 
-/** Whether a [CallRecord.recording] is a file in the user's folder, not in the history's. */
+/** Whether a [CallRecord.recording] is outside the app (Downloads or the user's folder), a `content:` URI. */
 fun isDocument(recording: String): Boolean = recording.startsWith("content:")

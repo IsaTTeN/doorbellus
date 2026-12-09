@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
@@ -17,7 +18,11 @@ import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.DoorBellusApp
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.history.CallRecord
+import io.github.isatten.doorbellus.history.RecordingPlace
+import io.github.isatten.doorbellus.history.copyToDownloads
 import io.github.isatten.doorbellus.history.copyToFolder
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.recordingPlace
 import io.github.isatten.doorbellus.history.recordingFileName
 import io.github.isatten.doorbellus.history.recordingMime
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
@@ -193,19 +198,26 @@ class CallService : Service() {
     }
 
     /**
-     * Keeps call [callId]'s recording [made]: in the user's [folder], named after its time and
-     * doorbell, or, with no folder or if it fails (folder gone, access lost), in the history's
-     * own. Returns the name for [CallRecord.recording].
+     * Keeps call [callId]'s recording [made] where the setting [folder] says (see
+     * recordingPlace): outside the app named after its time and doorbell, else, or if that
+     * fails (folder gone, access lost), in the history's own. Returns the name for
+     * [CallRecord.recording].
      */
     private fun storeRecording(app: DoorBellusApp, callId: Long, made: File, video: Boolean, folder: String): String {
-        if (folder.isNotBlank()) {
+        val place = recordingPlace(folder, downloadsAvailable)
+        if (place != RecordingPlace.APP) {
             val call = app.history.records.value.firstOrNull { it.id == callId }
             val name = recordingFileName(
                 call?.startedAt ?: System.currentTimeMillis(), call?.doorbellName.orEmpty(), made.extension, ZoneId.systemDefault(),
             )
-            runCatching { copyToFolder(contentResolver, Uri.parse(folder), made, name, recordingMime(video)) }
+            val mime = recordingMime(video)
+            runCatching {
+                if (place == RecordingPlace.FOLDER) copyToFolder(contentResolver, Uri.parse(folder), made, name, mime)
+                else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) copyToDownloads(contentResolver, made, name, mime)
+                else error("No Downloads before Android 10")
+            }
                 .onSuccess { return it.toString() }
-                .onFailure { Log.e(TAG, "Could not save to the chosen folder, keeping it in the app", it) }
+                .onFailure { Log.e(TAG, "Could not save to $place, keeping it in the app", it) }
         }
         val file = app.history.newRecordingFile(callId, made.extension)
         made.copyTo(file, overwrite = true)

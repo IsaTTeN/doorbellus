@@ -36,7 +36,7 @@ data class DoorbellConfig(
     val recordCalls: Boolean = false,
     /** Record the doorbell's video too (#49); records the voices as well, see [recordsAudio]. */
     val recordVideo: Boolean = false,
-    /** Folder chosen by the user for the recordings (a SAF tree URI); empty: the app's own storage. */
+    /** Where recordings go: empty for Downloads, "app", or a folder's SAF tree URI (see recordingPlace). */
     val recordingFolder: String = "",
     /** Days a recording is kept; KEEP_FOREVER (0): as long as its call stays in the history. */
     val recordingDays: Int = KEEP_FOREVER,

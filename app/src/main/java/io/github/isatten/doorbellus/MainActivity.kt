@@ -214,7 +214,12 @@ class MainActivity : ComponentActivity() {
                             SettingsScreen(
                                 config = e,
                                 onChange = ::edit,
-                                recordingsBytes = records.sumOf { it.recordingBytes ?: 0L },
+                                // Recordings from before their size was kept: their file's, if in the app.
+                                recordingsBytes = remember(records) {
+                                    records.sumOf { r ->
+                                        r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { app.history.recordingFile(it).length() } ?: 0L
+                                    }
+                                },
                                 folderName = folderName,
                                 onPickFolder = { pickFolder.launch(null) },
                                 onEditDoorbell = {

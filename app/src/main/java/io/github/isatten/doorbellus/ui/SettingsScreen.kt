@@ -51,7 +51,11 @@ import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
+import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import io.github.isatten.doorbellus.history.RECORDING_DAYS_CHOICES
+import io.github.isatten.doorbellus.history.RecordingPlace
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.recordingPlace
 import io.github.isatten.doorbellus.history.RECORDING_SPACE_CHOICES_MB
 
 /**
@@ -310,21 +314,32 @@ private fun RecordingSettings(
     }
     if (!c.recordsAudio) return
 
+    // Where: Downloads (the default), the app, or a folder from Android's picker.
     Text(stringResource(R.string.recording_folder))
-    Help(
-        when {
-            c.recordingFolder.isBlank() -> stringResource(R.string.recording_folder_app)
-            folderName == null -> stringResource(R.string.recording_folder_unavailable)
-            else -> folderName
-        },
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = onPickFolder) { Text(stringResource(R.string.choose_folder)) }
-        if (c.recordingFolder.isNotBlank()) {
-            TextButton(onClick = { onChange(c.copy(recordingFolder = ""), true) }) { Text(stringResource(R.string.use_app_storage)) }
+    val place = recordingPlace(c.recordingFolder, downloadsAvailable)
+    val places = if (downloadsAvailable) RecordingPlace.entries else listOf(RecordingPlace.APP, RecordingPlace.FOLDER)
+    Chips(places, place, { chosen ->
+        when (chosen) {
+            RecordingPlace.DOWNLOADS -> onChange(c.copy(recordingFolder = ""), true)
+            RecordingPlace.APP -> onChange(c.copy(recordingFolder = RECORDINGS_IN_APP), true)
+            RecordingPlace.FOLDER -> onPickFolder()
+        }
+    }) {
+        when (it) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads)
+            RecordingPlace.APP -> stringResource(R.string.recording_place_app)
+            RecordingPlace.FOLDER -> if (place == RecordingPlace.FOLDER && folderName != null) folderName
+            else stringResource(R.string.recording_place_folder)
         }
     }
-    Help(stringResource(R.string.recording_folder_help))
+    Help(
+        when (place) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads_help)
+            RecordingPlace.APP -> stringResource(R.string.recording_folder_app)
+            RecordingPlace.FOLDER -> if (folderName == null) stringResource(R.string.recording_folder_unavailable)
+            else stringResource(R.string.recording_place_folder_help)
+        } + " " + stringResource(R.string.recording_folder_help),
+    )
 
     Text(stringResource(R.string.recording_days))
     Chips(RECORDING_DAYS_CHOICES, c.recordingDays, { onChange(c.copy(recordingDays = it), true) }) { days ->
