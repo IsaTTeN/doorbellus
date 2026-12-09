@@ -238,7 +238,9 @@ class MainActivity : ComponentActivity() {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         try {
             startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, if (file.extension == "mp4") "video/mp4" else "audio/mp4")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
             )
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, R.string.no_player, Toast.LENGTH_LONG).show()

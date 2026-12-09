@@ -68,6 +68,8 @@ class PjsipEngine(context: Context) : SipEngine {
     @Volatile override var recordingDir: File? = null
     private val _recordings = MutableSharedFlow<CallRecording>(extraBufferCapacity = 8)
     override val recordings: Flow<CallRecording> = _recordings.asSharedFlow()
+    private val _recording = MutableStateFlow<ActiveRecording?>(null)
+    override val recording: StateFlow<ActiveRecording?> = _recording.asStateFlow()
 
     private val audio = AudioRoute(context)
     private val awake = CallLocks(context)
@@ -463,6 +465,7 @@ class PjsipEngine(context: Context) : SipEngine {
                 microphone.startTransmit(rec)
                 recorder = rec
                 recording = file
+                _recording.value = ActiveRecording(id, System.nanoTime())
                 Log.i(TAG, "Recording the call")
             } catch (e: Exception) {
                 Log.e(TAG, "Could not start recording", e)
@@ -473,6 +476,7 @@ class PjsipEngine(context: Context) : SipEngine {
         fun stopRecording() {
             val rec = recorder ?: return
             recorder = null
+            _recording.value = null // the video recording stops now too
             try {
                 rec.delete()
                 recording?.let { _recordings.tryEmit(CallRecording(id, it)) }

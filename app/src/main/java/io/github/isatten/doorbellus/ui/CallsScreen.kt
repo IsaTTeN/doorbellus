@@ -147,7 +147,7 @@ private fun CallRow(record: CallRecord, photoFile: (String) -> File, onClick: ()
         }
         if (record.recording != null) {
             Icon(
-                painterResource(R.drawable.ic_mic),
+                painterResource(if (record.recording.endsWith(".mp4")) R.drawable.ic_videocam else R.drawable.ic_mic),
                 contentDescription = stringResource(R.string.recorded),
                 tint = MaterialTheme.colorScheme.primary,
             )

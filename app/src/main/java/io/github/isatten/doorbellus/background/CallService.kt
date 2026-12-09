@@ -19,7 +19,9 @@ import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.fetchSnapshot
 import io.github.isatten.doorbellus.history.followCall
+import io.github.isatten.doorbellus.history.mergeTracks
 import io.github.isatten.doorbellus.history.wavToM4a
+import java.io.File
 import kotlinx.coroutines.channels.Channel
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
@@ -137,16 +139,25 @@ class CallService : Service() {
         // A call's recording, once it has ended (#49): to M4A, then into its history entry.
         scope.launch(Dispatchers.IO) {
             app.engine.recordings.collect { (callId, wav) ->
-                val m4a = app.history.newRecordingFile(callId)
+                val video = app.videoRecorder.video(callId) // video-only MP4, if any picture came
+                val audio = File(wav.parentFile, "$callId.m4a")
                 try {
-                    wavToM4a(wav, m4a)
-                    app.history.setRecording(callId, m4a.name)
-                    Log.i(TAG, "Call recorded (${m4a.length() / 1024} KB)")
+                    wavToM4a(wav, audio)
+                    val stored = video?.let { v ->
+                        // Video and audio share their time origin: one MP4, in sync.
+                        val mp4 = app.history.newRecordingFile(callId, "mp4")
+                        runCatching { mergeTracks(listOf(v.file to v.startUs, audio to 0L), mp4) }
+                            .onFailure { Log.e(TAG, "Could not add the video, keeping the audio", it); mp4.delete() }
+                            .getOrNull()?.let { mp4 }
+                    } ?: app.history.newRecordingFile(callId).also { audio.copyTo(it, overwrite = true) }
+                    app.history.setRecording(callId, stored.name)
+                    Log.i(TAG, "Call recorded: ${stored.extension} (${stored.length() / 1024} KB)")
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not encode the recording", e)
-                    m4a.delete()
                 } finally {
                     wav.delete()
+                    audio.delete()
+                    video?.file?.delete()
                 }
             }
         }
