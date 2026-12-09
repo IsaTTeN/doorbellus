@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.FOLDER_ACCESS
+import io.github.isatten.doorbellus.history.PICKER_START
 import io.github.isatten.doorbellus.history.documentExists
 import io.github.isatten.doorbellus.history.folderName
 import io.github.isatten.doorbellus.history.isDocument
@@ -221,7 +222,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 folderName = folderName,
-                                onPickFolder = { pickFolder.launch(null) },
+                                onPickFolder = { pickFolder.launch(PICKER_START) },
                                 onEditDoorbell = {
                                     doorbellId = it
                                     screen = Screen.Doorbell

@@ -47,6 +47,14 @@ fun copyToDownloads(resolver: ContentResolver, file: File, name: String, mime: S
     return uri
 }
 
+/**
+ * Where the folder picker opens: the phone's internal storage, where a new folder (e.g.
+ * DoorBellus) can be made and chosen. Android doesn't let an app choose the storage's root
+ * itself, nor Download's. Without it the picker opens on a list of places that may not show
+ * the internal storage at all.
+ */
+val PICKER_START: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:")
+
 /** The access the app keeps on a chosen folder: read to play, write to add and delete. */
 const val FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
