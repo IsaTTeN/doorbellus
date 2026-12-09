@@ -37,7 +37,11 @@ enum class CallResult(
  *   or the PBX's caller name for an unknown caller.
  * @param answeredAt when it was answered here; null if it never was.
  * @param photo the caller's photo, a file name in the history's folder; null if none.
- * @param recording the call's audio recording (#49), an M4A in the history's folder; null if none.
+ * @param recording the call's recording (#49): a file name in the history's folder (an MP4
+ *   with video, or an audio-only M4A), or the `content:` URI of a file in the folder the
+ *   user chose; null if none.
+ * @param recordingBytes the recording's size; null if unknown (recorded before it was kept).
+ * @param recordingVideo whether the recording has the video, or only the voices.
  */
 data class CallRecord(
     val id: Long,
@@ -49,6 +53,8 @@ data class CallRecord(
     val endedAt: Long? = null,
     val photo: String? = null,
     val recording: String? = null,
+    val recordingBytes: Long? = null,
+    val recordingVideo: Boolean = false,
 ) {
     /** How long it was answered; null if it was not answered here or has not ended. */
     val talkMs: Long? get() = if (answeredAt != null && endedAt != null) endedAt - answeredAt else null
@@ -106,6 +112,52 @@ internal fun kept(records: List<CallRecord>, now: Long, days: Int): List<CallRec
 }
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+/** How long recordings are kept, in days; [KEEP_FOREVER]: as long as their call. */
+val RECORDING_DAYS_CHOICES = listOf(7, 30, 90, KEEP_FOREVER)
+
+/** Space the recordings may take, in MB; 0: no limit. */
+val RECORDING_SPACE_CHOICES_MB = listOf(500, 1000, 2000, 5000, 0)
+
+/**
+ * The calls whose recording goes [now]: those older than [days] ([KEEP_FOREVER]: none), then
+ * the oldest ones until the rest take at most [maxBytes] (0 or less: no limit). The newest
+ * recording always stays, even alone over the limit. [size] gives a recording's size.
+ */
+internal fun recordingsToDrop(
+    records: List<CallRecord>,
+    now: Long,
+    days: Int,
+    maxBytes: Long,
+    size: (CallRecord) -> Long = { it.recordingBytes ?: 0L },
+): Set<Long> {
+    val recorded = records.filter { it.recording != null }.sortedByDescending { it.startedAt }
+    val drop = mutableSetOf<Long>()
+    if (days > KEEP_FOREVER) {
+        val oldest = now - days * DAY_MS
+        recorded.filter { it.startedAt < oldest }.mapTo(drop) { it.id }
+    }
+    if (maxBytes > 0) {
+        var total = 0L
+        recorded.filter { it.id !in drop }.forEachIndexed { i, r ->
+            total += size(r)
+            if (i > 0 && total > maxBytes) drop += r.id
+        }
+    }
+    return drop
+}
+
+/**
+ * The name of a recording in the user's folder: its call's local date and time and the
+ * doorbell's name, e.g. `2027-01-15_18-42-07_Street-gate.mp4`. The name keeps letters and
+ * digits of any language; anything else becomes a dash.
+ */
+fun recordingFileName(startedAt: Long, doorbellName: String, extension: String, zone: java.time.ZoneId): String {
+    val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT)
+        .format(java.time.Instant.ofEpochMilli(startedAt).atZone(zone))
+    val name = doorbellName.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(40).trimEnd('-')
+    return listOf(time, name).filter { it.isNotEmpty() }.joinToString("_") + ".$extension"
+}
 
 /** A call's length as m:ss, e.g. 1:05. */
 fun formatDuration(ms: Long): String {

@@ -19,23 +19,27 @@ import java.util.concurrent.ConcurrentHashMap
  * call ends. The video-only MP4 lands in [dir], next to the call's WAV.
  */
 class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
+    /** Whether the video is recorded with the voices (a setting); read when a recording starts. */
+    @Volatile var withVideo = false
+
     private val results = ConcurrentHashMap<Long, CompletableDeferred<RecordedVideo?>>()
 
     /** Follows the engine's recording state; runs until cancelled. */
     suspend fun follow(recording: StateFlow<ActiveRecording?>) {
-        var current: ActiveRecording? = null
+        var current: ActiveRecording? = null // the call whose video is being recorded
         recording.collect { active ->
             val old = current
             if (old != null && active?.callId != old.callId) {
                 val result = results[old.callId]
                 tee.stopRecording { result?.complete(it) }
+                current = null
             }
-            if (active != null && active.callId != old?.callId) {
+            if (active != null && active.callId != old?.callId && withVideo) {
                 results[active.callId] = CompletableDeferred()
                 dir.mkdirs()
                 tee.startRecording(File(dir, "${active.callId}.video.mp4"), active.startNanos)
+                current = active
             }
-            current = active
         }
     }
 

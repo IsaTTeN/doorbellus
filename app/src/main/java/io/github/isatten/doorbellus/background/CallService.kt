@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
@@ -16,12 +18,20 @@ import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.DoorBellusApp
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.history.CallRecord
+import io.github.isatten.doorbellus.history.RecordingPlace
+import io.github.isatten.doorbellus.history.copyToDownloads
+import io.github.isatten.doorbellus.history.copyToFolder
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.recordingPlace
+import io.github.isatten.doorbellus.history.recordingFileName
+import io.github.isatten.doorbellus.history.recordingMime
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.fetchSnapshot
 import io.github.isatten.doorbellus.history.followCall
 import io.github.isatten.doorbellus.history.mergeTracks
 import io.github.isatten.doorbellus.history.wavToM4a
 import java.io.File
+import java.time.ZoneId
 import kotlinx.coroutines.channels.Channel
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
@@ -136,27 +146,33 @@ class CallService : Service() {
                 if (record.endedAt != null) runCatching { app.history.prune(System.currentTimeMillis(), days) }
             }
         }
-        // A call's recording, once it has ended (#49): to M4A, then into its history entry.
+        // A call's recording, once it has ended (#49): to M4A, with the video if recorded, then
+        // into its history entry and the chosen folder.
         scope.launch(Dispatchers.IO) {
             app.engine.recordings.collect { (callId, wav) ->
                 val video = app.videoRecorder.video(callId) // video-only MP4, if any picture came
                 val audio = File(wav.parentFile, "$callId.m4a")
+                val merged = File(wav.parentFile, "$callId.mp4")
                 try {
                     wavToM4a(wav, audio)
-                    val stored = video?.let { v ->
-                        // Video and audio share their time origin: one MP4, in sync.
-                        val mp4 = app.history.newRecordingFile(callId, "mp4")
-                        runCatching { mergeTracks(listOf(v.file to v.startUs, audio to 0L), mp4) }
-                            .onFailure { Log.e(TAG, "Could not add the video, keeping the audio", it); mp4.delete() }
-                            .getOrNull()?.let { mp4 }
-                    } ?: app.history.newRecordingFile(callId).also { audio.copyTo(it, overwrite = true) }
-                    app.history.setRecording(callId, stored.name)
-                    Log.i(TAG, "Call recorded: ${stored.extension} (${stored.length() / 1024} KB)")
+                    // Video and audio share their time origin: one MP4, in sync.
+                    val made = video?.let { v ->
+                        runCatching { mergeTracks(listOf(v.file to v.startUs, audio to 0L), merged) }
+                            .onFailure { Log.e(TAG, "Could not add the video, keeping the audio", it) }
+                            .getOrNull()?.let { merged }
+                    } ?: audio
+                    val withVideo = made == merged
+                    val config = app.settings.config.first()
+                    val stored = storeRecording(app, callId, made, withVideo, config.recordingFolder)
+                    app.history.setRecording(callId, stored, made.length(), withVideo)
+                    app.history.pruneRecordings(System.currentTimeMillis(), config.recordingDays, config.recordingMaxBytes)
+                    Log.i(TAG, "Call recorded: ${made.extension} (${made.length() / 1024} KB)")
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not encode the recording", e)
                 } finally {
                     wav.delete()
                     audio.delete()
+                    merged.delete()
                     video?.file?.delete()
                 }
             }
@@ -179,6 +195,33 @@ class CallService : Service() {
                 }
             }
         }
+    }
+
+    /**
+     * Keeps call [callId]'s recording [made] where the setting [folder] says (see
+     * recordingPlace): outside the app named after its time and doorbell, else, or if that
+     * fails (folder gone, access lost), in the history's own. Returns the name for
+     * [CallRecord.recording].
+     */
+    private fun storeRecording(app: DoorBellusApp, callId: Long, made: File, video: Boolean, folder: String): String {
+        val place = recordingPlace(folder, downloadsAvailable)
+        if (place != RecordingPlace.APP) {
+            val call = app.history.records.value.firstOrNull { it.id == callId }
+            val name = recordingFileName(
+                call?.startedAt ?: System.currentTimeMillis(), call?.doorbellName.orEmpty(), made.extension, ZoneId.systemDefault(),
+            )
+            val mime = recordingMime(video)
+            runCatching {
+                if (place == RecordingPlace.FOLDER) copyToFolder(contentResolver, Uri.parse(folder), made, name, mime)
+                else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) copyToDownloads(contentResolver, made, name, mime)
+                else error("No Downloads before Android 10")
+            }
+                .onSuccess { return it.toString() }
+                .onFailure { Log.e(TAG, "Could not save to $place, keeping it in the app", it) }
+        }
+        val file = app.history.newRecordingFile(callId, made.extension)
+        made.copyTo(file, overwrite = true)
+        return file.name
     }
 
     private fun onAlert(alert: CallAlert, ringing: Ringing) {

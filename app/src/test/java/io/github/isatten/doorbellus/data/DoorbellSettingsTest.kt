@@ -63,6 +63,11 @@ class DoorbellSettingsTest {
         sipUser = "9002",
         sipPassword = "s3cr3t!",
         videoCallIcon = true,
+        recordCalls = true,
+        recordVideo = true,
+        recordingFolder = "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
+        recordingDays = 30,
+        recordingMaxMb = 2000,
         remoteLogs = true,
         logServer = "logs.lan",
     )
@@ -253,6 +258,10 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("sip_password")] = "sp"
                 it[booleanPreferencesKey("video_call_icon")] = true
                 it[booleanPreferencesKey("record_calls")] = true
+                it[booleanPreferencesKey("record_video")] = true
+                it[stringPreferencesKey("recording_folder")] = "rf"
+                it[intPreferencesKey("recording_days")] = 7
+                it[intPreferencesKey("recording_max_mb")] = 500
                 it[intPreferencesKey("history_days")] = 30
                 it[booleanPreferencesKey("remote_logs")] = true
                 it[stringPreferencesKey("log_server")] = "ls"
@@ -270,7 +279,8 @@ class DoorbellSettingsTest {
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
                 videoCallIcon = true,
-                recordCalls = true, historyDays = 30, remoteLogs = true, logServer = "ls",
+                recordCalls = true, recordVideo = true, recordingFolder = "rf", recordingDays = 7, recordingMaxMb = 500,
+                historyDays = 30, remoteLogs = true, logServer = "ls",
             ),
             load(),
         )

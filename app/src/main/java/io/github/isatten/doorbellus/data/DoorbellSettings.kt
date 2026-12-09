@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
+import io.github.isatten.doorbellus.history.KEEP_FOREVER
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
@@ -33,12 +34,26 @@ data class DoorbellConfig(
     val videoCallIcon: Boolean = false,
     /** Record answered calls, both voices (#49). Off unless the user turns it on (privacy). */
     val recordCalls: Boolean = false,
+    /** Record the doorbell's video too (#49); records the voices as well, see [recordsAudio]. */
+    val recordVideo: Boolean = false,
+    /** Where recordings go: empty for Downloads, "app", or a folder's SAF tree URI (see recordingPlace). */
+    val recordingFolder: String = "",
+    /** Days a recording is kept; KEEP_FOREVER (0): as long as its call stays in the history. */
+    val recordingDays: Int = KEEP_FOREVER,
+    /** Space the recordings may take, in MB, the oldest going first; 0: no limit. */
+    val recordingMaxMb: Int = 0,
     /** Days the call history keeps a call (#25); KEEP_FOREVER (0): always. */
     val historyDays: Int = DEFAULT_HISTORY_DAYS,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
     val remoteLogs: Boolean = false,
     val logServer: String = "",
 ) {
+    /** Whether answered calls are recorded: recording the video records the voices too. */
+    val recordsAudio: Boolean get() = recordCalls || recordVideo
+
+    /** [recordingMaxMb] in bytes; 0: no limit. */
+    val recordingMaxBytes: Long get() = recordingMaxMb * 1_000_000L
+
     /** The doorbell calling from [caller], its SIP user; see [forCaller]. */
     fun doorbellFor(caller: String): Doorbell? = doorbells.forCaller(caller)
 
@@ -128,6 +143,10 @@ internal object Keys {
     val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
     val recordCalls = booleanPreferencesKey("record_calls")
+    val recordVideo = booleanPreferencesKey("record_video")
+    val recordingFolder = stringPreferencesKey("recording_folder")
+    val recordingDays = intPreferencesKey("recording_days")
+    val recordingMaxMb = intPreferencesKey("recording_max_mb")
     val historyDays = intPreferencesKey("history_days")
     val remoteLogs = booleanPreferencesKey("remote_logs")
     val logServer = stringPreferencesKey("log_server")
@@ -164,6 +183,10 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     remove(Keys.oldDeclineColor)
     this[Keys.videoCallIcon] = config.videoCallIcon
     this[Keys.recordCalls] = config.recordCalls
+    this[Keys.recordVideo] = config.recordVideo
+    this[Keys.recordingFolder] = config.recordingFolder
+    this[Keys.recordingDays] = config.recordingDays
+    this[Keys.recordingMaxMb] = config.recordingMaxMb
     this[Keys.historyDays] = config.historyDays
     this[Keys.remoteLogs] = config.remoteLogs
     this[Keys.logServer] = config.logServer.trim()
@@ -202,6 +225,10 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     sipPassword = this[Keys.sipPassword].orEmpty(),
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
     recordCalls = this[Keys.recordCalls] ?: false,
+    recordVideo = this[Keys.recordVideo] ?: false,
+    recordingFolder = this[Keys.recordingFolder].orEmpty(),
+    recordingDays = this[Keys.recordingDays] ?: KEEP_FOREVER,
+    recordingMaxMb = this[Keys.recordingMaxMb] ?: 0,
     historyDays = this[Keys.historyDays] ?: DEFAULT_HISTORY_DAYS,
     remoteLogs = this[Keys.remoteLogs] ?: false,
     logServer = this[Keys.logServer].orEmpty(),
