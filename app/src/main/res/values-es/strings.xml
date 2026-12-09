@@ -116,6 +116,7 @@
     <string name="record_calls_help">Tu voz y la del portero, guardadas con la llamada en Llamadas.</string>
     <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya, y la imagen si activas el vídeo. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil, en la app o en la carpeta que elijas.</string>
     <string name="record_calls_turn_on">Activar</string>
+    <string name="share_recording">Compartir grabación</string>
     <string name="play_recording">Reproducir grabación</string>
     <string name="recorded">Grabada</string>
     <string name="record_video">Grabar también el vídeo</string>

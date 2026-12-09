@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
                                 records = records,
                                 photoFile = app.history::photoFile,
                                 onPlay = ::play,
+                                onShare = ::share,
                                 onDelete = { id -> scope.launch { app.history.delete(id) } },
                                 onClear = { scope.launch { app.history.clear() } },
                                 onBack = { screen = Screen.Home },
@@ -260,16 +261,7 @@ class MainActivity : ComponentActivity() {
      * the app's own storage through its FileProvider.
      */
     private fun play(record: CallRecord) {
-        val name = record.recording ?: return
-        val uri = if (isDocument(name)) {
-            if (!documentExists(contentResolver, name)) {
-                Toast.makeText(this, R.string.recording_missing, Toast.LENGTH_LONG).show()
-                return
-            }
-            Uri.parse(name)
-        } else {
-            FileProvider.getUriForFile(this, "$packageName.files", app.history.recordingFile(name))
-        }
+        val uri = recordingUri(record) ?: return
         try {
             startActivity(
                 Intent(Intent.ACTION_VIEW)
@@ -279,6 +271,28 @@ class MainActivity : ComponentActivity() {
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, R.string.no_player, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** Sends a call's recording with the app the user picks (Signal, mail...). */
+    private fun share(record: CallRecord) {
+        val uri = recordingUri(record) ?: return
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(recordingMime(record.recordingVideo))
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, getString(R.string.share_recording)))
+    }
+
+    /**
+     * Where another app can read a call's recording: in the chosen folder, or in the app's own
+     * storage through its FileProvider. Null, with a message, if it was deleted from its folder.
+     */
+    private fun recordingUri(record: CallRecord): Uri? {
+        val name = record.recording ?: return null
+        if (!isDocument(name)) return FileProvider.getUriForFile(this, "$packageName.files", app.history.recordingFile(name))
+        if (documentExists(contentResolver, name)) return Uri.parse(name)
+        Toast.makeText(this, R.string.recording_missing, Toast.LENGTH_LONG).show()
+        return null
     }
 
     private fun runtimePermissions(): Array<String> = buildList {

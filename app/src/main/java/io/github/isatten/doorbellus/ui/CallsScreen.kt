@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ fun CallsScreen(
     records: List<CallRecord>,
     photoFile: (String) -> File,
     onPlay: (CallRecord) -> Unit,
+    onShare: (CallRecord) -> Unit,
     onDelete: (id: Long) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
@@ -94,9 +96,17 @@ fun CallsScreen(
                     }
                     Text(callSummary(record))
                     if (record.recording != null) {
-                        OutlinedButton(onClick = { onPlay(record) }) {
-                            Icon(painterResource(R.drawable.ic_mic), contentDescription = null)
-                            Text(stringResource(R.string.play_recording), Modifier.padding(start = 8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { onPlay(record) }) {
+                                Icon(
+                                    painterResource(if (record.recordingVideo) R.drawable.ic_videocam else R.drawable.ic_mic),
+                                    contentDescription = null,
+                                )
+                                Text(stringResource(R.string.play_recording), Modifier.padding(start = 8.dp))
+                            }
+                            IconButton(onClick = { onShare(record) }, modifier = Modifier.padding(start = 8.dp)) {
+                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share_recording))
+                            }
                         }
                     }
                 }

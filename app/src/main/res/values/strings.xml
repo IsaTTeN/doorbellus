@@ -117,6 +117,7 @@
     <string name="record_calls_help">Your voice and the doorbell\'s, kept with the call in Calls.</string>
     <string name="record_calls_notice">Each answered call will be recorded: the visitor\'s voice and yours, and the picture if the video is on. In some countries recording a conversation needs the other person\'s consent or a notice. The recordings stay on this phone, in the app or in the folder you choose.</string>
     <string name="record_calls_turn_on">Turn on</string>
+    <string name="share_recording">Share recording</string>
     <string name="play_recording">Play recording</string>
     <string name="recorded">Recorded</string>
     <string name="no_player">No app can play this recording.</string>
