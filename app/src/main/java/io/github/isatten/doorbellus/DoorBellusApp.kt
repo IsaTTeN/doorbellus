@@ -9,6 +9,8 @@ import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.data.SettingsSaver
 import io.github.isatten.doorbellus.data.storable
 import io.github.isatten.doorbellus.history.CallHistory
+import io.github.isatten.doorbellus.history.CallVideoRecorder
+import io.github.isatten.doorbellus.video.FrameTee
 import java.io.File
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
@@ -38,6 +40,11 @@ class DoorBellusApp : Application() {
         private set
     lateinit var engine: SipEngine
         private set
+    /** Shows the SIP video and feeds the video recording (#49). */
+    lateinit var videoTee: FrameTee
+        private set
+    lateinit var videoRecorder: CallVideoRecorder
+        private set
     /** The call history (#25), written by the background service. */
     lateinit var history: CallHistory
         private set
@@ -56,11 +63,6 @@ class DoorBellusApp : Application() {
         // app never saw end (killed): useless, gone at start.
         val recordingDir = File(cacheDir, "recording")
         recordingDir.listFiles()?.forEach { it.delete() }
-        scope.launch {
-            settings.config.map { it.recordCalls }.distinctUntilChanged().collect {
-                engine.recordingDir = if (it) recordingDir else null
-            }
-        }
         // Old calls go at start and whenever the kept days change; the service prunes after calls.
         scope.launch {
             settings.config.map { it.historyDays }.distinctUntilChanged().collect { history.prune(System.currentTimeMillis(), it) }
@@ -68,6 +70,17 @@ class DoorBellusApp : Application() {
         remoteLogs = RemoteLogs(this)
         scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }
         engine = PjsipEngine(this)
+        scope.launch {
+            settings.config.map { it.recordCalls }.distinctUntilChanged().collect {
+                engine.recordingDir = if (it) recordingDir else null
+            }
+        }
+        // PJSIP always draws the SIP video into the tee, which shows it on the call screen
+        // and records it while the call is recorded, also with the call screen away.
+        videoTee = FrameTee()
+        engine.setVideoSurface(videoTee.inputSurface)
+        videoRecorder = CallVideoRecorder(videoTee, recordingDir)
+        scope.launch { videoRecorder.follow(engine.recording) }
         scope.launch { followSipSettings(settings.config, engine) }
         scope.launch { engine.call.collect(remoteLogs::onCallState) }
         watchNetwork()
