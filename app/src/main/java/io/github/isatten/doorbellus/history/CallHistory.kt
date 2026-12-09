@@ -18,8 +18,15 @@ import java.io.File
  * The call history (#25), kept in the app's private storage: `calls.json` and a `photos`
  * folder in [dir]. Never backed up nor shared (allowBackup=false). Each change rewrites the
  * file through a temporary one, so a crash never leaves it half written.
+ *
+ * Recordings (#49) are in [dir] too, or outside the app (Downloads, a folder the user
+ * chose): those, `content:` URIs, are deleted with [deleteDocument].
  */
-class CallHistory(private val dir: File, scope: CoroutineScope) {
+class CallHistory(
+    private val dir: File,
+    scope: CoroutineScope,
+    private val deleteDocument: (uri: String) -> Unit = {},
+) {
     private val file = File(dir, "calls.json")
     private val photos = File(dir, "photos")
     private val recordings = File(dir, "recordings")
@@ -43,10 +50,28 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
         listOf(kept) + list.filter { it.id != record.id }
     }
 
-    /** Sets the recording of call [id], if it is still in the history; else deletes the file. */
-    suspend fun setRecording(id: Long, name: String) = change { list ->
-        if (list.none { it.id == id }) File(recordings, name).delete()
-        list.map { if (it.id == id) it.copy(recording = name) else it }
+    /**
+     * Sets the recording of call [id] ([name], see [CallRecord.recording]), if the call is
+     * still in the history; else deletes the recording.
+     */
+    suspend fun setRecording(id: Long, name: String, bytes: Long, video: Boolean) = change { list ->
+        if (list.none { it.id == id }) deleteRecording(name)
+        list.map { if (it.id == id) it.copy(recording = name, recordingBytes = bytes, recordingVideo = video) else it }
+    }
+
+    /**
+     * Deletes the recordings older than [days] and, past [maxBytes], the oldest ones (see
+     * [recordingsToDrop]); their calls stay in the history.
+     */
+    suspend fun pruneRecordings(now: Long, days: Int, maxBytes: Long) = change { list ->
+        val drop = recordingsToDrop(list, now, days, maxBytes) { r ->
+            r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { File(recordings, it).length() } ?: 0L
+        }
+        list.map { r ->
+            if (r.id !in drop) return@map r
+            r.recording?.let(::deleteRecording)
+            r.copy(recording = null, recordingBytes = null, recordingVideo = false)
+        }
     }
 
     /** Where call [id]'s recording goes, before [setRecording]: `mp4` with video, `m4a` audio only. */
@@ -92,7 +117,11 @@ class CallHistory(private val dir: File, scope: CoroutineScope) {
     /** A call's photo and recording, when the call leaves the history. */
     private fun deleteFiles(record: CallRecord) {
         record.photo?.let { File(photos, it).delete() }
-        record.recording?.let { File(recordings, it).delete() }
+        record.recording?.let(::deleteRecording)
+    }
+
+    private fun deleteRecording(name: String) {
+        if (isDocument(name)) runCatching { deleteDocument(name) } else File(recordings, name).delete()
     }
 
     /** Reads the stored list on first use, applies [edit] and writes it back. */
@@ -141,6 +170,8 @@ internal fun encodeRecords(records: List<CallRecord>): String = JSONArray().appl
                     r.endedAt?.let { put("ended", it) }
                     r.photo?.let { put("photo", it) }
                     r.recording?.let { put("recording", it) }
+                    r.recordingBytes?.let { put("recording_bytes", it) }
+                    if (r.recordingVideo) put("recording_video", true)
                 },
         )
     }
@@ -162,6 +193,12 @@ internal fun decodeRecords(text: String): List<CallRecord> {
             endedAt = if (o.has("ended")) o.getLong("ended") else null,
             photo = if (o.has("photo")) o.getString("photo") else null,
             recording = if (o.has("recording")) o.getString("recording") else null,
+            recordingBytes = if (o.has("recording_bytes")) o.getLong("recording_bytes") else null,
+            // Recordings from before the field: an MP4 has the video.
+            recordingVideo = o.optBoolean("recording_video", o.optString("recording").endsWith(".mp4")),
         )
     }
 }
+
+/** Whether a [CallRecord.recording] is outside the app (Downloads or the user's folder), a `content:` URI. */
+fun isDocument(recording: String): Boolean = recording.startsWith("content:")
