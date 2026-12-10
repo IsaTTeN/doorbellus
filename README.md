@@ -34,7 +34,9 @@ screens, just a doorbell.
   DoorBellus tells which one is calling.
 - **Live view** of any doorbell camera without a call, from a card per doorbell
   on the home screen with a recent picture of its camera, or a photo of your
-  choice if you'd rather not show the outside.
+  choice if you'd rather not show the outside. A status LED on each card tells
+  whether its camera is online, and another one whether the SIP server is
+  connected; both can be hidden in Settings.
 - Optional **indoor camera** shown under the doorbell's video, and the **door's
   state** (open / closed) from a Home Assistant sensor.
 
