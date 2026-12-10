@@ -112,7 +112,8 @@
     <string name="door_open">Door open</string>
     <string name="door_closed">Door closed</string>
     <string name="door_unknown">Door: unknown</string>
-    <string name="calls">Call history</string>
+    <string name="calls">Calls</string>
+    <string name="call_history">Call history</string>
     <string name="no_calls">No doorbell calls yet.</string>
     <string name="delete_all">Delete all</string>
     <string name="delete_all_calls_confirm">Delete the whole call history, photos included?</string>

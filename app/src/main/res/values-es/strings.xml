@@ -111,7 +111,8 @@
     <string name="door_open">Puerta abierta</string>
     <string name="door_closed">Puerta cerrada</string>
     <string name="door_unknown">Puerta: desconocido</string>
-    <string name="calls">Histórico de llamadas</string>
+    <string name="calls">Llamadas</string>
+    <string name="call_history">Histórico de llamadas</string>
     <string name="no_calls">Todavía no hay llamadas del portero.</string>
     <string name="delete_all">Borrar todo</string>
     <string name="delete_all_calls_confirm">¿Borrar todo el historial de llamadas, con sus fotos?</string>
