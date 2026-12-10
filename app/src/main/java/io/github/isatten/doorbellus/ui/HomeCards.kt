@@ -98,9 +98,9 @@ fun StatusLed(connected: Boolean, modifier: Modifier = Modifier) {
  * two side by side, more scroll sideways.
  */
 @Composable
-fun LiveCards(doorbells: List<Doorbell>, photoVersion: Int, onWatch: (doorbellId: String) -> Unit) {
+fun LiveCards(doorbells: List<Doorbell>, photoVersion: Int, cameraLed: Boolean, onWatch: (doorbellId: String) -> Unit) {
     if (doorbells.size <= 1) {
-        doorbells.firstOrNull()?.let { LiveCard(it, photoVersion, Modifier.fillMaxWidth().aspectRatio(16f / 9)) { onWatch(it.id) } }
+        doorbells.firstOrNull()?.let { LiveCard(it, photoVersion, cameraLed, Modifier.fillMaxWidth().aspectRatio(16f / 9)) { onWatch(it.id) } }
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -108,7 +108,7 @@ fun LiveCards(doorbells: List<Doorbell>, photoVersion: Int, onWatch: (doorbellId
         val width = (maxWidth - gap) / 2
         LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
             // Taller than the camera's 16:9 when half as wide, so the name leaves room for the picture.
-            items(doorbells, key = { it.id }) { d -> LiveCard(d, photoVersion, Modifier.width(width).aspectRatio(4f / 3)) { onWatch(d.id) } }
+            items(doorbells, key = { it.id }) { d -> LiveCard(d, photoVersion, cameraLed, Modifier.width(width).aspectRatio(4f / 3)) { onWatch(d.id) } }
         }
     }
 }
@@ -121,7 +121,7 @@ private sealed interface Still {
 }
 
 @Composable
-private fun LiveCard(doorbell: Doorbell, photoVersion: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun LiveCard(doorbell: Doorbell, photoVersion: Int, cameraLed: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val enabled = doorbell.isCameraComplete
     val still = when (doorbell.homePicture) {
         HomePicture.CAMERA -> cameraStill(doorbell)
@@ -143,7 +143,7 @@ private fun LiveCard(doorbell: Doorbell, photoVersion: Int, modifier: Modifier, 
             }
         }
         // Whether the camera answers, top left: it may be down while its last picture still shows.
-        if (enabled) {
+        if (enabled && cameraLed) {
             cameraUp(doorbell)?.let { up -> StatusLed(up, Modifier.align(Alignment.TopStart).padding(8.dp)) }
         }
         // The name on the picture, readable on any image thanks to a dark fade at the bottom.

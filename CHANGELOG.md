@@ -62,6 +62,8 @@ builds that CI attaches to each pull request.
 - Settings are stored as they are edited, without a Save button [#40].
 - A switch to disconnect from the SIP server [#35].
 - An eye button to show or hide passwords and the door code [#8].
+- An Interface options section in Settings: the Answer icon of the call notification
+  (moved there), and switches to hide the SIP and camera LEDs [#70].
 - Back up every setting, passwords and the home photos included, to a file in
   `Download/DoorBellus` encrypted with a password of the user's choice (AES-256-GCM,
   PBKDF2), and restore it on another phone or after reinstalling [#63, #64].
