@@ -1,0 +1,95 @@
+# Changelog
+
+Notable changes to DoorBellus. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); numbers in brackets are
+pull requests or issues on GitHub.
+
+## [Unreleased]
+
+No version has been published yet. Everything below is in `main` and in the debug
+builds that CI attaches to each pull request.
+
+### Added
+
+**Calls**
+- Live video of the doorbell **before answering**, over RTSP: the doorbell sends no
+  SIP video until the call is answered. About 1.3 s to the first picture.
+- **SIP video after answering**, in sync with the audio. The picture switches from
+  RTSP to the call's own H.264 video when its first frame is drawn (about 2 s, no
+  black gap).
+- Two-way audio on the loudspeaker with the phone's echo cancellation. The
+  microphone is never sent before answering.
+- Door opening by DTMF, with pauses (a comma waits 500 ms). Hold the button to send
+  the door code, so a stray tap doesn't open the door [#36].
+- "Answered on another phone": the call screen and its video close when someone else
+  answers.
+- Rings with the app closed and the phone locked: foreground service, full-screen
+  call screen, and a notification with Answer / View / Decline while the phone is in
+  use [#28, #29, #38]. Works with Android's call system (Telecom): ordinary calls at
+  the same time, Bluetooth headsets and watches.
+- The volume buttons silence the ringtone while the app is open [#48].
+
+**Doorbells and live view**
+- Several doorbells on one SIP line, each with its name, the extension it calls from
+  (to tell which one is ringing), its camera and its door code. The doorbell set up
+  before this was migrated automatically [#41, #45].
+- Watch any doorbell live without a call [#46].
+- An optional indoor camera per doorbell, shown under the doorbell's video once the
+  call is answered and in the live view [#57].
+- The door's state (open / closed) from a Home Assistant sensor, during the call and
+  in the live view [#57].
+
+**Call history and recordings**
+- Call history: date, time, result (answered here, answered elsewhere, missed,
+  declined) and a photo of the caller taken when it rings. Kept for a chosen number
+  of days [#50].
+- Recording of answered calls, both voices [#52], and optionally the SIP video in one
+  MP4 [#53]. Off by default, with a notice about consent.
+- Choose what to record (audio, or audio and video), where (`Download/DoorBellus` by
+  default, inside the app, or another folder), how many days to keep recordings and
+  how much space they may take [#54].
+- Play and share a recording from the call history [#54].
+
+**Settings and app**
+- Settings are stored as they are edited, without a Save button [#40].
+- A switch to disconnect from the SIP server [#35].
+- An eye button to show or hide passwords and the door code [#8].
+- Check of the SIP server address, IPv6 included [#20].
+- Debug logs can be sent to a log server on the home network [#33].
+- An About section in Settings with the installed version, the licence and a link to
+  the source code [#59].
+- JVM unit tests, run by CI on every pull request [#11].
+
+### Changed
+
+- Clearer labels: "SIP server", "Record audio", "Record video" and "Call history" on
+  the home screen [#59]. Clearer texts for the doorbell video and listen switches [#3].
+- Removed the settings for the call buttons' colours [#44].
+- The SIP video is decoded by the phone's **hardware decoder** (`c2.*`) instead of
+  PJSIP's software one, which falls back to software if it fails [#56].
+
+### Fixed
+
+- SIP video freezing on the Pixel: the software H.264 decoder couldn't keep up with
+  720p at 33 fps. Fixed with the hardware decoder [#10, #56]. The PJSIP patch also
+  fixes PJSIP's decoder fallback lookup, which looped over the encoder names, and
+  reads the decoder's real output layout (I420 or NV12, padded planes). Reported
+  upstream in pjsip/pjproject#5509.
+- Large key frames from the doorbell were cut, freezing the video: PJSIP now keeps up
+  to 512 packets per frame instead of 100, at any negotiated H.264 level [#15, #23].
+- Recordings with video were out of sync (video about 3 s early) once shared through
+  apps that re-encode them, such as Signal [#53].
+- A recording could be saved with audio only when the video was still being written
+  at hang-up [#53].
+- Pending door code digits were sent after the call changed [#19].
+- The ringtone stopped when the call screen was opened with View [#42].
+- Hidden fields (passwords, door code) were readable by accessibility services
+  [#9, #22].
+- Registering again after returning to the app or changing network (it answered
+  503).
+
+### Known issues
+
+- Calls can be lost while the phone switches between Wi-Fi and mobile data [#30].
+- After a lost video packet, the picture stops until the doorbell's next key frame
+  (up to 2 s). It shows over mobile data and VPN only.

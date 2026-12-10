@@ -4,41 +4,56 @@ A modern, minimal SIP client for video doorbells.
 
 DoorBellus does one thing well: when someone rings your door, your phone shows
 the doorbell's live video **before you answer**, lets you talk to them and opens
-the door with one tap. No group chats, no conferences, no hundred-option settings
+the door with one button. No group chats, no conferences, no hundred-option settings
 screens, just a doorbell.
 
-> **Status:** Phase 1 (technical prototype) works on a real doorbell: ring with
-> live preview, answer with two-way audio and 720p video, open the door. It rings
-> with the app closed and the phone locked (foreground service). See
-> [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** Phase 2 (usable app) is nearly complete and in daily use with a real
+> doorbell on two phones. No version is published yet. See
+> [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What works today
 
+**Calls**
 - **Video before answering.** Many doorbells send no SIP video until the call
   is answered, so while it rings DoorBellus shows the doorbell camera over
   **RTSP** (about 1.3 s to the first picture on the sub stream).
 - **Video after answering over SIP**, in sync with the audio: on answer the
   picture switches from RTSP to the call's own H.264 video (about 2 s, no black
-  gap).
+  gap), decoded by the phone's hardware decoder.
 - **Two-way audio** on the loudspeaker, using the phone's echo cancellation.
   Nothing from the phone's microphone is sent before you answer.
-- **One-tap door opening by DTMF**, with optional pauses (`1,2,3`: a comma
-  waits 500 ms).
+- **Door opening by DTMF**: hold the button to send the door code, with optional
+  pauses (`1,2,3`: a comma waits 500 ms).
+- **Rings with the app closed and the phone locked**, with a full-screen call
+  screen. Works alongside ordinary phone calls, Bluetooth headsets and watches.
 - **"Answered on another phone"**: when someone else in the house answers, the
   call screen and its video close on the other phones.
-- **Live view** of the doorbell camera without a call.
+
+**Doorbells**
+- **Several doorbells** on one SIP line, each with its own camera and door code;
+  DoorBellus tells which one is calling.
+- **Live view** of any doorbell camera without a call.
+- Optional **indoor camera** shown under the doorbell's video, and the **door's
+  state** (open / closed) from a Home Assistant sensor.
+
+**History and recordings**
+- **Call history** with a photo of who rang, the time and the result (answered,
+  answered elsewhere, missed).
+- **Recording of answered calls** (off by default): both voices, and optionally
+  the video, in one MP4. Saved to `Download/DoorBellus`, inside the app or a
+  folder you choose, deleted after a number of days or past a space limit, and
+  ready to play or share.
+
+**Network**
 - **Works through NAT and VPN** (tested from abroad over WireGuard).
 
 ## Planned
 
-- Receive calls with the app closed and the phone locked (foreground service,
-  full-screen call screen).
-- Call history with a snapshot of who rang.
-- Recording of each call to a folder of your choice: the doorbell while it
-  rings, and both voices with the video once answered.
 - Door opening by HTTP request to the doorbell or by an action on the PBX.
-- Several doorbells, H.265 video, push notifications through a small home
-  gateway, iPhone.
+- Recording while it rings and of missed calls (RTSP).
+- Calls that survive switching between Wi-Fi and mobile data (#30).
+- Google Play release.
+- Later: H.265 video, push notifications through a small home gateway, iPhone.
 
 ## Requirements
 
@@ -56,7 +71,12 @@ screens, just a doorbell.
 
 | Doorbell | Firmware | Status |
 |---|---|---|
-| Dahua VTO2311R-WP | V4.810 | primary target, Phase 1 working |
+| Dahua VTO2311R-WP | V4.810 | primary target, working |
+
+| Phone | Android | Status |
+|---|---|---|
+| Google Pixel 9 Pro XL | 17 | working |
+| OPPO CPH2791 (MediaTek) | 17 | working |
 
 Measured behaviour of this doorbell (SIP, RTSP, snapshots, timings) is in
 [docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md).
@@ -81,7 +101,10 @@ Unit tests (JVM, no phone needed) run on every pull request:
 
 The SIP engine is [PJSIP](https://www.pjsip.org/) 2.18 (pjsua2), shipped
 prebuilt in the `pjsip` module (`libpjsua2.so` and its Java bindings), so no NDK
-is needed to build the app. To rebuild it from source (NDK r30 and SWIG):
+is needed to build the app. It carries a few patches of ours (larger incoming key
+frames, hardware video decoding), applied by the build script from
+`third_party/pjsip/patches/` and inline. To rebuild it from source (NDK r30 and
+SWIG):
 
 ```bash
 third_party/pjsip/build-android.sh
@@ -94,6 +117,8 @@ project root; it is never committed.
 
 - [Architecture and technical decisions](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Changelog](CHANGELOG.md)
+- [Debug logs to a home server](docs/REMOTE-LOGS.md)
 - [Doorbell notes: Dahua VTO](docs/DOORBELL-DAHUA.md)
 - [How we work (contributing)](CONTRIBUTING.md)
 
