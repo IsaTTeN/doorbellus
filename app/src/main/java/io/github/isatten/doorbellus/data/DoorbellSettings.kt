@@ -229,6 +229,7 @@ internal fun MutablePreferences.writeDoorbells(doorbells: List<Doorbell>) {
         text("snapshot", d.snapshotTemplate.trim())
         text("dtmf_code", d.dtmfCode.trim())
         text("door_sensor", d.doorSensor.trim())
+        text("home_picture", d.homePicture.key)
     }
 }
 
@@ -272,5 +273,6 @@ private fun Preferences.doorbell(id: String): Doorbell {
         snapshotTemplate = text("snapshot"),
         dtmfCode = text("dtmf_code"),
         doorSensor = text("door_sensor"),
+        homePicture = HomePicture.fromKey(this[Keys.doorbellKey(id, "home_picture")]),
     )
 }

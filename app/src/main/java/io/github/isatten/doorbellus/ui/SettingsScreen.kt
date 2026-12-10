@@ -388,7 +388,7 @@ private fun RecordingSettings(
 
 /** One choice among [choices], as a row of chips that scrolls sideways if needed. */
 @Composable
-private fun <T> Chips(choices: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String) {
+internal fun <T> Chips(choices: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         choices.forEach { choice ->
             FilterChip(selected = choice == selected, onClick = { onSelect(choice) }, label = { Text(label(choice)) })
