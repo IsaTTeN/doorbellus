@@ -20,7 +20,7 @@
     <string name="high_quality">Alta calidad (720p)</string>
     <string name="listen">Oír el portero mientras suena</string>
     <string name="listen_help">También en «Ver en directo». El portero no oye nada de casa hasta que contestas.</string>
-    <string name="sip_server">Servidor SIP (IP o IP:puerto)</string>
+    <string name="sip_server">Servidor SIP (IP o dominio)</string>
     <string name="sip_user">Extensión</string>
     <string name="dtmf_code">Código de apertura (DTMF, coma = pausa)</string>
     <string name="watch_live">Ver en directo</string>
@@ -194,4 +194,7 @@
     <string name="sip_led_help">En la pantalla de inicio, junto al estado: verde si está conectado al servidor SIP, rojo si no.</string>
     <string name="camera_led">LED de cámara en línea</string>
     <string name="camera_led_help">En la tarjeta de cada portero en la pantalla de inicio: verde si su cámara responde, rojo si no. Desactivado: tampoco se comprueban las cámaras.</string>
+    <string name="sip_server_help">Una IP o un nombre de dominio, con :puerto si no es el 5060. Ejemplos: 192.168.1.10, pbx.midominio.com, pbx.midominio.com:5070. Sin http:// ni https://: SIP no es una web.</string>
+    <string name="view_button">Botón «Ver» en la notificación</string>
+    <string name="view_button_help">Un botón Ver junto a Contestar y Rechazar en la notificación de una llamada con el móvil desbloqueado: abre la pantalla de llamada para ver quién está en la puerta sin contestar. Desactivado: tocar la notificación hace lo mismo.</string>
 </resources>

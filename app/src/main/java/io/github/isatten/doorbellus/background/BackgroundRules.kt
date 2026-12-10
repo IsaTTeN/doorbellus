@@ -76,10 +76,13 @@ internal fun ringing(alert: CallAlert, appInFront: Boolean, locked: Boolean = fa
 internal data class CallLook(
     /** Answer shows a camera (video call) instead of a phone. */
     val video: Boolean = false,
+    /** A View button besides Answer and Decline; without it, tapping the notification still opens the call screen. */
+    val view: Boolean = true,
 )
 
 internal fun callLook(config: DoorbellConfig) = CallLook(
     video = config.videoCallIcon,
+    view = config.viewButton,
 )
 
 /**

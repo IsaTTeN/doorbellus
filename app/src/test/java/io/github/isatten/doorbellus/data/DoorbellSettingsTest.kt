@@ -69,6 +69,7 @@ class DoorbellSettingsTest {
         sipUser = "9002",
         sipPassword = "s3cr3t!",
         videoCallIcon = true,
+        viewButton = false,
         sipLed = false,
         cameraLed = false,
         recordCalls = true,
@@ -164,12 +165,13 @@ class DoorbellSettingsTest {
         assertEquals(HomePicture.CAMERA, load().doorbells.single().homePicture)
     }
 
-    @Test fun `settings stored before the led switches show both leds`() {
+    @Test fun `settings stored before the interface switches show the leds and the view button`() {
         save(full)
-        runBlocking { store.edit { it.remove(booleanPreferencesKey("sip_led")); it.remove(booleanPreferencesKey("camera_led")) } }
+        runBlocking { store.edit { it.remove(booleanPreferencesKey("sip_led")); it.remove(booleanPreferencesKey("camera_led")); it.remove(booleanPreferencesKey("view_button")) } }
         val read = load()
         assertTrue(read.sipLed)
         assertTrue(read.cameraLed)
+        assertTrue(read.viewButton)
     }
 
     @Test fun `a backup restores every setting into an empty store`() {

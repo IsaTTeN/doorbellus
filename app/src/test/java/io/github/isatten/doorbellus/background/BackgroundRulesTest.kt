@@ -64,6 +64,11 @@ class BackgroundRulesTest {
         assertTrue(callLook(DoorbellConfig(videoCallIcon = true)).video)
     }
 
+    @Test fun `the view button shows unless switched off`() {
+        assertTrue(callLook(DoorbellConfig()).view)
+        assertFalse(callLook(DoorbellConfig(viewButton = false)).view)
+    }
+
     @Test fun `waiting is special use only`() =
         assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Quiet, micGranted = true))
 
