@@ -34,9 +34,13 @@ suspend fun saveHomePhoto(context: Context, uri: Uri, doorbellId: String): Boole
     }.isSuccess
 }
 
-/** Forgets [doorbellId]'s home photo, when the doorbell is deleted. */
+/** The last still taken from [doorbellId]'s camera for its home card; it may not exist. A cache: Android may clear it. */
+fun lastStillFile(context: Context, doorbellId: String): File = File(File(context.cacheDir, "home"), "$doorbellId.jpg")
+
+/** Forgets [doorbellId]'s home photo and last still, when the doorbell is deleted. */
 fun deleteHomePhoto(context: Context, doorbellId: String) {
     homePhotoFile(context, doorbellId).delete()
+    lastStillFile(context, doorbellId).delete()
 }
 
 private const val HOME_PHOTO_MAX = 1280
