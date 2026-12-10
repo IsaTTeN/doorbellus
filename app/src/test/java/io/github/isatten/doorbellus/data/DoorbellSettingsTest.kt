@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -159,6 +160,31 @@ class DoorbellSettingsTest {
         save(full)
         runBlocking { store.edit { it.remove(stringPreferencesKey("doorbell.front.home_picture")) } }
         assertEquals(HomePicture.CAMERA, load().doorbells.single().homePicture)
+    }
+
+    @Test fun `a backup restores every setting into an empty store`() {
+        save(full.copy(doorbells = listOf(gate, front), recordingFolder = RECORDINGS_IN_APP))
+        val before = load()
+        val backup = runBlocking { settings.export() }
+        runBlocking { store.edit { it.clear() } }
+        runBlocking { settings.import(backup) }
+        assertEquals(before, load())
+        assertEquals(backup, runBlocking { settings.export() })
+    }
+
+    @Test fun `a restored backup replaces what was there`() {
+        save(full)
+        val backup = runBlocking { settings.export() }
+        save(full.copy(doorbells = listOf(gate), sipUser = "other"))
+        runBlocking { settings.import(backup) }
+        assertEquals(full.copy(recordingFolder = ""), load()) // see the next test
+        assertFalse(storedKeys().any { it.startsWith("doorbell.gate.") })
+    }
+
+    @Test fun `a chosen recordings folder is not restored, recordings go to Downloads`() {
+        save(full) // with a folder picked on the old phone
+        runBlocking { settings.import(settings.export()) }
+        assertEquals("", load().recordingFolder)
     }
 
     @Test fun `several doorbells keep their order`() {

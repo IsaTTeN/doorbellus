@@ -10,6 +10,20 @@ import android.os.Bundle
 import io.github.isatten.doorbellus.home.rememberDoorState
 import android.content.ActivityNotFoundException
 import android.widget.Toast
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import io.github.isatten.doorbellus.ui.RestorePasswordDialog
+import io.github.isatten.doorbellus.ui.BackupPasswordDialog
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.saveToDownloads
+import io.github.isatten.doorbellus.data.restoreBackup
+import io.github.isatten.doorbellus.data.makeBackup
+import io.github.isatten.doorbellus.data.backupFileName
+import io.github.isatten.doorbellus.data.BackupException
 import io.github.isatten.doorbellus.data.deleteHomePhoto
 import io.github.isatten.doorbellus.data.homePhotoFile
 import io.github.isatten.doorbellus.data.saveHomePhoto
@@ -242,6 +256,104 @@ class MainActivity : ComponentActivity() {
                             val records by app.history.records.collectAsStateWithLifecycle()
                             val folder = e.recordingFolder
                             val folderName = remember(folder) { folder.takeIf { it.isNotBlank() }?.let { folderName(contentResolver, it) } }
+                            // Settings backup (#63): the password, then the file (and back for a restore).
+                            val scope = rememberCoroutineScope()
+                            var backupAsking by remember { mutableStateOf(false) }
+                            var backupWorking by remember { mutableStateOf(false) }
+                            var pendingBackup by remember { mutableStateOf<ByteArray?>(null) }
+                            var restoreFile by remember { mutableStateOf<ByteArray?>(null) }
+                            var restoreError by remember { mutableStateOf<String?>(null) }
+                            // Android 9 can't write to Downloads directly: the user picks where.
+                            val saveBackupAs = rememberLauncherForActivityResult(
+                                ActivityResultContracts.CreateDocument(BACKUP_MIME),
+                            ) { uri ->
+                                val bytes = pendingBackup
+                                pendingBackup = null
+                                if (uri == null || bytes == null) return@rememberLauncherForActivityResult
+                                scope.launch {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        runCatching { contentResolver.openOutputStream(uri, "w")!!.use { it.write(bytes) } }.isSuccess
+                                    }
+                                    toast(if (saved) R.string.backup_saved_there else R.string.backup_failed)
+                                }
+                            }
+                            val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                                if (uri == null) return@rememberLauncherForActivityResult
+                                scope.launch {
+                                    restoreError = null
+                                    restoreFile = withContext(Dispatchers.IO) {
+                                        runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
+                                    }
+                                    if (restoreFile == null) toast(R.string.restore_unreadable)
+                                }
+                            }
+                            if (backupAsking) {
+                                BackupPasswordDialog(
+                                    working = backupWorking,
+                                    onConfirm = { password ->
+                                        backupWorking = true
+                                        scope.launch {
+                                            app.settingsSaver.settle() // the last edits go in too
+                                            val made = runCatching { makeBackup(this@MainActivity, app.settings, password.toCharArray()) }
+                                            val bytes = made.getOrNull()
+                                            val name = backupFileName(SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date()))
+                                            when {
+                                                bytes == null -> {
+                                                    Log.e("DoorBellus", "Backup failed", made.exceptionOrNull())
+                                                    toast(R.string.backup_failed)
+                                                }
+                                                downloadsAvailable -> {
+                                                    val saved = withContext(Dispatchers.IO) {
+                                                        runCatching { saveToDownloads(contentResolver, name, BACKUP_MIME) { it.write(bytes) } }
+                                                    }
+                                                    saved.exceptionOrNull()?.let { Log.e("DoorBellus", "Backup not saved", it) }
+                                                    toast(if (saved.isSuccess) R.string.backup_saved else R.string.backup_failed)
+                                                }
+                                                else -> {
+                                                    pendingBackup = bytes
+                                                    saveBackupAs.launch(name)
+                                                }
+                                            }
+                                            backupWorking = false
+                                            backupAsking = false
+                                        }
+                                    },
+                                    onDismiss = { backupAsking = false },
+                                )
+                            }
+                            if (restoreFile != null) {
+                                RestorePasswordDialog(
+                                    working = backupWorking,
+                                    error = restoreError,
+                                    onConfirm = { password ->
+                                        val file = restoreFile ?: return@RestorePasswordDialog
+                                        backupWorking = true
+                                        scope.launch {
+                                            app.settingsSaver.discard() // the backup replaces everything
+                                            try {
+                                                restoreBackup(this@MainActivity, app.settings, file, password.toCharArray())
+                                                editing = app.settings.config.first()
+                                                photoVersion++
+                                                restoreFile = null
+                                                toast(R.string.restored)
+                                            } catch (ex: BackupException) {
+                                                restoreError = getString(
+                                                    when (ex.reason) {
+                                                        BackupException.Reason.WRONG_PASSWORD -> R.string.restore_wrong_password
+                                                        BackupException.Reason.TOO_NEW -> R.string.restore_too_new
+                                                        BackupException.Reason.NOT_A_BACKUP -> R.string.restore_not_a_backup
+                                                    },
+                                                )
+                                            } catch (ex: Exception) {
+                                                Log.e("DoorBellus", "Restore failed", ex)
+                                                restoreError = getString(R.string.restore_not_a_backup)
+                                            }
+                                            backupWorking = false
+                                        }
+                                    },
+                                    onDismiss = { restoreFile = null },
+                                )
+                            }
                             SettingsScreen(
                                 config = e,
                                 onChange = ::edit,
@@ -264,6 +376,9 @@ class MainActivity : ComponentActivity() {
                                     doorbellId = added.id
                                     screen = Screen.Doorbell
                                 },
+                                backupWorking = backupWorking,
+                                onBackup = { backupAsking = true },
+                                onRestore = { openBackup.launch(arrayOf("*/*")) },
                                 onBack = { leave() },
                                 modifier = Modifier.padding(padding),
                             )
@@ -292,6 +407,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /**
      * Opens a call's recording in the system's player (#49): from the chosen folder, or from
@@ -396,3 +513,6 @@ class MainActivity : ComponentActivity() {
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     }
 }
+
+/** A backup file has no standard type: any file, named `.doorbellus`. */
+private const val BACKUP_MIME = "application/octet-stream"

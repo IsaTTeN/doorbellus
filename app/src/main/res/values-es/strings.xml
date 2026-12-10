@@ -166,4 +166,26 @@
     <string name="choose_photo">Elegir foto</string>
     <string name="change_photo">Cambiar foto</string>
     <string name="home_photo_failed">No se puede usar esa foto</string>
+    <string name="section_backup">Copia de seguridad</string>
+    <string name="backup_help">Guarda todos los ajustes, contraseñas incluidas, en un fichero en Descargas/DoorBellus, cifrado con una contraseña que eliges tú. Sirve para pasarlos a otro móvil o recuperarlos al reinstalar. Sin esa contraseña la copia no se puede abrir: guárdala bien. No incluye el historial ni las grabaciones.</string>
+    <string name="backup_make">Hacer copia de los ajustes</string>
+    <string name="backup_restore">Restaurar una copia</string>
+    <string name="backup_password_help">Elige una contraseña para esta copia. La necesitarás para restaurarla y no se puede recuperar.</string>
+    <string name="backup_password">Contraseña de la copia</string>
+    <string name="backup_password_again">Repite la contraseña</string>
+    <string name="backup_password_short">Al menos %1$d caracteres</string>
+    <string name="backup_password_mismatch">Las contraseñas no coinciden</string>
+    <string name="backup_save">Guardar copia</string>
+    <string name="backup_working">Cifrando…</string>
+    <string name="backup_saved">Copia guardada en Descargas/DoorBellus</string>
+    <string name="backup_saved_there">Copia guardada</string>
+    <string name="backup_failed">No se pudo guardar la copia</string>
+    <string name="restore_warning">Todos los ajustes de este móvil se sustituirán por los de la copia.</string>
+    <string name="restore">Restaurar</string>
+    <string name="restore_working">Restaurando…</string>
+    <string name="restored">Ajustes restaurados</string>
+    <string name="restore_unreadable">No se puede leer ese fichero</string>
+    <string name="restore_wrong_password">Contraseña incorrecta</string>
+    <string name="restore_not_a_backup">No es una copia de DoorBellus, o está dañada</string>
+    <string name="restore_too_new">Esta copia es de una versión más nueva: actualiza antes la app</string>
 </resources>
