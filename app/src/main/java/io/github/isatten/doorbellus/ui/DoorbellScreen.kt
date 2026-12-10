@@ -120,8 +120,8 @@ fun DoorbellScreen(
         Section(stringResource(R.string.section_indoor_camera))
         Help(stringResource(R.string.indoor_camera_help))
         Field(stringResource(R.string.indoor_rtsp), d.indoorRtsp, KeyboardType.Uri) { type(d.copy(indoorRtsp = it)) }
-        Field(stringResource(R.string.doorbell_user), d.indoorUser) { type(d.copy(indoorUser = it)) }
-        Field(stringResource(R.string.doorbell_password), d.indoorPassword, password = true) { type(d.copy(indoorPassword = it)) }
+        Field(stringResource(R.string.indoor_user), d.indoorUser) { type(d.copy(indoorUser = it)) }
+        Field(stringResource(R.string.indoor_password), d.indoorPassword, password = true) { type(d.copy(indoorPassword = it)) }
 
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), d.dtmfCode, KeyboardType.Phone, password = true) {
