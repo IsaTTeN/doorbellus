@@ -112,6 +112,14 @@ fun SettingsScreen(
             onChange(c.copy(videoCallIcon = it), true)
         }
 
+        // Home Assistant (door sensors): one server for every doorbell, each picks its sensor.
+        Section(stringResource(R.string.section_home_assistant))
+        Help(stringResource(R.string.home_assistant_help))
+        Field(
+            stringResource(R.string.ha_server), c.haServer, KeyboardType.Uri,
+            error = if (c.isHaServerInvalid) stringResource(R.string.ha_server_invalid) else null,
+        ) { onChange(c.copy(haServer = it), false) }
+        Field(stringResource(R.string.ha_token), c.haToken, password = true) { onChange(c.copy(haToken = it), false) }
         // How long the call history keeps calls (#25), and recording them (#49).
         Section(stringResource(R.string.section_history))
         Text(stringResource(R.string.history_days))

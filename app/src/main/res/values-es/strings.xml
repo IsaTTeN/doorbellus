@@ -93,6 +93,20 @@
         <item quantity="one">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</item>
         <item quantity="other">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
     </plurals>
+    <string name="section_indoor_camera">Cámara interior (RTSP)</string>
+    <string name="indoor_camera_help">Opcional: una cámara dentro, que mira a la misma puerta. Al contestar la llamada se ve debajo del vídeo del portero, también en «Ver en directo». Ejemplo: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// y el usuario y la contraseña de abajo se añaden solos.</string>
+    <string name="indoor_rtsp">Dirección de la cámara interior</string>
+    <string name="door_sensor">Sensor de la puerta (entidad de Home Assistant)</string>
+    <string name="door_sensor_help">Opcional: muestra si la puerta está abierta al contestar la llamada. Ejemplo: binary_sensor.puerta_entrada. Configura Home Assistant en Ajustes.</string>
+    <string name="door_sensor_invalid">No es un id de entidad. Ejemplo: binary_sensor.puerta_entrada</string>
+    <string name="section_home_assistant">Home Assistant</string>
+    <string name="home_assistant_help">Para los sensores de puerta de cada portero. Se llega como a la centralita: en casa o por tu VPN. Crea el token en tu perfil de Home Assistant, en Seguridad, Tokens de acceso de larga duración.</string>
+    <string name="ha_server">Dirección de Home Assistant</string>
+    <string name="ha_server_invalid">Dirección no válida. Ejemplos: 192.168.1.30, homeassistant.local:8123, https://ha.example.com</string>
+    <string name="ha_token">Token de acceso de larga duración</string>
+    <string name="door_open">Puerta abierta</string>
+    <string name="door_closed">Puerta cerrada</string>
+    <string name="door_unknown">Puerta: desconocido</string>
     <string name="calls">Llamadas</string>
     <string name="no_calls">Todavía no hay llamadas del portero.</string>
     <string name="delete_all">Borrar todo</string>

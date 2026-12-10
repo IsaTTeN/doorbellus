@@ -58,6 +58,17 @@ data class Doorbell(
     val snapshotTemplate: String = "",
     // Door opening
     val dtmfCode: String = "",
+    /** Home Assistant entity telling whether the door is open (`binary_sensor.front_door`); blank: none. */
+    val doorSensor: String = "",
+    // Indoor camera
+    /**
+     * Indoor camera looking at the same door, shown small once the call is answered: its
+     * RTSP address, with [RTSP_USER] and [RTSP_PASS] replaced by [indoorUser] and
+     * [indoorPassword]; blank: none.
+     */
+    val indoorRtsp: String = "",
+    val indoorUser: String = "",
+    val indoorPassword: String = "",
 ) {
     val isCameraComplete: Boolean get() = when (rtspPreset) {
         RtspPreset.DAHUA -> host.isNotBlank() && username.isNotBlank()
@@ -77,6 +88,26 @@ data class Doorbell(
             .replace(RTSP_USER, Uri.encode(username))
             .replace(RTSP_PASS, Uri.encode(password))
             .replace(RTSP_HOST, host.trim())
+    }
+
+    /**
+     * The indoor camera's RTSP address; null when there is none. Typed as a full address, or
+     * just `host/path` (as `192.168.1.50/cam/realmonitor?channel=1&subtype=1`): `rtsp://` is
+     * added, and so are [indoorUser] and [indoorPassword] when the address holds neither
+     * credentials nor the [RTSP_USER] / [RTSP_PASS] placeholders.
+     */
+    fun indoorRtspUrl(): String? {
+        val typed = indoorRtsp.trim().ifEmpty { return null }
+        val withScheme = if ("://" in typed) typed else "rtsp://$typed"
+        val start = withScheme.indexOf("://") + 3
+        val authority = withScheme.substring(start).substringBefore('/')
+        val placeholders = RTSP_USER in withScheme || RTSP_PASS in withScheme
+        val url = if (!placeholders && '@' !in authority && indoorUser.isNotBlank()) {
+            withScheme.substring(0, start) + "{user}:{pass}@" + withScheme.substring(start)
+        } else {
+            withScheme
+        }
+        return url.replace(RTSP_USER, Uri.encode(indoorUser.trim())).replace(RTSP_PASS, Uri.encode(indoorPassword))
     }
 
     private fun credentials() = "${Uri.encode(username)}:${Uri.encode(password)}"
