@@ -11,6 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,9 +52,14 @@ fun HomeScreen(
             sipOff -> stringResource(R.string.reg_off) to MaterialTheme.colorScheme.onSurfaceVariant
             else -> registrationText(registration, doorbells.size)
         }
+        // The LED on the left and as much room on the right: the text is centred under the title.
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusLed(connected = !sipOff && registration == RegistrationState.Registered)
-            Text(text, color = color, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+            Text(
+                text, color = color, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.size(18.dp))
         }
         if (!sipOff && registration == RegistrationState.Registered && issues.isEmpty()) {
             Text(
