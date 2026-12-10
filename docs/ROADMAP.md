@@ -99,7 +99,10 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       reproduce y se comparte desde Llamadas.
   - [x] Grabaciones desincronizadas al compartirlas por apps que recodifican, como
         Signal, y grabaciones que se guardaban solo con audio (#53).
-  - [ ] Probar en una llamada real «En la app» y el límite de espacio.
+  - [x] Probado en llamadas reales: Descargas y «En la app». El límite
+        de espacio (mínimo 500 MB, unos 17 min de vídeo) queda cubierto por los tests
+        de `recordingsToDrop`; si salta en uso normal, las llamadas antiguas aparecen
+        sin el icono de grabación.
 - [ ] Grabar también mientras suena y las llamadas perdidas, por RTSP (issue aparte):
       con la app cerrada nadie reproduce el RTSP; el servicio necesitaría su propia
       conexión, guardada sin recodificar.
