@@ -35,8 +35,11 @@ builds that CI attaches to each pull request.
   before this was migrated automatically [#41, #45].
 - Watch any doorbell live without a call [#46].
 - The home screen shows a card per doorbell with a picture from its camera, taken
-  when the screen shows and every 5 minutes while it stays open (black if the camera
-  can't be reached), or a photo of the user's choice for privacy [#62].
+  when the screen shows and every minute while it stays open (black if the camera
+  can't be reached), or a photo of the user's choice for privacy [#62]. The last
+  picture shows at once when coming back, until the new one arrives [#68].
+- A breathing LED on each card: green when the camera answers (an RTSP DESCRIBE with
+  its password, every 10 seconds), red otherwise [#68].
 - A breathing status LED on the home screen: green when connected to the SIP server,
   red otherwise [#62].
 - An optional indoor camera per doorbell, shown under the doorbell's video once the

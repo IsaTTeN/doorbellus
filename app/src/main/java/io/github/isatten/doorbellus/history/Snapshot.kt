@@ -37,10 +37,17 @@ internal fun isJpeg(bytes: ByteArray): Boolean = bytes.size > 2 && bytes[0] == 0
 
 /**
  * The `Authorization` header answering a `WWW-Authenticate` [challenge] (Basic, or Digest
- * with MD5 as door stations use) for a GET of [uri] (path and query). Null when the
- * challenge is neither.
+ * with MD5 as door stations use) for a [method] request of [uri] (HTTP: path and query; RTSP:
+ * the whole address). Null when the challenge is neither.
  */
-internal fun authorization(challenge: String, user: String, password: String, uri: String, cnonce: String = newCnonce()): String? {
+internal fun authorization(
+    challenge: String,
+    user: String,
+    password: String,
+    uri: String,
+    method: String = "GET",
+    cnonce: String = newCnonce(),
+): String? {
     val scheme = challenge.trim().substringBefore(' ').lowercase()
     if (scheme == "basic") {
         return "Basic " + java.util.Base64.getEncoder().encodeToString("$user:$password".toByteArray())
@@ -53,7 +60,7 @@ internal fun authorization(challenge: String, user: String, password: String, ur
     if (!algorithm.equals("MD5", ignoreCase = true)) return null
     val qop = params["qop"]?.split(',')?.map { it.trim() }?.firstOrNull { it == "auth" }
     val ha1 = md5("$user:$realm:$password")
-    val ha2 = md5("GET:$uri")
+    val ha2 = md5("$method:$uri")
     val nc = "00000001"
     val response = if (qop != null) md5("$ha1:$nonce:$nc:$cnonce:$qop:$ha2") else md5("$ha1:$nonce:$ha2")
     return buildString {
