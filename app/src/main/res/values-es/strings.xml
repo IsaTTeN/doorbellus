@@ -100,6 +100,8 @@
     <string name="section_indoor_camera">Cámara interior (RTSP)</string>
     <string name="indoor_camera_help">Opcional: una cámara dentro, que mira a la misma puerta. Al contestar la llamada se ve debajo del vídeo del portero, también en «Ver en directo». Ejemplo: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// y el usuario y la contraseña de abajo se añaden solos.</string>
     <string name="indoor_rtsp">Dirección de la cámara interior</string>
+    <string name="indoor_user">Usuario</string>
+    <string name="indoor_password">Contraseña</string>
     <string name="door_sensor">Sensor de la puerta (entidad de Home Assistant)</string>
     <string name="door_sensor_help">Opcional: muestra si la puerta está abierta al contestar la llamada. Ejemplo: binary_sensor.puerta_entrada. Configura Home Assistant en Ajustes.</string>
     <string name="door_sensor_invalid">No es un id de entidad. Ejemplo: binary_sensor.puerta_entrada</string>
