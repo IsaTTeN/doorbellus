@@ -394,6 +394,8 @@ class MainActivity : ComponentActivity() {
                                     screen = Screen.Live
                                 },
                                 photoVersion = photoVersion,
+                                sipLed = cfg.sipLed,
+                                cameraLed = cfg.cameraLed,
                                 onCalls = { screen = Screen.Calls },
                                 onSettings = {
                                     editing = cfg

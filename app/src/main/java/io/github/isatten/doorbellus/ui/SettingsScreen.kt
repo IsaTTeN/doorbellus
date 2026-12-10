@@ -112,11 +112,6 @@ fun SettingsScreen(
         Field(stringResource(R.string.sip_user), c.sipUser) { onChange(c.copy(sipUser = it), false) }
         Field(stringResource(R.string.password), c.sipPassword, password = true) { onChange(c.copy(sipPassword = it), false) }
 
-        Section(stringResource(R.string.section_call_notification))
-        SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
-            onChange(c.copy(videoCallIcon = it), true)
-        }
-
         // Home Assistant (door sensors): one server for every doorbell, each picks its sensor.
         Section(stringResource(R.string.section_home_assistant))
         Help(stringResource(R.string.home_assistant_help))
@@ -133,6 +128,17 @@ fun SettingsScreen(
             else pluralStringResource(R.plurals.history_n_days, days, days)
         }
         RecordingSettings(c, recordingsBytes, folderName, onPickFolder, onChange)
+
+        Section(stringResource(R.string.section_interface))
+        SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
+            onChange(c.copy(videoCallIcon = it), true)
+        }
+        SwitchRow(stringResource(R.string.sip_led), c.sipLed, stringResource(R.string.sip_led_help)) {
+            onChange(c.copy(sipLed = it), true)
+        }
+        SwitchRow(stringResource(R.string.camera_led), c.cameraLed, stringResource(R.string.camera_led_help)) {
+            onChange(c.copy(cameraLed = it), true)
+        }
 
         Section(stringResource(R.string.section_logs))
         SwitchRow(stringResource(R.string.remote_logs), c.remoteLogs, stringResource(R.string.remote_logs_help)) {

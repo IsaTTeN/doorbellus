@@ -114,6 +114,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       un LED que respira: verde conectado al SIP, rojo si no (#62).
 - [x] Tarjetas de Inicio: foto cada minuto, la última foto al volver (sin cuadro gris)
       y un LED por cámara, verde si responde a un RTSP DESCRIBE cada 10 s (#68).
+- [x] Ajustes: sección «Opciones de la interfaz» con el icono de Contestar y los
+      interruptores de los LED de conexión SIP y de cámara (#70).
 - [x] Copia de seguridad de todos los ajustes (contraseñas y fotos propias incluidas)
       en Descargas/DoorBellus, cifrada con una contraseña del usuario (AES-256-GCM,
       PBKDF2), para cambiar de móvil o reinstalar (#63).

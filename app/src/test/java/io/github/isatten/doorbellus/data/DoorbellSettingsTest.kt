@@ -69,6 +69,8 @@ class DoorbellSettingsTest {
         sipUser = "9002",
         sipPassword = "s3cr3t!",
         videoCallIcon = true,
+        sipLed = false,
+        cameraLed = false,
         recordCalls = true,
         recordVideo = true,
         recordingFolder = "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
@@ -160,6 +162,14 @@ class DoorbellSettingsTest {
         save(full)
         runBlocking { store.edit { it.remove(stringPreferencesKey("doorbell.front.home_picture")) } }
         assertEquals(HomePicture.CAMERA, load().doorbells.single().homePicture)
+    }
+
+    @Test fun `settings stored before the led switches show both leds`() {
+        save(full)
+        runBlocking { store.edit { it.remove(booleanPreferencesKey("sip_led")); it.remove(booleanPreferencesKey("camera_led")) } }
+        val read = load()
+        assertTrue(read.sipLed)
+        assertTrue(read.cameraLed)
     }
 
     @Test fun `a backup restores every setting into an empty store`() {
