@@ -30,6 +30,7 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.NameProblem
 import io.github.isatten.doorbellus.data.RtspPreset
 import io.github.isatten.doorbellus.data.nameProblem
+import io.github.isatten.doorbellus.home.isEntityId
 
 /**
  * One doorbell's settings (#17): its name, the extension it calls from, its camera and its
@@ -100,10 +101,21 @@ fun DoorbellScreen(
         SwitchRow(stringResource(R.string.high_quality), d.highQuality) { pick(d.copy(highQuality = it)) }
         SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) { pick(d.copy(listen = it)) }
 
+        Section(stringResource(R.string.section_indoor_camera))
+        Help(stringResource(R.string.indoor_camera_help))
+        Field(stringResource(R.string.indoor_rtsp), d.indoorRtsp, KeyboardType.Uri) { type(d.copy(indoorRtsp = it)) }
+        Field(stringResource(R.string.doorbell_user), d.indoorUser) { type(d.copy(indoorUser = it)) }
+        Field(stringResource(R.string.doorbell_password), d.indoorPassword, password = true) { type(d.copy(indoorPassword = it)) }
+
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), d.dtmfCode, KeyboardType.Phone, password = true) {
             type(d.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' }))
         }
+        Field(
+            stringResource(R.string.door_sensor), d.doorSensor, KeyboardType.Uri,
+            error = if (d.doorSensor.isNotBlank() && !isEntityId(d.doorSensor)) stringResource(R.string.door_sensor_invalid) else null,
+        ) { type(d.copy(doorSensor = it)) }
+        Help(stringResource(R.string.door_sensor_help))
 
         OutlinedButton(
             onClick = { confirmDelete = true },

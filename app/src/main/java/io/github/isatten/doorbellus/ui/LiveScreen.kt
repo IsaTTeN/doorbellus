@@ -23,34 +23,54 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.home.DoorState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import io.github.isatten.doorbellus.video.RtspStatus
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 
 @Composable
-fun LiveScreen(doorbell: Doorbell, onClose: () -> Unit) {
+fun LiveScreen(
+    doorbell: Doorbell,
+    /** The door's sensor; null when the doorbell has none. */
+    doorState: DoorState?,
+    onClose: () -> Unit,
+) {
     BackHandler(onBack = onClose)
     var status by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        RtspVideo(
-            url = doorbell.rtspUrl(),
-            listen = doorbell.listen,
-            onStatus = { status = it },
-            modifier = Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(CAMERA_ASPECT),
-        )
+        // The indoor camera under the doorbell's video, as during a call.
+        WithIndoorCamera(
+            indoorUrl = doorbell.indoorRtspUrl(),
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+        ) {
+            RtspVideo(
+                url = doorbell.rtspUrl(),
+                listen = doorbell.listen,
+                onStatus = { status = it },
+                modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+            )
+        }
         val text = when (val s = status) {
             RtspStatus.Connecting -> stringResource(R.string.connecting)
             is RtspStatus.Playing -> stringResource(R.string.first_frame_ms, s.startupMs)
             is RtspStatus.Error -> stringResource(R.string.video_error, s.message)
         }
-        // Which doorbell this is (#17).
-        Text(
-            doorbell.name.ifBlank { stringResource(R.string.default_doorbell_name) },
-            color = Color.White,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp),
-        )
+        // Which doorbell this is (#17), and whether its door is open.
+        Column(
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                doorbell.name.ifBlank { stringResource(R.string.default_doorbell_name) },
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (doorState != null) DoorIndicator(doorState)
+        }
         Surface(
             color = Color.Black.copy(alpha = 0.6f),
             contentColor = Color.White,

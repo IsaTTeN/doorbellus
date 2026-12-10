@@ -34,8 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.home.DoorState
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
+import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.ui.theme.Brand
 import io.github.isatten.doorbellus.sip.VideoSize
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
@@ -97,6 +99,8 @@ fun CallScreen(
     /** The calling doorbell; null for an unknown caller: no preview, no door button. */
     doorbell: Doorbell?,
     sipVideoSize: VideoSize?,
+    /** The door's sensor, once answered; null when the doorbell has none. */
+    doorState: DoorState?,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
     onVideoRendered: () -> Unit,
     onAnswer: () -> Unit,
@@ -135,7 +139,15 @@ fun CallScreen(
                 .padding(16.dp),
         )
 
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (call is CallState.Active && doorState != null) {
+            DoorIndicator(doorState, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        }
+
+        // The indoor camera, once answered, under the doorbell's video.
+        WithIndoorCamera(
+            indoorUrl = if (call is CallState.Active) doorbell?.indoorRtspUrl() else null,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
             // After answering, video comes by SIP with the audio (lip sync). Its view sits
             // under the RTSP one, which keeps playing until the first SIP picture is drawn.
             if (call is CallState.Active) {
