@@ -51,6 +51,7 @@ class DoorbellSettingsTest {
         indoorPassword = "in:door",
         dtmfCode = "1,2,3#",
         doorSensor = "binary_sensor.front_door",
+        homePicture = HomePicture.PHOTO,
     )
     private val gate = Doorbell(
         id = "gate",
@@ -152,6 +153,12 @@ class DoorbellSettingsTest {
             read,
         )
         assertEquals(null, read.doorbells.single().indoorRtspUrl())
+    }
+
+    @Test fun `a doorbell stored before the home picture choice shows its camera`() {
+        save(full)
+        runBlocking { store.edit { it.remove(stringPreferencesKey("doorbell.front.home_picture")) } }
+        assertEquals(HomePicture.CAMERA, load().doorbells.single().homePicture)
     }
 
     @Test fun `several doorbells keep their order`() {

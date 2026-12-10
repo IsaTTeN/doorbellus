@@ -24,6 +24,23 @@ enum class RtspPreset(
     }
 }
 
+/** What a doorbell's card on the home screen shows. */
+enum class HomePicture(
+    /** Stored name: never rename one, installed apps keep it. */
+    val key: String,
+) {
+    /** A still from the doorbell's camera, refreshed while the home screen is open. */
+    CAMERA("camera"),
+
+    /** A photo the user chose, so the home screen never shows outside (privacy). */
+    PHOTO("photo"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): HomePicture = entries.firstOrNull { it.key == key } ?: CAMERA
+    }
+}
+
 const val RTSP_USER = "{user}"
 const val RTSP_PASS = "{pass}"
 const val RTSP_HOST = "{host}"
@@ -69,6 +86,8 @@ data class Doorbell(
     val indoorRtsp: String = "",
     val indoorUser: String = "",
     val indoorPassword: String = "",
+    /** What its card on the home screen shows; the photo itself is a file named after [id]. */
+    val homePicture: HomePicture = HomePicture.CAMERA,
 ) {
     val isCameraComplete: Boolean get() = when (rtspPreset) {
         RtspPreset.DAHUA -> host.isNotBlank() && username.isNotBlank()
