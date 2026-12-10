@@ -60,6 +60,18 @@ class SettingsSaver(
         job = scope.launch { storePending() }
     }
 
+    /** Stores a waiting edit and waits until it is stored: before a backup reads the store. */
+    suspend fun settle() {
+        flush()
+        job?.join()
+    }
+
+    /** Forgets a waiting edit: a restored backup replaces everything. */
+    fun discard() {
+        pending = null
+        job?.cancel()
+    }
+
     private suspend fun storePending() {
         val config = pending ?: return
         pending = null

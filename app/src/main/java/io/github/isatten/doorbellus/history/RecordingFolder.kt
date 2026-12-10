@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import android.provider.DocumentsContract
 import java.io.File
+import java.io.OutputStream
 
 /*
  * Where recordings go outside the app (#49): `Download/DoorBellus` through MediaStore (no
@@ -26,7 +27,15 @@ val downloadsAvailable: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_C
  * returns the new file's URI. Throws if it cannot; nothing is then left behind.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
-fun copyToDownloads(resolver: ContentResolver, file: File, name: String, mime: String): Uri {
+fun copyToDownloads(resolver: ContentResolver, file: File, name: String, mime: String): Uri =
+    saveToDownloads(resolver, name, mime) { out -> file.inputStream().use { it.copyTo(out) } }
+
+/**
+ * Writes a new file [name] in `Download/DoorBellus` with [write]; returns its URI. Throws if
+ * it cannot; nothing is then left behind. Recordings (#49) and settings backups (#63).
+ */
+@RequiresApi(Build.VERSION_CODES.Q)
+fun saveToDownloads(resolver: ContentResolver, name: String, mime: String, write: (OutputStream) -> Unit): Uri {
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -37,7 +46,7 @@ fun copyToDownloads(resolver: ContentResolver, file: File, name: String, mime: S
     try {
         resolver.openOutputStream(uri, "w").use { out ->
             requireNotNull(out) { "Could not write $name" }
-            file.inputStream().use { it.copyTo(out) }
+            write(out)
         }
         resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
     } catch (e: Exception) {

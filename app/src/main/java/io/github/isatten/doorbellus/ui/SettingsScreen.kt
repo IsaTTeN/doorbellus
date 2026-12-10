@@ -77,6 +77,10 @@ fun SettingsScreen(
     onPickFolder: () -> Unit,
     onEditDoorbell: (id: String) -> Unit,
     onAddDoorbell: () -> Unit,
+    /** Settings backup (#63): a backup or restore in progress, and their buttons. */
+    backupWorking: Boolean,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -140,6 +144,8 @@ fun SettingsScreen(
                 error = if (c.isLogServerInvalid) stringResource(R.string.log_server_invalid) else null,
             ) { onChange(c.copy(logServer = it), false) }
         }
+
+        BackupSettings(backupWorking, onBackup, onRestore)
 
         About()
     }
