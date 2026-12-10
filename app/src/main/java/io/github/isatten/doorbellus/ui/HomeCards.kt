@@ -54,11 +54,15 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.HomePicture
 import io.github.isatten.doorbellus.data.homePhotoFile
+import io.github.isatten.doorbellus.data.lastStillFile
 import io.github.isatten.doorbellus.history.fetchSnapshot
 import io.github.isatten.doorbellus.history.snapshotUrl
+import io.github.isatten.doorbellus.video.probeRtsp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** The connection LED's colours: green connected, red not. */
 private val LED_ON = Color(0xFF2ECC71)
@@ -138,6 +142,10 @@ private fun LiveCard(doorbell: Doorbell, photoVersion: Int, modifier: Modifier, 
                 }
             }
         }
+        // Whether the camera answers, top left: it may be down while its last picture still shows.
+        if (enabled) {
+            cameraUp(doorbell)?.let { up -> StatusLed(up, Modifier.align(Alignment.TopStart).padding(8.dp)) }
+        }
         // The name on the picture, readable on any image thanks to a dark fade at the bottom.
         Column(
             Modifier
@@ -174,22 +182,69 @@ private fun LiveCard(doorbell: Doorbell, photoVersion: Int, modifier: Modifier, 
     }
 }
 
-/** A still from [doorbell]'s camera, taken again every [STILL_EVERY_MS] while the app is on screen. */
+/**
+ * A still from [doorbell]'s camera, taken again every [STILL_EVERY_MS] while the app is on
+ * screen. Until the first one arrives, the last one taken shows: kept in memory while the
+ * app runs, and in a file for the next start, so coming back to the home screen shows no
+ * empty card.
+ */
 @Composable
 private fun cameraStill(doorbell: Doorbell): Still {
+    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val still by produceState<Still>(Still.Loading, doorbell) {
+    val still by produceState(lastStills[doorbell.id]?.let(Still::Shown) ?: Still.Loading, doorbell) {
         // No camera, or no still address (a custom camera without one): the placeholder, not black.
         if (!doorbell.isCameraComplete || doorbell.snapshotUrl() == null) return@produceState
+        val file = lastStillFile(context, doorbell.id)
+        if (value is Still.Loading) {
+            withContext(Dispatchers.IO) { file.takeIf(File::exists)?.readBytes() }?.let { decode(it) }?.let { value = Still.Shown(it) }
+        }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val image = fetchSnapshot(doorbell)?.let { decode(it) }
+                val jpeg = fetchSnapshot(doorbell)
+                val image = jpeg?.let { decode(it) }
+                if (image != null) {
+                    lastStills[doorbell.id] = image
+                    withContext(Dispatchers.IO) { runCatching { writeAtomically(file, jpeg) } }
+                }
                 value = image?.let(Still::Shown) ?: Still.Failed
                 delay(STILL_EVERY_MS)
             }
         }
     }
     return still
+}
+
+/**
+ * Whether [doorbell]'s camera answers an RTSP DESCRIBE, asked every [PROBE_EVERY_MS] while
+ * the app is on screen; null until the first answer.
+ */
+@Composable
+private fun cameraUp(doorbell: Doorbell): Boolean? {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val up by produceState(lastProbes[doorbell.id], doorbell) {
+        val url = doorbell.rtspUrl()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val answer = probeRtsp(url)
+                lastProbes[doorbell.id] = answer
+                value = answer
+                delay(PROBE_EVERY_MS)
+            }
+        }
+    }
+    return up
+}
+
+/** The last still and camera state of each doorbell, kept while the app runs. */
+private val lastStills = ConcurrentHashMap<String, ImageBitmap>()
+private val lastProbes = ConcurrentHashMap<String, Boolean>()
+
+private fun writeAtomically(file: File, bytes: ByteArray) {
+    file.parentFile?.mkdirs()
+    val tmp = File(file.path + ".tmp")
+    tmp.writeBytes(bytes)
+    check(tmp.renameTo(file))
 }
 
 /** The photo the user chose for [doorbellId]; [version] changes when a new one is picked. */
@@ -210,4 +265,5 @@ private suspend fun decode(jpeg: ByteArray): ImageBitmap? = withContext(Dispatch
     BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
 }
 
-private const val STILL_EVERY_MS = 5 * 60_000L
+private const val STILL_EVERY_MS = 60_000L
+private const val PROBE_EVERY_MS = 10_000L
