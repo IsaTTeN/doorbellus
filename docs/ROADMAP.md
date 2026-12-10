@@ -51,10 +51,16 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
          ya no sale "array is full" en el log.
    - [x] Prueba de sincronía (palmadas) frente a Wadophone (#1): con el vídeo SIP
          tras contestar, labios y voz van a la par.
-   - [ ] Vídeo SIP que se congela en el Pixel (#10): PJSIP decodifica por software
-         (`OMX.google.h264.decoder`) y no da abasto. Primero, bajar imágenes por
-         segundo y bitrate en el portero; después, parchear PJSIP para usar el
-         decodificador por hardware (`c2.*`) con su formato de color real.
+   - [x] Vídeo SIP que se congelaba en el Pixel (#10): PJSIP decodificaba por software
+         (`OMX.google.h264.decoder`) y no daba abasto con 720p a 33 fps. PJSIP parcheado
+         (#56) para usar el decodificador del móvil (`c2.exynos…` en el Pixel,
+         `c2.mtk…` en el OPPO) con su formato de color real, y de reserva el de
+         software. Probado en los dos móviles: fluido. El parche corrige además un
+         fallo de PJSIP en la búsqueda del decodificador de reserva; todo comunicado
+         a PJSIP en pjsip/pjproject#5509.
+   - [ ] Tras perder un paquete de vídeo (datos móviles + VPN) la imagen se para hasta
+         la siguiente imagen clave (hasta 2 s). Pedir una imagen clave en cada pérdida
+         podría acortarlo (issue aparte, si molesta).
 
 Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphone).
 
@@ -75,20 +81,31 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       nombre, su extensión (para saber cuál llama), su RTSP (Dahua o plantilla
       personalizada) y su código de apertura; el portero actual se migró solo. En
       Inicio, una tarjeta por portero para ver su directo.
+- [x] Cámara interior opcional por portero, debajo del vídeo del portero al contestar
+      y en el directo, y estado de la puerta (abierta / cerrada) desde un sensor de
+      Home Assistant (#57).
 - [ ] Vídeo antes de descolgar por portero: RTSP / SIP / ninguno (fase 4, issue aparte).
 - [ ] Apertura por HTTP (Dahua) y desde Asterisk, además de DTMF.
 - [x] Historial de llamadas con foto (`snapshot.cgi`): fecha, hora y resultado
-      (contestada aquí / en otro teléfono / perdida). Página «Calls» (#25).
+      (contestada aquí / en otro teléfono / perdida). Página «Llamadas» (#25), que
+      se abre desde el botón «Histórico de llamadas» de Inicio.
 - [x] Grabación de las llamadas contestadas (#49), como Wadophone (solo desde que
       se contesta): **las dos voces** mezcladas en el puente de audio de PJSIP y,
       si se elige, el vídeo SIP (recodificado con el codificador del móvil), en un
-      MP4 (o M4A solo audio). Ajustes: grabar sí/no (apagado por defecto), vídeo
-      sí/no, carpeta elegida con el selector de Android (o dentro de la app),
-      borrado pasados N días y espacio máximo. Se reproduce desde Llamadas.
+      MP4 (o M4A solo audio). Ajustes (#54): grabar audio sí/no (apagado por
+      defecto), grabar vídeo sí/no (activa también el audio), dónde guardar
+      (`Descargas/DoorBellus` por defecto, dentro de la app u otra carpeta elegida
+      con el selector de Android), borrado pasados N días y espacio máximo. Se
+      reproduce y se comparte desde Llamadas.
+  - [x] Grabaciones desincronizadas al compartirlas por apps que recodifican, como
+        Signal, y grabaciones que se guardaban solo con audio (#53).
+  - [ ] Probar en una llamada real «En la app» y el límite de espacio.
 - [ ] Grabar también mientras suena y las llamadas perdidas, por RTSP (issue aparte):
       con la app cerrada nadie reproduce el RTSP; el servicio necesitaría su propia
       conexión, guardada sin recodificar.
 - [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
+- [x] Textos más claros en Ajustes e Inicio, y sección «Acerca de» con la versión
+      instalada (#58).
 - [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play
