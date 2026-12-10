@@ -37,6 +37,9 @@ fun HomeScreen(
     onWatch: (doorbellId: String) -> Unit,
     /** Changes when a doorbell's own photo is picked, so its card shows the new one. */
     photoVersion: Int,
+    /** Whether to show the SIP connection LED, and each card's camera LED (Settings). */
+    sipLed: Boolean,
+    cameraLed: Boolean,
     onCalls: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -54,12 +57,12 @@ fun HomeScreen(
         }
         // The LED on the left and as much room on the right: the text is centred under the title.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusLed(connected = !sipOff && registration == RegistrationState.Registered)
+            if (sipLed) StatusLed(connected = !sipOff && registration == RegistrationState.Registered)
             Text(
                 text, color = color, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp),
             )
-            Spacer(Modifier.size(18.dp))
+            if (sipLed) Spacer(Modifier.size(18.dp))
         }
         if (!sipOff && registration == RegistrationState.Registered && issues.isEmpty()) {
             Text(
@@ -69,7 +72,7 @@ fun HomeScreen(
             )
         }
         issues.forEach { IssueCard(it, onFix = { onFix(it) }) }
-        LiveCards(doorbells, photoVersion, onWatch)
+        LiveCards(doorbells, photoVersion, cameraLed, onWatch)
         OutlinedButton(onClick = onCalls, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.call_history))
         }

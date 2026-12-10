@@ -38,6 +38,10 @@ data class DoorbellConfig(
     val sipPassword: String = "",
     /** Answer shows a camera (video call) instead of a phone. */
     val videoCallIcon: Boolean = false,
+    /** The home screen's SIP connection LED. */
+    val sipLed: Boolean = true,
+    /** Each home card's camera LED; off, the cameras aren't probed either. */
+    val cameraLed: Boolean = true,
     /** Record answered calls, both voices (#49). Off unless the user turns it on (privacy). */
     val recordCalls: Boolean = false,
     /** Record the doorbell's video too (#49); records the voices as well, see [recordsAudio]. */
@@ -154,6 +158,8 @@ internal object Keys {
     val oldAnswerColor = stringPreferencesKey("answer_color")
     val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
+    val sipLed = booleanPreferencesKey("sip_led")
+    val cameraLed = booleanPreferencesKey("camera_led")
     val recordCalls = booleanPreferencesKey("record_calls")
     val recordVideo = booleanPreferencesKey("record_video")
     val recordingFolder = stringPreferencesKey("recording_folder")
@@ -230,6 +236,8 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     remove(Keys.oldAnswerColor)
     remove(Keys.oldDeclineColor)
     this[Keys.videoCallIcon] = config.videoCallIcon
+    this[Keys.sipLed] = config.sipLed
+    this[Keys.cameraLed] = config.cameraLed
     this[Keys.recordCalls] = config.recordCalls
     this[Keys.recordVideo] = config.recordVideo
     this[Keys.recordingFolder] = config.recordingFolder
@@ -279,6 +287,8 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     sipUser = this[Keys.sipUser].orEmpty(),
     sipPassword = this[Keys.sipPassword].orEmpty(),
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
+    sipLed = this[Keys.sipLed] ?: true,
+    cameraLed = this[Keys.cameraLed] ?: true,
     recordCalls = this[Keys.recordCalls] ?: false,
     recordVideo = this[Keys.recordVideo] ?: false,
     recordingFolder = this[Keys.recordingFolder].orEmpty(),

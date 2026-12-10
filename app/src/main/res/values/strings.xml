@@ -9,12 +9,11 @@
     <string name="sip_enabled">Connect to the SIP server</string>
     <string name="sip_enabled_help">Turn off to stop receiving doorbell calls on this phone. Your settings are kept.</string>
     <string name="section_door">Door</string>
-    <string name="section_call_notification">Call notification</string>
     <string name="default_doorbell_name">Doorbell</string>
     <string name="doorbell_name">Doorbell name</string>
     <string name="doorbell_name_help">Shown in its calls and live view, to tell the doorbells apart.</string>
-    <string name="video_call_icon">Answer with a camera icon</string>
-    <string name="video_call_icon_help">Shows the call as a video call. Off: a phone icon.</string>
+    <string name="video_call_icon">Answer with the camera icon</string>
+    <string name="video_call_icon_help">The icon of the Answer button in the notification shown during a call while the phone is unlocked. Off: a phone icon.</string>
     <string name="doorbell_address">Doorbell address (IP)</string>
     <string name="doorbell_user">Doorbell user</string>
     <string name="doorbell_password">Doorbell password</string>
@@ -191,4 +190,9 @@
     <string name="restore_wrong_password">Wrong password</string>
     <string name="restore_not_a_backup">This is not a DoorBellus backup, or it is damaged</string>
     <string name="restore_too_new">This backup was made by a newer version: update the app first</string>
+    <string name="section_interface">Interface options</string>
+    <string name="sip_led">SIP connection LED</string>
+    <string name="sip_led_help">On the home screen, next to the status: green when connected to the SIP server, red when not.</string>
+    <string name="camera_led">Camera online LED</string>
+    <string name="camera_led_help">On each doorbell\'s card on the home screen: green when its camera answers, red when not. Off: the cameras aren\'t checked either.</string>
 </resources>

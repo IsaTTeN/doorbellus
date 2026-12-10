@@ -8,12 +8,11 @@
     <string name="sip_enabled">Conectar al servidor SIP</string>
     <string name="sip_enabled_help">Desactívalo para dejar de recibir llamadas del portero en este móvil. Los ajustes se conservan.</string>
     <string name="section_door">Puerta</string>
-    <string name="section_call_notification">Notificación de llamada</string>
     <string name="default_doorbell_name">Portero</string>
     <string name="doorbell_name">Nombre del portero</string>
     <string name="doorbell_name_help">Se muestra en sus llamadas y en el directo, para distinguir los porteros.</string>
-    <string name="video_call_icon">Contestar con icono de cámara</string>
-    <string name="video_call_icon_help">Muestra la llamada como videollamada. Desactivado: icono de teléfono.</string>
+    <string name="video_call_icon">Contestar con el icono de la cámara</string>
+    <string name="video_call_icon_help">El icono del botón Contestar en la notificación que aparece durante una llamada con el móvil desbloqueado. Desactivado: icono de teléfono.</string>
     <string name="doorbell_address">Dirección del portero (IP)</string>
     <string name="doorbell_user">Usuario del portero</string>
     <string name="doorbell_password">Contraseña del portero</string>
@@ -190,4 +189,9 @@
     <string name="restore_wrong_password">Contraseña incorrecta</string>
     <string name="restore_not_a_backup">No es una copia de DoorBellus, o está dañada</string>
     <string name="restore_too_new">Esta copia es de una versión más nueva: actualiza antes la app</string>
+    <string name="section_interface">Opciones de la interfaz</string>
+    <string name="sip_led">LED de conexión SIP</string>
+    <string name="sip_led_help">En la pantalla de inicio, junto al estado: verde si está conectado al servidor SIP, rojo si no.</string>
+    <string name="camera_led">LED de cámara en línea</string>
+    <string name="camera_led_help">En la tarjeta de cada portero en la pantalla de inicio: verde si su cámara responde, rojo si no. Desactivado: tampoco se comprueban las cámaras.</string>
 </resources>
