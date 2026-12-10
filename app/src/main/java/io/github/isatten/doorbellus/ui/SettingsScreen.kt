@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -139,8 +140,26 @@ fun SettingsScreen(
                 error = if (c.isLogServerInvalid) stringResource(R.string.log_server_invalid) else null,
             ) { onChange(c.copy(logServer = it), false) }
         }
+
+        About()
     }
 }
+
+/** The installed version, read from the package so it always matches the APK (#58), and the licence. */
+@Composable
+private fun About() {
+    val context = LocalContext.current
+    val uri = LocalUriHandler.current
+    val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
+    Section(stringResource(R.string.section_about))
+    Text(stringResource(R.string.about_version, info.versionName.orEmpty(), info.longVersionCode))
+    Help(stringResource(R.string.about_license))
+    TextButton(onClick = { uri.openUri(SOURCE_URL) }, modifier = Modifier.offset(x = (-12).dp)) {
+        Text(stringResource(R.string.about_source))
+    }
+}
+
+private const val SOURCE_URL = "https://github.com/IsaTTeN/doorbellus"
 
 /** A doorbell in the Settings list: its name and the extension it calls from. */
 @Composable
