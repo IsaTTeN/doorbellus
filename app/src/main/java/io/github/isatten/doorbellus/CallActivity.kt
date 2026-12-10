@@ -64,7 +64,7 @@ class CallActivity : ComponentActivity() {
                     doorbell = cfg.doorbellFor(call.caller),
                     sipVideoSize = videoSize,
                     doorState = doorState,
-                    onVideoSurface = app.engine::setVideoSurface,
+                    onVideoSurface = app.videoTee::setDisplay,
                     onVideoRendered = app.engine::videoRendered,
                     onAnswer = { call.callId?.let(app.engine::answer) },
                     onHangUp = { call.callId?.let(app.engine::hangUp) },

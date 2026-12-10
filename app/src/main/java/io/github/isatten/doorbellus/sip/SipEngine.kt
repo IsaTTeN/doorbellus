@@ -56,7 +56,28 @@ interface SipEngine {
 
     /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
     fun acknowledgeEnded(callId: Long)
+
+    /**
+     * Where answered calls are recorded (#49), both voices mixed into `<call id>.wav`; null
+     * records nothing. Read when a call's audio starts: a change applies to the next call.
+     */
+    var recordingDir: java.io.File?
+
+    /** A call's recording, complete once the call has ended. */
+    val recordings: kotlinx.coroutines.flow.Flow<CallRecording>
+
+    /**
+     * The call being recorded, from its audio's start to the call's end; null otherwise.
+     * The video recording follows it, from the same time origin (#49).
+     */
+    val recording: StateFlow<ActiveRecording?>
 }
+
+/** Call [callId] is being recorded; its audio started at [startNanos] (System.nanoTime). */
+data class ActiveRecording(val callId: Long, val startNanos: Long)
+
+/** The WAV of call [callId], both voices mixed, closed and complete. */
+data class CallRecording(val callId: Long, val wav: java.io.File)
 
 data class VideoSize(val width: Int, val height: Int)
 
@@ -74,7 +95,14 @@ sealed interface RegistrationState {
     data class Failed(val reason: String) : RegistrationState
 }
 
-enum class EndReason { HUNG_UP, MISSED, ANSWERED_ELSEWHERE }
+enum class EndReason {
+    HUNG_UP,
+    MISSED,
+    ANSWERED_ELSEWHERE,
+
+    /** Declined here while it rang (#25: the history tells it from a missed call). */
+    DECLINED,
+}
 
 /**
  * One doorbell call at a time. [id] tells calls apart (also two in a row from the same

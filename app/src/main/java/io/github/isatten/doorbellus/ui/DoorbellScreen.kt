@@ -95,6 +95,8 @@ fun DoorbellScreen(
             Field(stringResource(R.string.rtsp_main), d.rtspMain, KeyboardType.Uri) { type(d.copy(rtspMain = it)) }
             Field(stringResource(R.string.rtsp_sub), d.rtspSub, KeyboardType.Uri) { type(d.copy(rtspSub = it)) }
             Help(stringResource(R.string.rtsp_custom_help))
+            Field(stringResource(R.string.snapshot_address), d.snapshotTemplate, KeyboardType.Uri) { type(d.copy(snapshotTemplate = it)) }
+            Help(stringResource(R.string.snapshot_address_help))
         }
         SwitchRow(stringResource(R.string.high_quality), d.highQuality) { pick(d.copy(highQuality = it)) }
         SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) { pick(d.copy(listen = it)) }

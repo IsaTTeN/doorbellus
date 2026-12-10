@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
@@ -66,6 +67,11 @@ class DoorbellSettingsTest {
         sipUser = "9002",
         sipPassword = "s3cr3t!",
         videoCallIcon = true,
+        recordCalls = true,
+        recordVideo = true,
+        recordingFolder = "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
+        recordingDays = 30,
+        recordingMaxMb = 2000,
         remoteLogs = true,
         logServer = "logs.lan",
         haServer = "homeassistant.lan:8123",
@@ -272,12 +278,19 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("doorbell.a.rtsp_preset")] = "custom"
                 it[stringPreferencesKey("doorbell.a.rtsp_main")] = "m"
                 it[stringPreferencesKey("doorbell.a.rtsp_sub")] = "s"
+                it[stringPreferencesKey("doorbell.a.snapshot")] = "sn"
                 it[stringPreferencesKey("doorbell.a.dtmf_code")] = "d"
                 it[booleanPreferencesKey("sip_enabled")] = false
                 it[stringPreferencesKey("sip_server")] = "s"
                 it[stringPreferencesKey("sip_user")] = "su"
                 it[stringPreferencesKey("sip_password")] = "sp"
                 it[booleanPreferencesKey("video_call_icon")] = true
+                it[booleanPreferencesKey("record_calls")] = true
+                it[booleanPreferencesKey("record_video")] = true
+                it[stringPreferencesKey("recording_folder")] = "rf"
+                it[intPreferencesKey("recording_days")] = 7
+                it[intPreferencesKey("recording_max_mb")] = 500
+                it[intPreferencesKey("history_days")] = 30
                 it[booleanPreferencesKey("remote_logs")] = true
                 it[stringPreferencesKey("log_server")] = "ls"
             }
@@ -285,12 +298,17 @@ class DoorbellSettingsTest {
         assertEquals(
             DoorbellConfig(
                 doorbells = listOf(
-                    Doorbell("a", "n", "c", "h", "u", "p", true, true, RtspPreset.CUSTOM, "m", "s", "d"),
+                    Doorbell(
+                        id = "a", name = "n", sipCaller = "c", host = "h", username = "u", password = "p",
+                        highQuality = true, listen = true, rtspPreset = RtspPreset.CUSTOM,
+                        rtspMain = "m", rtspSub = "s", snapshotTemplate = "sn", dtmfCode = "d",
+                    ),
                     Doorbell(id = "b"),
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
                 videoCallIcon = true,
-                remoteLogs = true, logServer = "ls",
+                recordCalls = true, recordVideo = true, recordingFolder = "rf", recordingDays = 7, recordingMaxMb = 500,
+                historyDays = 30, remoteLogs = true, logServer = "ls",
             ),
             load(),
         )

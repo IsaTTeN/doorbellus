@@ -6,11 +6,16 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import android.view.Surface
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.pjsip.pjsua2.Account
 import org.pjsip.pjsua2.AccountConfig
+import org.pjsip.pjsua2.AudioMedia
+import org.pjsip.pjsua2.AudioMediaRecorder
 import org.pjsip.pjsua2.AuthCredInfo
 import org.pjsip.pjsua2.Call
 import org.pjsip.pjsua2.CallOpParam
@@ -36,6 +41,7 @@ import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
 import org.pjsip.pjsua2.pjsip_transport_type_e
 import org.pjsip.pjsua2.pjsua_call_media_status
+import java.io.File
 import java.lang.ref.Reference
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -58,6 +64,12 @@ class PjsipEngine(context: Context) : SipEngine {
     override val call: StateFlow<CallState> = _call.asStateFlow()
     private val _videoSize = MutableStateFlow<VideoSize?>(null)
     override val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
+
+    @Volatile override var recordingDir: File? = null
+    private val _recordings = MutableSharedFlow<CallRecording>(extraBufferCapacity = 8)
+    override val recordings: Flow<CallRecording> = _recordings.asSharedFlow()
+    private val _recording = MutableStateFlow<ActiveRecording?>(null)
+    override val recording: StateFlow<ActiveRecording?> = _recording.asStateFlow()
 
     private val audio = AudioRoute(context)
     private val awake = CallLocks(context)
@@ -117,8 +129,9 @@ class PjsipEngine(context: Context) : SipEngine {
 
     override fun hangUp(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
+        if (_call.value is CallState.Incoming) call.declined = true
         call.hangup(CallOpParam(true).apply {
-            if (_call.value is CallState.Incoming) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
+            if (call.declined) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
         })
     }
 
@@ -368,6 +381,13 @@ class PjsipEngine(context: Context) : SipEngine {
         /** Ours, never reused (PJSIP reuses its call ids). */
         val id: Long,
     ) : Call(acc, pjsipCallId) {
+        /** The user declined it while it rang. */
+        var declined = false
+
+        /** This call's recorder and its WAV, while it records (#49). */
+        private var recorder: AudioMediaRecorder? = null
+        private var recording: File? = null
+
         override fun onCallState(prm: OnCallStateParam) {
             val info = info
             if (current !== this) {
@@ -385,10 +405,11 @@ class PjsipEngine(context: Context) : SipEngine {
                     post { delete() } // never delete inside its own callback
                     val wasRinging = _call.value is CallState.Incoming
                     // Each step on its own: a failing one must not skip the rest.
+                    runCatching { stopRecording() }.onFailure { Log.e(TAG, "Recording teardown failed", it) }
                     runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
                     runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
                     awake.release()
-                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason), id)
+                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
                 }
             }
         }
@@ -419,12 +440,50 @@ class PjsipEngine(context: Context) : SipEngine {
                         val callAudio = getAudioMedia(i)
                         devices.captureDevMedia.startTransmit(callAudio)
                         callAudio.startTransmit(devices.playbackDevMedia)
+                        startRecording(callAudio, devices.captureDevMedia)
                     }
                 }
                 Reference.reachabilityFence(ci)
             } catch (e: Exception) {
                 Log.e(TAG, "Starting call audio failed", e)
             }
+        }
+
+        /**
+         * Records both voices (#49): the door's (the call's audio) and ours (the microphone),
+         * which PJSIP's conference bridge mixes into one WAV. Once per call, only if recording
+         * is on; a failure only logs, the call goes on.
+         */
+        private fun startRecording(callAudio: AudioMedia, microphone: AudioMedia) {
+            val dir = recordingDir ?: return
+            if (recorder != null) return
+            try {
+                dir.mkdirs()
+                val file = File(dir, "$id.wav")
+                val rec = AudioMediaRecorder().apply { createRecorder(file.path) }
+                callAudio.startTransmit(rec)
+                microphone.startTransmit(rec)
+                recorder = rec
+                recording = file
+                _recording.value = ActiveRecording(id, System.nanoTime())
+                Log.i(TAG, "Recording the call")
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not start recording", e)
+            }
+        }
+
+        /** Closes the WAV (PJSIP writes its sizes on close) and tells the app it is complete. */
+        fun stopRecording() {
+            val rec = recorder ?: return
+            recorder = null
+            _recording.value = null // the video recording stops now too
+            try {
+                rec.delete()
+                recording?.let { _recordings.tryEmit(CallRecording(id, it)) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not close the recording", e)
+            }
+            recording = null
         }
 
         /**

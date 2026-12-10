@@ -1,5 +1,7 @@
 package io.github.isatten.doorbellus.ui
 
+import android.text.format.Formatter
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,9 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -31,7 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +49,14 @@ import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
+import io.github.isatten.doorbellus.history.KEEP_FOREVER
+import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
+import io.github.isatten.doorbellus.history.RECORDING_DAYS_CHOICES
+import io.github.isatten.doorbellus.history.RecordingPlace
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.recordingPlace
+import io.github.isatten.doorbellus.history.RECORDING_SPACE_CHOICES_MB
 
 /**
  * Settings, stored as they are edited (#37): [onChange] gets the whole config after every
@@ -54,6 +70,10 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 fun SettingsScreen(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+    /** What the recordings take now; the chosen folder's name (null: none, or unreadable). */
+    recordingsBytes: Long,
+    folderName: String?,
+    onPickFolder: () -> Unit,
     onEditDoorbell: (id: String) -> Unit,
     onAddDoorbell: () -> Unit,
     onBack: () -> Unit,
@@ -100,6 +120,14 @@ fun SettingsScreen(
             error = if (c.isHaServerInvalid) stringResource(R.string.ha_server_invalid) else null,
         ) { onChange(c.copy(haServer = it), false) }
         Field(stringResource(R.string.ha_token), c.haToken, password = true) { onChange(c.copy(haToken = it), false) }
+        // How long the call history keeps calls (#25), and recording them (#49).
+        Section(stringResource(R.string.section_history))
+        Text(stringResource(R.string.history_days))
+        Chips(HISTORY_DAYS_CHOICES, c.historyDays, { onChange(c.copy(historyDays = it), true) }) { days ->
+            if (days == KEEP_FOREVER) stringResource(R.string.history_forever)
+            else pluralStringResource(R.plurals.history_n_days, days, days)
+        }
+        RecordingSettings(c, recordingsBytes, folderName, onPickFolder, onChange)
 
         Section(stringResource(R.string.section_logs))
         SwitchRow(stringResource(R.string.remote_logs), c.remoteLogs, stringResource(R.string.remote_logs_help)) {
@@ -240,12 +268,111 @@ internal fun Help(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun SwitchRow(label: String, checked: Boolean, help: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    help: String? = null,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label)
             if (help != null) Help(help)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+/**
+ * Recording answered calls (#49): the voices, or the video with them, where to keep them and
+ * for how long. Turning recording on asks first: it may need the other side's consent.
+ */
+@Composable
+private fun RecordingSettings(
+    c: DoorbellConfig,
+    recordingsBytes: Long,
+    folderName: String?,
+    onPickFolder: () -> Unit,
+    onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+) {
+    var confirm by remember { mutableStateOf<DoorbellConfig?>(null) }
+    fun turnOn(next: DoorbellConfig) = if (c.recordsAudio) onChange(next, true) else confirm = next
+
+    // The video records the voices too: the voices' switch then shows on, and greyed.
+    SwitchRow(stringResource(R.string.record_calls), c.recordsAudio, stringResource(R.string.record_calls_help), enabled = !c.recordVideo) {
+        if (it) turnOn(c.copy(recordCalls = true)) else onChange(c.copy(recordCalls = false), true)
+    }
+    SwitchRow(stringResource(R.string.record_video), c.recordVideo, stringResource(R.string.record_video_help)) {
+        if (it) turnOn(c.copy(recordVideo = true, recordCalls = true)) else onChange(c.copy(recordVideo = false), true)
+    }
+    confirm?.let { next ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.record_calls)) },
+            text = { Text(stringResource(R.string.record_calls_notice)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    onChange(next, true)
+                }) { Text(stringResource(R.string.record_calls_turn_on)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (!c.recordsAudio) return
+
+    // Where: Downloads (the default), the app, or a folder from Android's picker.
+    Text(stringResource(R.string.recording_folder))
+    val place = recordingPlace(c.recordingFolder, downloadsAvailable)
+    val places = if (downloadsAvailable) RecordingPlace.entries else listOf(RecordingPlace.APP, RecordingPlace.FOLDER)
+    Chips(places, place, { chosen ->
+        when (chosen) {
+            RecordingPlace.DOWNLOADS -> onChange(c.copy(recordingFolder = ""), true)
+            RecordingPlace.APP -> onChange(c.copy(recordingFolder = RECORDINGS_IN_APP), true)
+            RecordingPlace.FOLDER -> onPickFolder()
+        }
+    }) {
+        when (it) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads)
+            RecordingPlace.APP -> stringResource(R.string.recording_place_app)
+            RecordingPlace.FOLDER -> if (place == RecordingPlace.FOLDER && folderName != null) folderName
+            else stringResource(R.string.recording_place_folder)
+        }
+    }
+    Help(
+        when (place) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads_help)
+            RecordingPlace.APP -> stringResource(R.string.recording_folder_app)
+            RecordingPlace.FOLDER -> if (folderName == null) stringResource(R.string.recording_folder_unavailable)
+            else stringResource(R.string.recording_place_folder_help)
+        } + " " + stringResource(R.string.recording_folder_help),
+    )
+
+    Text(stringResource(R.string.recording_days))
+    Chips(RECORDING_DAYS_CHOICES, c.recordingDays, { onChange(c.copy(recordingDays = it), true) }) { days ->
+        if (days == KEEP_FOREVER) stringResource(R.string.recording_days_never)
+        else pluralStringResource(R.plurals.history_n_days, days, days)
+    }
+    Help(stringResource(R.string.recording_days_help))
+
+    Text(stringResource(R.string.recording_space))
+    Chips(RECORDING_SPACE_CHOICES_MB, c.recordingMaxMb, { onChange(c.copy(recordingMaxMb = it), true) }) { mb ->
+        when {
+            mb == 0 -> stringResource(R.string.recording_space_unlimited)
+            mb >= 1000 -> "${mb / 1000} GB"
+            else -> "$mb MB"
+        }
+    }
+    Help(stringResource(R.string.recording_space_help, Formatter.formatShortFileSize(LocalContext.current, recordingsBytes)))
+}
+
+/** One choice among [choices], as a row of chips that scrolls sideways if needed. */
+@Composable
+private fun <T> Chips(choices: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { choice ->
+            FilterChip(selected = choice == selected, onClick = { onSelect(choice) }, label = { Text(label(choice)) })
+        }
     }
 }

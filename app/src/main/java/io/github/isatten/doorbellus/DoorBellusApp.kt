@@ -8,6 +8,11 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.data.SettingsSaver
 import io.github.isatten.doorbellus.data.storable
+import io.github.isatten.doorbellus.history.CallHistory
+import io.github.isatten.doorbellus.history.CallVideoRecorder
+import io.github.isatten.doorbellus.history.deleteFromFolder
+import io.github.isatten.doorbellus.video.FrameTee
+import java.io.File
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.sip.PjsipEngine
@@ -36,6 +41,14 @@ class DoorBellusApp : Application() {
         private set
     lateinit var engine: SipEngine
         private set
+    /** Shows the SIP video and feeds the video recording (#49). */
+    lateinit var videoTee: FrameTee
+        private set
+    lateinit var videoRecorder: CallVideoRecorder
+        private set
+    /** The call history (#25), written by the background service. */
+    lateinit var history: CallHistory
+        private set
     private lateinit var remoteLogs: RemoteLogs
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -45,9 +58,37 @@ class DoorBellusApp : Application() {
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         settingsSaver = SettingsSaver(MainScope()) { edited -> settings.update { stored -> storable(edited, stored) } }
+        history = CallHistory(File(filesDir, "history"), scope) { deleteFromFolder(contentResolver, it) }
+        // Recordings (#49): the engine writes each answered call's WAV here while it lasts;
+        // the service turns it into an M4A in the history. A WAV left here is from a call the
+        // app never saw end (killed): useless, gone at start.
+        val recordingDir = File(cacheDir, "recording")
+        recordingDir.listFiles()?.forEach { it.delete() }
+        // Old calls and recordings go at start and whenever their limits change; the service
+        // prunes after calls.
+        scope.launch {
+            settings.config.map { it.historyDays }.distinctUntilChanged().collect { history.prune(System.currentTimeMillis(), it) }
+        }
+        scope.launch {
+            settings.config.map { it.recordingDays to it.recordingMaxBytes }.distinctUntilChanged().collect { (days, bytes) ->
+                history.pruneRecordings(System.currentTimeMillis(), days, bytes)
+            }
+        }
         remoteLogs = RemoteLogs(this)
         scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }
         engine = PjsipEngine(this)
+        // PJSIP always draws the SIP video into the tee, which shows it on the call screen
+        // and records it while the call is recorded, also with the call screen away.
+        videoTee = FrameTee()
+        engine.setVideoSurface(videoTee.inputSurface)
+        videoRecorder = CallVideoRecorder(videoTee, recordingDir)
+        scope.launch { videoRecorder.follow(engine.recording) }
+        scope.launch {
+            settings.config.collect {
+                videoRecorder.withVideo = it.recordVideo
+                engine.recordingDir = if (it.recordsAudio) recordingDir else null
+            }
+        }
         scope.launch { followSipSettings(settings.config, engine) }
         scope.launch { engine.call.collect(remoteLogs::onCallState) }
         watchNetwork()

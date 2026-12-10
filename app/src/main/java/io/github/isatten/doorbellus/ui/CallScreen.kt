@@ -121,7 +121,7 @@ fun CallScreen(
         is CallState.Ended -> when (call.reason) {
             EndReason.ANSWERED_ELSEWHERE -> stringResource(R.string.answered_elsewhere)
             EndReason.MISSED -> stringResource(R.string.missed)
-            EndReason.HUNG_UP -> stringResource(R.string.call_ended)
+            EndReason.HUNG_UP, EndReason.DECLINED -> stringResource(R.string.call_ended)
         }
         CallState.Idle -> ""
     }
