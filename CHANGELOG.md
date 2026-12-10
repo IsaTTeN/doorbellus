@@ -34,6 +34,11 @@ builds that CI attaches to each pull request.
   (to tell which one is ringing), its camera and its door code. The doorbell set up
   before this was migrated automatically [#41, #45].
 - Watch any doorbell live without a call [#46].
+- The home screen shows a card per doorbell with a picture from its camera, taken
+  when the screen shows and every 5 minutes while it stays open (black if the camera
+  can't be reached), or a photo of the user's choice for privacy [#62].
+- A breathing status LED on the home screen: green when connected to the SIP server,
+  red otherwise [#62].
 - An optional indoor camera per doorbell, shown under the doorbell's video once the
   call is answered and in the live view [#57].
 - The door's state (open / closed) from a Home Assistant sensor, during the call and
@@ -54,6 +59,9 @@ builds that CI attaches to each pull request.
 - Settings are stored as they are edited, without a Save button [#40].
 - A switch to disconnect from the SIP server [#35].
 - An eye button to show or hide passwords and the door code [#8].
+- Back up every setting, passwords and the home photos included, to a file in
+  `Download/DoorBellus` encrypted with a password of the user's choice (AES-256-GCM,
+  PBKDF2), and restore it on another phone or after reinstalling [#63, #64].
 - Check of the SIP server address, IPv6 included [#20].
 - Debug logs can be sent to a log server on the home network [#33].
 - An About section in Settings with the installed version, the licence and a link to

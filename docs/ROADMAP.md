@@ -109,6 +109,12 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
 - [x] Textos más claros en Ajustes e Inicio, y sección «Acerca de» con la versión
       instalada (#58).
+- [x] Inicio: una tarjeta por portero con una foto de su cámara (cada 5 min mientras
+      está en pantalla; en negro si no responde) o una foto propia por privacidad, y
+      un LED que respira: verde conectado al SIP, rojo si no (#62).
+- [x] Copia de seguridad de todos los ajustes (contraseñas y fotos propias incluidas)
+      en Descargas/DoorBellus, cifrada con una contraseña del usuario (AES-256-GCM,
+      PBKDF2), para cambiar de móvil o reinstalar (#63).
 - [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play

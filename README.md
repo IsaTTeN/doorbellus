@@ -32,7 +32,9 @@ screens, just a doorbell.
 **Doorbells**
 - **Several doorbells** on one SIP line, each with its own camera and door code;
   DoorBellus tells which one is calling.
-- **Live view** of any doorbell camera without a call.
+- **Live view** of any doorbell camera without a call, from a card per doorbell
+  on the home screen with a recent picture of its camera, or a photo of your
+  choice if you'd rather not show the outside.
 - Optional **indoor camera** shown under the doorbell's video, and the **door's
   state** (open / closed) from a Home Assistant sensor.
 
@@ -43,6 +45,10 @@ screens, just a doorbell.
   the video, in one MP4. Saved to `Download/DoorBellus`, inside the app or a
   folder you choose, deleted after a number of days or past a space limit, and
   ready to play or share.
+
+**Settings**
+- **Encrypted backup** of every setting to `Download/DoorBellus`, protected by a
+  password you choose, to move to another phone or restore after reinstalling.
 
 **Network**
 - **Works through NAT and VPN** (tested from abroad over WireGuard).
