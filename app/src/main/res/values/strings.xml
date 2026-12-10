@@ -5,7 +5,7 @@
     <string name="settings_autosave">Changes are saved as you make them.</string>
     <string name="section_camera">Doorbell video (RTSP)</string>
     <string name="camera_help">To see the doorbell while it rings and in Watch live. This is not your SIP extension. Create a view-only user in the doorbell\'s web page; don\'t use admin.</string>
-    <string name="section_sip">Phone line (SIP)</string>
+    <string name="section_sip">SIP server</string>
     <string name="sip_enabled">Connect to the SIP server</string>
     <string name="sip_enabled_help">Turn off to stop receiving doorbell calls on this phone. Your settings are kept.</string>
     <string name="section_door">Door</string>
@@ -63,6 +63,10 @@
     <string name="hide_hidden">Hide password</string>
     <string name="sip_server_invalid">Not a valid address, so it is not saved. Examples: 192.168.1.10, pbx.local:5070</string>
     <string name="section_logs">Debug logs</string>
+    <string name="section_about">About</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_license">Free software under the GPL-3.0 licence.</string>
+    <string name="about_source">Source code</string>
     <string name="remote_logs">Send logs to my server</string>
     <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
     <string name="log_server">Log server (IP or IP:port)</string>
@@ -109,6 +113,7 @@
     <string name="door_closed">Door closed</string>
     <string name="door_unknown">Door: unknown</string>
     <string name="calls">Calls</string>
+    <string name="call_history">Call history</string>
     <string name="no_calls">No doorbell calls yet.</string>
     <string name="delete_all">Delete all</string>
     <string name="delete_all_calls_confirm">Delete the whole call history, photos included?</string>
@@ -127,7 +132,7 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
-    <string name="record_calls">Record answered calls</string>
+    <string name="record_calls">Record audio</string>
     <string name="record_calls_help">Your voice and the doorbell\'s, kept with the call in Calls.</string>
     <string name="record_calls_notice">Each answered call will be recorded: the visitor\'s voice and yours, and the picture if the video is on. In some countries recording a conversation needs the other person\'s consent or a notice. The recordings stay on this phone: in Download/DoorBellus, unless you choose to keep them in the app or in another folder.</string>
     <string name="record_calls_turn_on">Turn on</string>
@@ -135,7 +140,7 @@
     <string name="play_recording">Play recording</string>
     <string name="recorded">Recorded</string>
     <string name="no_player">No app can play this recording.</string>
-    <string name="record_video">Record the video too</string>
+    <string name="record_video">Record video</string>
     <string name="record_video_help">The doorbell\'s picture with both voices, as a video. About 7.5 MB a minute.</string>
     <string name="recording_folder">Save recordings in</string>
     <string name="recording_place_downloads">Downloads</string>

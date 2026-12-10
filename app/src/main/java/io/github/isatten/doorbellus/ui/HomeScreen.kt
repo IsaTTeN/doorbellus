@@ -79,7 +79,7 @@ fun HomeScreen(
             doorbells.forEach { d -> LiveCard(d) { onWatch(d.id) } }
         }
         OutlinedButton(onClick = onCalls, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.calls))
+            Text(stringResource(R.string.call_history))
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings))
