@@ -43,6 +43,20 @@ patch_rx_frame_limit() {
   fi
 }
 
+# Our changes to PJSIP's sources, as patches in patches/ (see each one's notes):
+# - android-hw-video-decoder.patch: decode the SIP video with the decoder
+#   Android prefers (usually hardware) instead of PJSIP's software one, which
+#   can't keep up with 720p on some phones (issue #10); falls back to software,
+#   and copies the decoder's real output layout (NV12, padded planes).
+# patch fails on anything that doesn't apply exactly, e.g. a newer PJSIP.
+apply_patches() {
+  local p
+  for p in "$HERE"/patches/*.patch; do
+    patch -d "$SRC" -p1 --forward --fuzz=0 --no-backup-if-mismatch -s <"$p" \
+      || { echo "Could not apply $(basename "$p") to PJSIP $PJ_VERSION: check the code"; exit 1; }
+  done
+}
+
 mkdir -p "$WORK"
 TARBALL="$WORK/pjproject-$PJ_VERSION.tar.gz"
 if [ ! -f "$TARBALL" ]; then
@@ -59,6 +73,7 @@ for ABI in "${ABIS[@]}"; do
   tar xzf "$TARBALL" -C "$WORK"
   cp "$HERE/config_site.h" "$SRC/pjlib/include/pj/config_site.h"
   patch_rx_frame_limit "$SRC/pjmedia/src/pjmedia/vid_stream.c"
+  apply_patches
   (
     cd "$SRC"
     TARGET_ABI="$ABI" APP_PLATFORM="$APP_PLATFORM" ./configure-android --use-ndk-cflags \
