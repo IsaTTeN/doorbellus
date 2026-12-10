@@ -164,12 +164,13 @@ internal class CallNotifications(private val context: Context) {
     private fun Notification.ringing() = apply { flags = flags or Notification.FLAG_INSISTENT }
 
     /**
-     * A ringing call: Answer, Decline, and View, which opens the call screen without
-     * answering, to see who is at the door first.
+     * A ringing call: Answer, Decline, and View (unless switched off in Settings), which opens
+     * the call screen without answering, to see who is at the door first. Tapping the
+     * notification does the same.
      */
     private fun incoming(channel: String, from: String, callId: Long): NotificationCompat.Builder {
         val show = callScreen(callId, REQUEST_SHOW)
-        return NotificationCompat.Builder(context, channel)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.ringing, from))
             .setStyle(
@@ -181,12 +182,13 @@ internal class CallNotifications(private val context: Context) {
                     style.setIsVideo(look.video)
                 },
             )
-            .addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())
             .setContentIntent(show)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+        if (look.view) builder.addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())
+        return builder
     }
 
     fun cancelIncoming() = manager.cancel(ID_INCOMING)

@@ -21,7 +21,7 @@
     <string name="high_quality">High quality (720p)</string>
     <string name="listen">Hear the doorbell while it rings</string>
     <string name="listen_help">Also in Watch live. The doorbell hears nothing from your home until you answer.</string>
-    <string name="sip_server">SIP server (IP or IP:port)</string>
+    <string name="sip_server">SIP server (IP or domain)</string>
     <string name="sip_user">Extension</string>
     <string name="dtmf_code">Door opening code (DTMF, comma = pause)</string>
     <string name="watch_live">Watch live</string>
@@ -195,4 +195,7 @@
     <string name="sip_led_help">On the home screen, next to the status: green when connected to the SIP server, red when not.</string>
     <string name="camera_led">Camera online LED</string>
     <string name="camera_led_help">On each doorbell\'s card on the home screen: green when its camera answers, red when not. Off: the cameras aren\'t checked either.</string>
+    <string name="sip_server_help">An IP or a domain name, with :port if it isn\'t 5060. Examples: 192.168.1.10, pbx.example.com, pbx.example.com:5070. Without http:// or https://: SIP isn\'t a website.</string>
+    <string name="view_button">View button in the notification</string>
+    <string name="view_button_help">A View button next to Answer and Decline in the notification of a ringing call while the phone is unlocked: it opens the call screen to see who is at the door without answering. Off: tapping the notification does the same.</string>
 </resources>
