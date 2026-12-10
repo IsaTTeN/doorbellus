@@ -27,6 +27,7 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.DOORBELL_NAME_MAX
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.HomePicture
 import io.github.isatten.doorbellus.data.NameProblem
 import io.github.isatten.doorbellus.data.RtspPreset
 import io.github.isatten.doorbellus.data.nameProblem
@@ -42,6 +43,9 @@ fun DoorbellScreen(
     config: DoorbellConfig,
     doorbell: Doorbell,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+    /** Whether its own photo for the home screen was chosen; [onPickHomePhoto] opens the picker. */
+    hasHomePhoto: Boolean,
+    onPickHomePhoto: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -100,6 +104,18 @@ fun DoorbellScreen(
         }
         SwitchRow(stringResource(R.string.high_quality), d.highQuality) { pick(d.copy(highQuality = it)) }
         SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) { pick(d.copy(listen = it)) }
+
+        // What its card on the home screen shows: the camera, or a photo for privacy.
+        Section(stringResource(R.string.section_home_picture))
+        Chips(HomePicture.entries, d.homePicture, { pick(d.copy(homePicture = it)) }) {
+            stringResource(if (it == HomePicture.CAMERA) R.string.home_picture_camera else R.string.home_picture_photo)
+        }
+        if (d.homePicture == HomePicture.PHOTO) {
+            OutlinedButton(onClick = onPickHomePhoto, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (hasHomePhoto) R.string.change_photo else R.string.choose_photo))
+            }
+        }
+        Help(stringResource(if (d.homePicture == HomePicture.CAMERA) R.string.home_picture_camera_help else R.string.home_picture_photo_help))
 
         Section(stringResource(R.string.section_indoor_camera))
         Help(stringResource(R.string.indoor_camera_help))

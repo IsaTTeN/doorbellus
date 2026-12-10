@@ -10,6 +10,11 @@ import android.os.Bundle
 import io.github.isatten.doorbellus.home.rememberDoorState
 import android.content.ActivityNotFoundException
 import android.widget.Toast
+import io.github.isatten.doorbellus.data.deleteHomePhoto
+import io.github.isatten.doorbellus.data.homePhotoFile
+import io.github.isatten.doorbellus.data.saveHomePhoto
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.core.content.FileProvider
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.FOLDER_ACCESS
@@ -138,6 +143,8 @@ class MainActivity : ComponentActivity() {
                 var editing by remember { mutableStateOf<DoorbellConfig?>(null) }
                 var doorbellId by remember { mutableStateOf<String?>(null) }
                 var liveId by remember { mutableStateOf<String?>(null) }
+                // Bumped when a doorbell's own home photo is picked, so its card shows it.
+                var photoVersion by remember { mutableIntStateOf(0) }
                 fun edit(new: DoorbellConfig, immediate: Boolean) {
                     if (new == editing) return
                     editing = new
@@ -173,12 +180,27 @@ class MainActivity : ComponentActivity() {
                         if (screen == Screen.Doorbell && doorbell != null) {
                             BackHandler { screen = Screen.Settings }
                             DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
+                            val scope = rememberCoroutineScope()
+                            // The home card's own photo: Android's photo picker, no permission needed.
+                            val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                                if (uri == null) return@rememberLauncherForActivityResult
+                                scope.launch {
+                                    if (saveHomePhoto(this@MainActivity, uri, doorbell.id)) photoVersion++
+                                    else Toast.makeText(this@MainActivity, R.string.home_photo_failed, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            val hasPhoto = remember(doorbell.id, photoVersion) { homePhotoFile(this@MainActivity, doorbell.id).exists() }
                             DoorbellScreen(
                                 config = e,
                                 doorbell = doorbell,
                                 onChange = ::edit,
+                                hasHomePhoto = hasPhoto,
+                                onPickHomePhoto = {
+                                    pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                },
                                 onDelete = {
                                     edit(e.copy(doorbells = e.doorbells.filter { it.id != doorbell.id }), immediate = true)
+                                    deleteHomePhoto(this@MainActivity, doorbell.id)
                                     screen = Screen.Settings
                                 },
                                 onBack = { screen = Screen.Settings },
@@ -256,6 +278,7 @@ class MainActivity : ComponentActivity() {
                                     liveId = it
                                     screen = Screen.Live
                                 },
+                                photoVersion = photoVersion,
                                 onCalls = { screen = Screen.Calls },
                                 onSettings = {
                                     editing = cfg

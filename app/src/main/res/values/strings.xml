@@ -159,4 +159,12 @@
     <string name="recording_space">Maximum space</string>
     <string name="recording_space_unlimited">No limit</string>
     <string name="recording_space_help">Past it, the oldest recordings are deleted. They now take %1$s.</string>
+    <string name="section_home_picture">On the home screen</string>
+    <string name="home_picture_camera">Camera picture</string>
+    <string name="home_picture_photo">My own photo</string>
+    <string name="home_picture_camera_help">A picture from the camera, taken again every 5 minutes while the app is open. Black if the camera can\'t be reached.</string>
+    <string name="home_picture_photo_help">A photo you choose: the home screen never shows the outside.</string>
+    <string name="choose_photo">Choose photo</string>
+    <string name="change_photo">Change photo</string>
+    <string name="home_photo_failed">That photo can\'t be used</string>
 </resources>

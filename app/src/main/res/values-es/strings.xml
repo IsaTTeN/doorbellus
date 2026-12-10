@@ -158,4 +158,12 @@
     <string name="recording_space_unlimited">Sin límite</string>
     <string name="recording_space_help">Al pasarse, se borran las grabaciones más antiguas. Ahora ocupan %1$s.</string>
     <string name="no_player">Ninguna app puede reproducir esta grabación.</string>
+    <string name="section_home_picture">En la pantalla de inicio</string>
+    <string name="home_picture_camera">Foto de la cámara</string>
+    <string name="home_picture_photo">Foto propia</string>
+    <string name="home_picture_camera_help">Una foto de la cámara, que se vuelve a tomar cada 5 minutos mientras la app está abierta. En negro si no se llega a la cámara.</string>
+    <string name="home_picture_photo_help">Una foto que eliges tú: la pantalla de inicio nunca muestra el exterior.</string>
+    <string name="choose_photo">Elegir foto</string>
+    <string name="change_photo">Cambiar foto</string>
+    <string name="home_photo_failed">No se puede usar esa foto</string>
 </resources>
