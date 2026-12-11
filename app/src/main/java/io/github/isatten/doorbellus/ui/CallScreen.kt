@@ -44,6 +44,9 @@ import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.SipVideo
 import android.os.SystemClock
+import io.github.isatten.doorbellus.video.RtspStatus
+import io.github.isatten.doorbellus.video.VideoInfo
+import io.github.isatten.doorbellus.video.VideoSource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -99,6 +102,8 @@ fun CallScreen(
     /** The calling doorbell; null for an unknown caller: no preview, no door button. */
     doorbell: Doorbell?,
     sipVideoSize: VideoSize?,
+    /** Show the small line under the video with its source, format, size and first image time (Settings). */
+    showVideoInfo: Boolean,
     /** The door's sensor, once answered; null when the doorbell has none. */
     doorState: DoorState?,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
@@ -126,6 +131,11 @@ fun CallScreen(
         CallState.Idle -> ""
     }
 
+    // For the video details line: the RTSP picture's, and how long the SIP one took after answering.
+    var rtspStatus by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
+    val answeredAt = remember(call is CallState.Active) { SystemClock.elapsedRealtime() }
+    var sipFirstImageMs by remember(call is CallState.Active) { mutableStateOf<Long?>(null) }
+
     // Title, video and buttons stacked: nothing covers the picture (the camera's clock
     // sits on its edges).
     Column(Modifier.fillMaxSize().background(Color.Black)) {
@@ -144,9 +154,20 @@ fun CallScreen(
         }
 
         // The indoor camera, once answered, under the doorbell's video.
+        // Right under the video, small (Settings, Video details): what it is.
+        val sipMs = sipFirstImageMs
+        val rtsp = rtspStatus
+        val info = when {
+            !showVideoInfo || call is CallState.Ended -> null
+            call is CallState.Active && sipVideoSize != null && sipMs != null ->
+                VideoInfo(VideoSource.SIP, "H.264", sipVideoSize.width, sipVideoSize.height, sipMs)
+            rtsp is RtspStatus.Playing -> rtsp.toInfo()
+            else -> null
+        }
         WithIndoorCamera(
             indoorUrl = if (call is CallState.Active) doorbell?.indoorRtspUrl() else null,
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            below = { if (info != null) VideoBadge { VideoInfoText(info) } },
         ) {
             // After answering, video comes by SIP with the audio (lip sync). Its view sits
             // under the RTSP one, which keeps playing until the first SIP picture is drawn.
@@ -154,7 +175,10 @@ fun CallScreen(
                 val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: CAMERA_ASPECT
                 SipVideo(
                     onSurface = onVideoSurface,
-                    onFirstFrame = onVideoRendered,
+                    onFirstFrame = {
+                        if (sipFirstImageMs == null) sipFirstImageMs = SystemClock.elapsedRealtime() - answeredAt
+                        onVideoRendered()
+                    },
                     modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
                 )
             }
@@ -163,7 +187,7 @@ fun CallScreen(
                 RtspVideo(
                     url = doorbell.rtspUrl(),
                     listen = doorbell.listen && call is CallState.Incoming,
-                    onStatus = {},
+                    onStatus = { rtspStatus = it },
                     modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
                 )
             }

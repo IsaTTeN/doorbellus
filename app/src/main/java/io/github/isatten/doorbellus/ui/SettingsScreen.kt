@@ -143,6 +143,10 @@ fun SettingsScreen(
         SwitchRow(stringResource(R.string.camera_led), c.cameraLed, stringResource(R.string.camera_led_help)) {
             onChange(c.copy(cameraLed = it), true)
         }
+        SwitchRow(stringResource(R.string.video_info), c.videoInfo, stringResource(R.string.video_info_help)) {
+            onChange(c.copy(videoInfo = it), true)
+        }
+        LanguageChoice()
 
         BackupSettings(backupWorking, onBackup, onRestore)
 
@@ -173,9 +177,13 @@ private fun About() {
     TextButton(onClick = { uri.openUri(SOURCE_URL) }, modifier = Modifier.offset(x = (-12).dp)) {
         Text(stringResource(R.string.about_source))
     }
+    TextButton(onClick = { uri.openUri("mailto:$CONTACT_EMAIL") }, modifier = Modifier.offset(x = (-12).dp)) {
+        Text(stringResource(R.string.about_contact, CONTACT_EMAIL))
+    }
 }
 
 private const val SOURCE_URL = "https://github.com/IsaTTeN/doorbellus"
+private const val CONTACT_EMAIL = "info@wadomo.com"
 
 /** A doorbell in the Settings list: its name and the extension it calls from. */
 @Composable

@@ -118,6 +118,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       interruptores de los LED de conexión SIP y de cámara (#70).
 - [x] Botón «Ver» de la notificación opcional, ayuda del servidor SIP (IP o dominio,
       con puerto) y «Registros de depuración» antes de «Acerca de» (#73).
+- [x] Datos del vídeo bajo la imagen (RTSP o SIP, formato, resolución, tiempo de la
+      primera imagen), idioma de la app y contacto en «Acerca de» (#75).
 - [x] Copia de seguridad de todos los ajustes (contraseñas y fotos propias incluidas)
       en Descargas/DoorBellus, cifrada con una contraseña del usuario (AES-256-GCM,
       PBKDF2), para cambiar de móvil o reinstalar (#63).
