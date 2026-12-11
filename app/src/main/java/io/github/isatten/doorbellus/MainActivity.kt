@@ -230,6 +230,7 @@ class MainActivity : ComponentActivity() {
                                 onPlay = ::play,
                                 onShare = ::share,
                                 onDelete = { id -> scope.launch { app.history.delete(id) } },
+                                onPin = { id, pinned -> scope.launch { app.history.setPinned(id, pinned) } },
                                 onClear = { scope.launch { app.history.clear() } },
                                 onBack = { screen = Screen.Home },
                                 modifier = Modifier.padding(padding),

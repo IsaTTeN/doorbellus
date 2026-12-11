@@ -89,9 +89,15 @@ class CallHistory(
         list.filter { it.id != id }
     }
 
+    /** Deletes every call but the pinned ones, which only the user deletes, one by one (#83). */
     suspend fun clear() = change { list ->
-        list.forEach(::deleteFiles)
-        emptyList()
+        list.filterNot { it.pinned }.forEach(::deleteFiles)
+        list.filter { it.pinned }
+    }
+
+    /** Marks call [id] to keep through every cleanup, or not (#83). */
+    suspend fun setPinned(id: Long, pinned: Boolean) = change { list ->
+        list.map { if (it.id == id) it.copy(pinned = pinned) else it }
     }
 
     /** Drops what is older than [days] of history, photos included. */
@@ -172,6 +178,7 @@ internal fun encodeRecords(records: List<CallRecord>): String = JSONArray().appl
                     r.recording?.let { put("recording", it) }
                     r.recordingBytes?.let { put("recording_bytes", it) }
                     if (r.recordingVideo) put("recording_video", true)
+                    if (r.pinned) put("pinned", true)
                 },
         )
     }
@@ -196,6 +203,7 @@ internal fun decodeRecords(text: String): List<CallRecord> {
             recordingBytes = if (o.has("recording_bytes")) o.getLong("recording_bytes") else null,
             // Recordings from before the field: an MP4 has the video.
             recordingVideo = o.optBoolean("recording_video", o.optString("recording").endsWith(".mp4")),
+            pinned = o.optBoolean("pinned"),
         )
     }
 }

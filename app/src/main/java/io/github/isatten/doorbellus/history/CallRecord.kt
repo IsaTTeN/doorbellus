@@ -42,6 +42,8 @@ enum class CallResult(
  *   user chose; null if none.
  * @param recordingBytes the recording's size; null if unknown (recorded before it was kept).
  * @param recordingVideo whether the recording has the video, or only the voices.
+ * @param pinned kept by the user (#83): no cleanup deletes it (days, space, Delete all);
+ *   only the user, one by one.
  */
 data class CallRecord(
     val id: Long,
@@ -55,6 +57,7 @@ data class CallRecord(
     val recording: String? = null,
     val recordingBytes: Long? = null,
     val recordingVideo: Boolean = false,
+    val pinned: Boolean = false,
 ) {
     /** How long it was answered; null if it was not answered here or has not ended. */
     val talkMs: Long? get() = if (answeredAt != null && endedAt != null) endedAt - answeredAt else null
@@ -103,12 +106,12 @@ const val DEFAULT_HISTORY_DAYS = 90
 const val KEEP_FOREVER = 0
 val HISTORY_DAYS_CHOICES = listOf(7, 30, 90, KEEP_FOREVER)
 
-/** The records still kept [now] with [days] of history, newest first. */
+/** The records still kept [now] with [days] of history, newest first; pinned ones always. */
 internal fun kept(records: List<CallRecord>, now: Long, days: Int): List<CallRecord> {
     val sorted = records.sortedByDescending { it.startedAt }
     if (days <= KEEP_FOREVER) return sorted
     val oldest = now - days * DAY_MS
-    return sorted.filter { it.startedAt >= oldest }
+    return sorted.filter { it.pinned || it.startedAt >= oldest }
 }
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
@@ -123,6 +126,8 @@ val RECORDING_SPACE_CHOICES_MB = listOf(500, 1000, 2000, 5000, 0)
  * The calls whose recording goes [now]: those older than [days] ([KEEP_FOREVER]: none), then
  * the oldest ones until the rest take at most [maxBytes] (0 or less: no limit). The newest
  * recording always stays, even alone over the limit. [size] gives a recording's size.
+ * Pinned calls' recordings never go, nor count towards [maxBytes]: else a few kept videos
+ * could fill the space and push every other recording out.
  */
 internal fun recordingsToDrop(
     records: List<CallRecord>,
@@ -131,7 +136,7 @@ internal fun recordingsToDrop(
     maxBytes: Long,
     size: (CallRecord) -> Long = { it.recordingBytes ?: 0L },
 ): Set<Long> {
-    val recorded = records.filter { it.recording != null }.sortedByDescending { it.startedAt }
+    val recorded = records.filter { it.recording != null && !it.pinned }.sortedByDescending { it.startedAt }
     val drop = mutableSetOf<Long>()
     if (days > KEEP_FOREVER) {
         val oldest = now - days * DAY_MS

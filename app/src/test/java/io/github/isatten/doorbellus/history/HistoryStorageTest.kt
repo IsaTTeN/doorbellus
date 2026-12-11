@@ -138,6 +138,34 @@ class HistoryStorageTest {
         assertEquals("[]", File(h.photoFile("x").parentFile!!.parentFile, "calls.json").readText())
     }
 
+    @Test fun `delete all leaves the kept calls with their photo and recording (#83)`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(answered.copy(photo = h.savePhoto(7, byteArrayOf(1))))
+        h.newRecordingFile(7).writeBytes(byteArrayOf(1))
+        h.put(missed.copy(photo = h.savePhoto(8, byteArrayOf(2))))
+        h.setPinned(7, true)
+        h.clear()
+        assertEquals(listOf(7L), h.records.value.map { it.id })
+        assertTrue(h.photoFile("7.jpg").exists())
+        assertTrue(h.recordingFile("7.m4a").exists())
+        assertFalse(h.photoFile("8.jpg").exists())
+    }
+
+    @Test fun `a kept call survives pruning and a restart, and can be let go`() = runBlocking {
+        val dir = tmp.newFolder()
+        val day = 24 * 60 * 60 * 1000L
+        CallHistory(dir, scope).apply { put(answered.copy(startedAt = 0)); setPinned(7, true) }
+        val h = CallHistory(dir, scope)
+        h.prune(now = 41 * day, days = 7)
+        assertEquals(listOf(true), h.records.value.map { it.pinned })
+        h.setPinned(7, false)
+        h.prune(now = 41 * day, days = 7)
+        assertEquals(emptyList<CallRecord>(), h.records.value)
+    }
+
+    @Test fun `a kept call is stored as kept`() =
+        assertEquals(listOf(answered.copy(pinned = true)), decodeRecords(encodeRecords(listOf(answered.copy(pinned = true)))))
+
     // ---- photo address --------------------------------------------------------
 
     @Test fun `dahua doorbells have a built-in photo address`() {
