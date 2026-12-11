@@ -174,11 +174,12 @@ private fun About() {
     Section(stringResource(R.string.section_about))
     Text(stringResource(R.string.about_version, info.versionName.orEmpty(), info.longVersionCode))
     Help(stringResource(R.string.about_license))
-    TextButton(onClick = { uri.openUri(SOURCE_URL) }, modifier = Modifier.offset(x = (-12).dp)) {
-        Text(stringResource(R.string.about_source))
-    }
-    TextButton(onClick = { uri.openUri("mailto:$CONTACT_EMAIL") }, modifier = Modifier.offset(x = (-12).dp)) {
-        Text(stringResource(R.string.about_contact, CONTACT_EMAIL))
+    // The two links together, without the settings' gap between them.
+    Column(Modifier.offset(x = (-12).dp)) {
+        TextButton(onClick = { uri.openUri(SOURCE_URL) }) { Text(stringResource(R.string.about_source)) }
+        TextButton(onClick = { uri.openUri("mailto:$CONTACT_EMAIL") }) {
+            Text(stringResource(R.string.about_contact, CONTACT_EMAIL))
+        }
     }
 }
 
