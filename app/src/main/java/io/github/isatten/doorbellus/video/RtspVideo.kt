@@ -30,8 +30,8 @@ import kotlinx.coroutines.delay
 /** What the RTSP view is doing, for the UI to show. */
 sealed interface RtspStatus {
     data object Connecting : RtspStatus
-    /** First frame on screen; [startupMs] = time from connect to first frame. */
-    data class Playing(val startupMs: Long) : RtspStatus
+    /** First frame on screen; [startupMs] = time from connect to first frame; the stream's format and size. */
+    data class Playing(val startupMs: Long, val codec: String? = null, val width: Int = 0, val height: Int = 0) : RtspStatus
     data class Error(val message: String) : RtspStatus
 }
 
@@ -79,7 +79,15 @@ fun RtspVideo(
         onStatus(RtspStatus.Connecting)
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
-                onStatus(RtspStatus.Playing(SystemClock.elapsedRealtime() - startedAt))
+                val format = player.videoFormat
+                onStatus(
+                    RtspStatus.Playing(
+                        SystemClock.elapsedRealtime() - startedAt,
+                        codecName(format?.sampleMimeType),
+                        format?.width?.coerceAtLeast(0) ?: 0,
+                        format?.height?.coerceAtLeast(0) ?: 0,
+                    ),
+                )
             }
 
             override fun onPlayerError(error: PlaybackException) {

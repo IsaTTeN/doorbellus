@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +26,8 @@ import io.github.isatten.doorbellus.home.DoorState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import io.github.isatten.doorbellus.video.RtspStatus
+import io.github.isatten.doorbellus.video.VideoInfo
+import io.github.isatten.doorbellus.video.VideoSource
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
 
@@ -35,16 +36,31 @@ fun LiveScreen(
     doorbell: Doorbell,
     /** The door's sensor; null when the doorbell has none. */
     doorState: DoorState?,
+    /** Show the small line with the video's source, format, size and first image time (Settings). */
+    showVideoInfo: Boolean,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
     var status by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // The indoor camera under the doorbell's video, as during a call.
+        val text = when (val s = status) {
+            RtspStatus.Connecting -> stringResource(R.string.connecting)
+            is RtspStatus.Playing -> stringResource(R.string.live)
+            is RtspStatus.Error -> stringResource(R.string.video_error, s.message)
+        }
+        // The video in the middle, the indoor camera under it as during a call, and right
+        // under them what it is: clear of the system bars.
         WithIndoorCamera(
             indoorUrl = doorbell.indoorRtspUrl(),
             modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+            below = {
+                VideoBadge {
+                    Text(text)
+                    val s = status
+                    if (showVideoInfo && s is RtspStatus.Playing) VideoInfoText(s.toInfo())
+                }
+            },
         ) {
             RtspVideo(
                 url = doorbell.rtspUrl(),
@@ -52,11 +68,6 @@ fun LiveScreen(
                 onStatus = { status = it },
                 modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
             )
-        }
-        val text = when (val s = status) {
-            RtspStatus.Connecting -> stringResource(R.string.connecting)
-            is RtspStatus.Playing -> stringResource(R.string.first_frame_ms, s.startupMs)
-            is RtspStatus.Error -> stringResource(R.string.video_error, s.message)
         }
         // Which doorbell this is (#17), and whether its door is open.
         Column(
@@ -71,13 +82,8 @@ fun LiveScreen(
             )
             if (doorState != null) DoorIndicator(doorState)
         }
-        Surface(
-            color = Color.Black.copy(alpha = 0.6f),
-            contentColor = Color.White,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(32.dp),
-        ) {
-            Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-        }
     }
 }
+
+/** What the RTSP picture is, once its first image is on screen. */
+internal fun RtspStatus.Playing.toInfo() = VideoInfo(VideoSource.RTSP, codec, width, height, startupMs)
