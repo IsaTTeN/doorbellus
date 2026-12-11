@@ -126,7 +126,7 @@
     <string name="history_days">Guardar las llamadas</string>
     <string name="history_forever">Siempre</string>
     <string name="snapshot_address">Dirección de la foto (opcional)</string>
-    <string name="snapshot_address_help">Para la foto del historial de llamadas: una dirección HTTP que devuelva un JPEG, con {user}, {pass} y {host} como arriba. Ejemplo: http://{host}/snapshot.jpg. Vacío: sin foto.</string>
+    <string name="snapshot_address_help">Para la tarjeta de la pantalla de inicio y la foto del historial de llamadas: una dirección HTTP que devuelva un JPEG, con {user}, {pass} y {host} como arriba. Ejemplo: http://{host}/snapshot.jpg. Vacío: sin foto.</string>
     <plurals name="history_n_days">
         <item quantity="one">%d día</item>
         <item quantity="other">%d días</item>
@@ -161,7 +161,7 @@
     <string name="section_home_picture">En la pantalla de inicio</string>
     <string name="home_picture_camera">Foto de la cámara</string>
     <string name="home_picture_photo">Foto propia</string>
-    <string name="home_picture_camera_help">Una foto de la cámara, que se vuelve a tomar cada 5 minutos mientras la app está abierta. En negro si no se llega a la cámara.</string>
+    <string name="home_picture_camera_help">Una foto de la cámara, que se vuelve a tomar cada minuto mientras la pantalla de inicio está abierta. En negro si no se llega a la cámara.</string>
     <string name="home_picture_photo_help">Una foto que eliges tú: la pantalla de inicio nunca muestra el exterior.</string>
     <string name="choose_photo">Elegir foto</string>
     <string name="change_photo">Cambiar foto</string>
