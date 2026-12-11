@@ -40,6 +40,8 @@ data class DoorbellConfig(
     val videoCallIcon: Boolean = false,
     /** A View button on the ringing notification, besides Answer and Decline. */
     val viewButton: Boolean = true,
+    /** A small line under the video: RTSP or SIP, format, size, time to the first image. */
+    val videoInfo: Boolean = true,
     /** The home screen's SIP connection LED. */
     val sipLed: Boolean = true,
     /** Each home card's camera LED; off, the cameras aren't probed either. */
@@ -161,6 +163,7 @@ internal object Keys {
     val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
     val viewButton = booleanPreferencesKey("view_button")
+    val videoInfo = booleanPreferencesKey("video_info")
     val sipLed = booleanPreferencesKey("sip_led")
     val cameraLed = booleanPreferencesKey("camera_led")
     val recordCalls = booleanPreferencesKey("record_calls")
@@ -240,6 +243,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     remove(Keys.oldDeclineColor)
     this[Keys.videoCallIcon] = config.videoCallIcon
     this[Keys.viewButton] = config.viewButton
+    this[Keys.videoInfo] = config.videoInfo
     this[Keys.sipLed] = config.sipLed
     this[Keys.cameraLed] = config.cameraLed
     this[Keys.recordCalls] = config.recordCalls
@@ -292,6 +296,7 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     sipPassword = this[Keys.sipPassword].orEmpty(),
     videoCallIcon = this[Keys.videoCallIcon] ?: false,
     viewButton = this[Keys.viewButton] ?: true,
+    videoInfo = this[Keys.videoInfo] ?: true,
     sipLed = this[Keys.sipLed] ?: true,
     cameraLed = this[Keys.cameraLed] ?: true,
     recordCalls = this[Keys.recordCalls] ?: false,

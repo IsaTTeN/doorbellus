@@ -63,6 +63,7 @@ class CallActivity : ComponentActivity() {
                     // The calling doorbell (#17); none for an unknown caller.
                     doorbell = cfg.doorbellFor(call.caller),
                     sipVideoSize = videoSize,
+                    showVideoInfo = cfg.videoInfo,
                     doorState = doorState,
                     onVideoSurface = app.videoTee::setDisplay,
                     onVideoRendered = app.engine::videoRendered,

@@ -27,12 +27,14 @@ import io.github.isatten.doorbellus.video.RtspVideo
 
 /**
  * The doorbell's own video ([outside]) and, under it, the indoor camera when [indoorUrl] is
- * set: one above the other, the same width, neither covering the other.
+ * set: one above the other, the same width, neither covering the other. [below] goes right
+ * under them, centred with them in the space given.
  */
 @Composable
 internal fun WithIndoorCamera(
     indoorUrl: String?,
     modifier: Modifier = Modifier,
+    below: @Composable () -> Unit = {},
     outside: @Composable BoxScope.() -> Unit,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
@@ -45,6 +47,7 @@ internal fun WithIndoorCamera(
                 modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
             )
         }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { below() }
     }
 }
 

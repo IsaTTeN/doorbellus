@@ -26,7 +26,6 @@
     <string name="dtmf_code">Door opening code (DTMF, comma = pause)</string>
     <string name="watch_live">Watch live</string>
     <string name="connecting">Connecting…</string>
-    <string name="first_frame_ms">Live · image in %1$d ms</string>
     <string name="video_error">No video (%1$s). Retrying…</string>
     <string name="reg_progress">Connecting to the SIP server…</string>
     <string name="reg_none">SIP line not configured</string>
@@ -198,4 +197,12 @@
     <string name="sip_server_help">An IP or a domain name, with :port if it isn\'t 5060. Examples: 192.168.1.10, pbx.example.com, pbx.example.com:5070. Without http:// or https://: SIP isn\'t a website.</string>
     <string name="view_button">View button in the notification</string>
     <string name="view_button_help">A View button next to Answer and Decline in the notification of a ringing call while the phone is unlocked: it opens the call screen to see who is at the door without answering. Off: tapping the notification does the same.</string>
+    <string name="live">Live</string>
+    <string name="first_image_ms">Image in %1$.1f s</string>
+    <string name="video_info">Video details</string>
+    <string name="video_info_help">Under the doorbell\'s video, during calls and in Watch live, in small print: whether it comes by RTSP or SIP, its format, its resolution and how long the first image took.</string>
+    <string name="language">Language</string>
+    <string name="language_system">Phone\'s</string>
+    <string name="language_help">The app\'s language. Phone\'s: the same as the phone.</string>
+    <string name="about_contact">Contact: %1$s</string>
 </resources>

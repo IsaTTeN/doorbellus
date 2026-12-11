@@ -25,7 +25,6 @@
     <string name="dtmf_code">Código de apertura (DTMF, coma = pausa)</string>
     <string name="watch_live">Ver en directo</string>
     <string name="connecting">Conectando…</string>
-    <string name="first_frame_ms">En directo · imagen en %1$d ms</string>
     <string name="video_error">Sin vídeo (%1$s). Reintentando…</string>
     <string name="reg_progress">Conectando con el servidor SIP…</string>
     <string name="reg_none">Línea SIP sin configurar</string>
@@ -197,4 +196,12 @@
     <string name="sip_server_help">Una IP o un nombre de dominio, con :puerto si no es el 5060. Ejemplos: 192.168.1.10, pbx.midominio.com, pbx.midominio.com:5070. Sin http:// ni https://: SIP no es una web.</string>
     <string name="view_button">Botón «Ver» en la notificación</string>
     <string name="view_button_help">Un botón Ver junto a Contestar y Rechazar en la notificación de una llamada con el móvil desbloqueado: abre la pantalla de llamada para ver quién está en la puerta sin contestar. Desactivado: tocar la notificación hace lo mismo.</string>
+    <string name="live">En directo</string>
+    <string name="first_image_ms">Imagen en %1$.1f s</string>
+    <string name="video_info">Datos del vídeo</string>
+    <string name="video_info_help">Debajo del vídeo del portero, en las llamadas y en «Ver en directo», en letra pequeña: si llega por RTSP o SIP, su formato, su resolución y cuánto tardó la primera imagen.</string>
+    <string name="language">Idioma</string>
+    <string name="language_system">El del móvil</string>
+    <string name="language_help">El idioma de la app. «El del móvil»: el mismo que el teléfono.</string>
+    <string name="about_contact">Contacto: %1$s</string>
 </resources>

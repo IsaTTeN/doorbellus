@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                             entity = watched?.doorSensor.orEmpty(),
                             active = watched != null,
                         )
-                        if (watched != null) LiveScreen(watched, doorState, onClose = { screen = Screen.Home })
+                        if (watched != null) LiveScreen(watched, doorState, cfg.videoInfo, onClose = { screen = Screen.Home })
                         else LaunchedEffect(Unit) { screen = Screen.Home } // deleted meanwhile
                     }
 
