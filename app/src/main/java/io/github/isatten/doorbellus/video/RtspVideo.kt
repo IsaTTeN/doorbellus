@@ -1,6 +1,9 @@
 package io.github.isatten.doorbellus.video
 
 import android.os.SystemClock
+import android.util.Log
+import android.view.LayoutInflater
+import io.github.isatten.doorbellus.R
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,9 +26,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.util.EventLogger
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
+import java.util.concurrent.ConcurrentHashMap
 
 /** What the RTSP view is doing, for the UI to show. */
 sealed interface RtspStatus {
@@ -58,6 +61,10 @@ fun RtspVideo(
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
+    var firstFrameShown by remember { mutableStateOf(false) }
+    // The camera's sound never came (some Reolink cameras): the picture goes on without it.
+    // Remembered while the app runs, so the next time the picture doesn't wait for it again.
+    var soundStuck by remember(url) { mutableStateOf(url in noSound) }
 
     val player = remember(url, attempt) {
         ExoPlayer.Builder(context)
@@ -76,9 +83,11 @@ fun RtspVideo(
     DisposableEffect(player) {
         val startedAt = SystemClock.elapsedRealtime()
         failed = false
+        firstFrameShown = false
         onStatus(RtspStatus.Connecting)
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
+                firstFrameShown = true
                 val format = player.videoFormat
                 onStatus(
                     RtspStatus.Playing(
@@ -112,10 +121,23 @@ fun RtspVideo(
     }
 
     // Audio track on/off without reconnecting.
-    LaunchedEffect(player, listen) {
+    LaunchedEffect(player, listen, soundStuck) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !listen)
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !listen || soundStuck)
             .build()
+    }
+
+    // The player keeps the picture in step with the sound: when the sound never comes, the
+    // picture stops at its first image. Then it plays without the sound.
+    LaunchedEffect(player, listen, firstFrameShown) {
+        if (!listen || !firstFrameShown || soundStuck) return@LaunchedEffect
+        val shownAt = player.currentPosition
+        delay(SOUND_WAIT_MS)
+        if (player.currentPosition - shownAt < SOUND_WAIT_MS / 4) {
+            Log.w("DoorBellus", "RTSP sound never came; playing the picture without it")
+            soundStuck = true
+            noSound += url
+        }
     }
 
     // Retry 2 s after an error.
@@ -128,12 +150,14 @@ fun RtspVideo(
 
     AndroidView(
         modifier = modifier,
-        factory = {
-            PlayerView(it).apply {
-                useController = false
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
-            }
-        },
+        // From a layout: the surface type (TextureView) can only be chosen there.
+        factory = { LayoutInflater.from(it).inflate(R.layout.rtsp_player_view, null) as PlayerView },
         update = { it.player = player },
     )
 }
+
+/** Cameras whose sound never came, by address (in memory only: it holds the password). */
+private val noSound: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+/** How long the picture may wait for the camera's sound before it plays without it. */
+private const val SOUND_WAIT_MS = 3_000L
