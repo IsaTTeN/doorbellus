@@ -140,6 +140,28 @@ fun RtspVideo(
         }
     }
 
+    // Stay live. A camera with sparse key frames shows its first picture seconds after the
+    // first data, and the player then stays that far behind for good. When what has arrived
+    // runs ahead of what is shown, play faster until caught up.
+    LaunchedEffect(player, firstFrameShown) {
+        if (!firstFrameShown) return@LaunchedEffect
+        var catchingUp = false
+        while (true) {
+            delay(CATCH_UP_CHECK_MS)
+            val behind = player.bufferedPosition - player.currentPosition
+            val wanted = when {
+                behind > CATCH_UP_START_MS -> true
+                behind < CATCH_UP_STOP_MS -> false
+                else -> catchingUp
+            }
+            if (wanted != catchingUp) {
+                catchingUp = wanted
+                player.setPlaybackSpeed(if (wanted) CATCH_UP_SPEED else 1f)
+                Log.i("DoorBellus", if (wanted) "RTSP ${behind} ms behind: catching up" else "RTSP live again")
+            }
+        }
+    }
+
     // Retry 2 s after an error.
     LaunchedEffect(failed) {
         if (failed) {
@@ -161,3 +183,13 @@ private val noSound: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
 /** How long the picture may wait for the camera's sound before it plays without it. */
 private const val SOUND_WAIT_MS = 3_000L
+
+/**
+ * Catching up with a live camera: past this much behind, faster; under the other, normal
+ * speed. A camera played live still has 0.5-1 s waiting in the player (measured on two
+ * Reolink and a Dahua): stopping under that would keep it fast for good, stuttering.
+ */
+private const val CATCH_UP_START_MS = 2_500L
+private const val CATCH_UP_STOP_MS = 1_200L
+private const val CATCH_UP_SPEED = 2f
+private const val CATCH_UP_CHECK_MS = 500L

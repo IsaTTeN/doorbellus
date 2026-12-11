@@ -111,6 +111,8 @@ builds that CI attaches to each pull request.
   field the camera refuses); with Listen on, the picture stopped at its first image
   waiting for sound that never came, and now plays without it; the indoor camera
   could stay blank under the doorbell's video [#81].
+- A camera with sparse key frames stayed several seconds behind live for the whole
+  view: the picture now plays faster until it catches up [#81].
 
 ### Known issues
 
