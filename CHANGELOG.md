@@ -81,8 +81,8 @@ builds that CI attaches to each pull request.
 
 ### Changed
 
-- Clearer labels: "SIP server", "Record audio", "Record video" and "Call history" on
-  the home screen [#59]. Clearer texts for the doorbell video and listen switches [#3].
+- Clearer labels: "SIP account" [#59, #79], "Record audio", "Record video" and
+  "Call history" on the home screen [#59]. Clearer texts for the doorbell video and listen switches [#3].
 - Removed the settings for the call buttons' colours [#44].
 - The SIP video is decoded by the phone's **hardware decoder** (`c2.*`) instead of
   PJSIP's software one, which falls back to software if it fails [#56].
