@@ -5,7 +5,7 @@
     <string name="settings_autosave">Changes are saved as you make them.</string>
     <string name="section_camera">Doorbell video (RTSP)</string>
     <string name="camera_help">To see the doorbell while it rings and in Watch live. This is not your SIP extension. Create a view-only user in the doorbell\'s web page; don\'t use admin.</string>
-    <string name="section_sip">SIP server</string>
+    <string name="section_sip">SIP account</string>
     <string name="sip_enabled">Connect to the SIP server</string>
     <string name="sip_enabled_help">Turn off to stop receiving doorbell calls on this phone. Your settings are kept.</string>
     <string name="section_door">Door</string>

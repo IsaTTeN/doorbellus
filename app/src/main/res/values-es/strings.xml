@@ -4,7 +4,7 @@
     <string name="settings_autosave">Los cambios se guardan al momento.</string>
     <string name="section_camera">Vídeo del portero (RTSP)</string>
     <string name="camera_help">Para ver al portero mientras suena y en «Ver en directo». No es tu extensión SIP. Crea en la web del portero un usuario solo para ver vídeo; no uses el admin.</string>
-    <string name="section_sip">Servidor SIP</string>
+    <string name="section_sip">Cuenta SIP</string>
     <string name="sip_enabled">Conectar al servidor SIP</string>
     <string name="sip_enabled_help">Desactívalo para dejar de recibir llamadas del portero en este móvil. Los ajustes se conservan.</string>
     <string name="section_door">Puerta</string>
