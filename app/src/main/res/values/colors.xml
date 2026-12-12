@@ -6,4 +6,8 @@
     <color name="brand_ice">#FFBDE9FF</color>
     <color name="brand_yellow">#FFFFC83D</color>
     <color name="brand_white">#FFFFFFFF</color>
+    <!-- The name in the logo (drawable/logo_doorbellus.xml), readable on the light theme;
+         values-night has the colours of the design, for the dark one. -->
+    <color name="logo_door">@color/brand_night</color>
+    <color name="logo_bellus">@color/brand_blue</color>
 </resources>
