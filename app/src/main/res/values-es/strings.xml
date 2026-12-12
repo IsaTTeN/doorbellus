@@ -72,6 +72,7 @@
     <string name="about_version">Versión %1$s (%2$d)</string>
     <string name="about_license">Software libre con licencia GPL-3.0.</string>
     <string name="about_source">Código fuente</string>
+    <string name="about_privacy">Política de privacidad</string>
     <string name="remote_logs">Enviar registros a mi servidor</string>
     <string name="remote_logs_help">Para saber por qué falló una llamada, incluso sin cable. La red, la señal Wi-Fi, la batería y las llamadas van a tu propio servidor de registros (VictoriaLogs); nunca las contraseñas ni el código de la puerta. Mientras el servidor no esté al alcance, los registros esperan en el teléfono.</string>
     <string name="log_server">Servidor de registros (IP o IP:puerto)</string>
@@ -118,6 +119,7 @@
     <string name="ha_server">Dirección de Home Assistant</string>
     <string name="ha_server_invalid">Dirección no válida. Ejemplos: 192.168.1.30, homeassistant.local:8123, https://ha.example.com</string>
     <string name="ha_token">Token de acceso de larga duración</string>
+    <string name="ha_token_in_clear">Esta dirección es HTTP sin cifrar: el token viaja en claro. Vale en tu red de casa o por VPN; usa https:// si llegas a Home Assistant de otra forma.</string>
     <string name="door_open">Puerta abierta</string>
     <string name="door_closed">Puerta cerrada</string>
     <string name="door_unknown">Puerta: desconocido</string>
@@ -144,7 +146,7 @@
     </plurals>
     <string name="record_calls">Grabar audio</string>
     <string name="record_calls_help">Tu voz y la del portero, guardadas con la llamada en Llamadas.</string>
-    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya, y la imagen si activas el vídeo. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil: en Descargas/DoorBellus, salvo que elijas guardarlas en la app o en otra carpeta.</string>
+    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya, y la imagen si activas el vídeo. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil, donde elijas: en la app (de serie), en Descargas/DoorBellus o en otra carpeta.</string>
     <string name="record_calls_turn_on">Activar</string>
     <string name="share_recording">Compartir grabación</string>
     <string name="play_recording">Reproducir grabación</string>

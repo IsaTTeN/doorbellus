@@ -97,12 +97,12 @@ class UploadOutcomeTest {
 class RemoteLogsConfigTest {
     @Test fun `passes every secret the logs must hide`() {
         val c = DoorbellConfig(
-            doorbells = listOf(Doorbell(password = "cam", dtmfCode = "1,2,3")),
-            sipPassword = "sip", remoteLogs = true, logServer = "h",
+            doorbells = listOf(Doorbell(password = "cam", indoorPassword = "hall", dtmfCode = "1,2,3")),
+            sipPassword = "sip", remoteLogs = true, logServer = "h", haToken = "token",
         )
         val r = c.remoteLogsConfig()
         assertTrue(r.enabled)
         assertEquals("h", r.server)
-        assertEquals(listOf("sip", "cam", "1,2,3", "123"), r.secrets)
+        assertEquals(listOf("sip", "token", "cam", "hall", "1,2,3", "123"), r.secrets)
     }
 }

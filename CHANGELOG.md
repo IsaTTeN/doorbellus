@@ -53,8 +53,8 @@ builds that CI attaches to each pull request.
   of days [#50].
 - Recording of answered calls, both voices [#52], and optionally the SIP video in one
   MP4 [#53]. Off by default, with a notice about consent.
-- Choose what to record (audio, or audio and video), where (`Download/DoorBellus` by
-  default, inside the app, or another folder), how many days to keep recordings and
+- Choose what to record (audio, or audio and video), where (inside the app by
+  default [#85], `Download/DoorBellus`, or another folder), how many days to keep recordings and
   how much space they may take [#54].
 - Play and share a recording from the call history [#54].
 - Keep a call: a pinned call, with its photo and recording, stays through the history's
@@ -91,6 +91,11 @@ builds that CI attaches to each pull request.
 - Removed the settings for the call buttons' colours [#44].
 - The SIP video is decoded by the phone's **hardware decoder** (`c2.*`) instead of
   PJSIP's software one, which falls back to software if it fails [#56].
+- Before the Play release [#85]: recordings stay in the app unless the user chooses
+  another place (installs that already used Downloads keep it); a link to the privacy
+  policy in About; a warning when the Home Assistant token would travel over plain
+  HTTP; remote logs also hide the Home Assistant token and the indoor cameras'
+  passwords, and send only what is logged after they are turned on.
 
 ### Fixed
 

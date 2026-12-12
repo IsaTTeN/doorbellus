@@ -17,6 +17,7 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.home.haBaseUrl
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
+import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
@@ -50,8 +51,11 @@ data class DoorbellConfig(
     val recordCalls: Boolean = false,
     /** Record the doorbell's video too (#49); records the voices as well, see [recordsAudio]. */
     val recordVideo: Boolean = false,
-    /** Where recordings go: empty for Downloads, "app", or a folder's SAF tree URI (see recordingPlace). */
-    val recordingFolder: String = "",
+    /**
+     * Where recordings go: empty for Downloads, "app", or a folder's SAF tree URI (see
+     * recordingPlace). In the app unless the user chooses: they show visitors (privacy).
+     */
+    val recordingFolder: String = RECORDINGS_IN_APP,
     /** Days a recording is kept; KEEP_FOREVER (0): as long as its call stays in the history. */
     val recordingDays: Int = KEEP_FOREVER,
     /** Space the recordings may take, in MB, the oldest going first; 0: no limit. */
@@ -91,6 +95,9 @@ data class DoorbellConfig(
 
     /** True when the Home Assistant field has text that is not a valid address (shown in Settings). */
     val isHaServerInvalid: Boolean get() = haServer.isNotBlank() && haBaseUrl(haServer) == null
+
+    /** True when the Home Assistant token would travel unencrypted (plain HTTP); Settings warns. */
+    val isHaTokenInClear: Boolean get() = haToken.isNotBlank() && haBaseUrl(haServer)?.startsWith("http://") == true
 
     /** The account to register with; null when the line is switched off or incomplete. */
     fun sipAccount(): SipAccount? {
@@ -213,11 +220,11 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
 /**
  * A backup's settings as they can be stored on this phone: a recordings folder chosen with
  * the folder picker can't be reached any more (Android's access to it stays with the phone
- * and the install that got it), so recordings go to Downloads until one is chosen again.
+ * and the install that got it), so recordings stay in the app until one is chosen again.
  */
 internal fun restorable(settings: Map<String, Any>): Map<String, Any> =
     settings.mapValues { (name, value) ->
-        if (name == Keys.recordingFolder.name && value is String && value.startsWith("content:")) "" else value
+        if (name == Keys.recordingFolder.name && value is String && value.startsWith("content:")) RECORDINGS_IN_APP else value
     }
 
 @Suppress("UNCHECKED_CAST")
@@ -301,7 +308,8 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     cameraLed = this[Keys.cameraLed] ?: true,
     recordCalls = this[Keys.recordCalls] ?: false,
     recordVideo = this[Keys.recordVideo] ?: false,
-    recordingFolder = this[Keys.recordingFolder].orEmpty(),
+    // Never set: in the app. Installs from before this default keep "" (Downloads) as saved.
+    recordingFolder = this[Keys.recordingFolder] ?: RECORDINGS_IN_APP,
     recordingDays = this[Keys.recordingDays] ?: KEEP_FOREVER,
     recordingMaxMb = this[Keys.recordingMaxMb] ?: 0,
     historyDays = this[Keys.historyDays] ?: DEFAULT_HISTORY_DAYS,

@@ -73,6 +73,7 @@
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_license">Free software under the GPL-3.0 licence.</string>
     <string name="about_source">Source code</string>
+    <string name="about_privacy">Privacy policy</string>
     <string name="remote_logs">Send logs to my server</string>
     <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
     <string name="log_server">Log server (IP or IP:port)</string>
@@ -117,6 +118,7 @@
     <string name="ha_server">Home Assistant address</string>
     <string name="ha_server_invalid">Not a valid address. Examples: 192.168.1.30, homeassistant.local:8123, https://ha.example.com</string>
     <string name="ha_token">Long-lived access token</string>
+    <string name="ha_token_in_clear">This address is plain HTTP: the token travels unencrypted. Fine on your home network or a VPN; use https:// if Home Assistant is reached any other way.</string>
     <string name="door_open">Door open</string>
     <string name="door_closed">Door closed</string>
     <string name="door_unknown">Door: unknown</string>
@@ -142,7 +144,7 @@
     </plurals>
     <string name="record_calls">Record audio</string>
     <string name="record_calls_help">Your voice and the doorbell\'s, kept with the call in Calls.</string>
-    <string name="record_calls_notice">Each answered call will be recorded: the visitor\'s voice and yours, and the picture if the video is on. In some countries recording a conversation needs the other person\'s consent or a notice. The recordings stay on this phone: in Download/DoorBellus, unless you choose to keep them in the app or in another folder.</string>
+    <string name="record_calls_notice">Each answered call will be recorded: the visitor\'s voice and yours, and the picture if the video is on. In some countries recording a conversation needs the other person\'s consent or a notice. The recordings stay on this phone, where you choose: in the app (the default), in Download/DoorBellus or in another folder.</string>
     <string name="record_calls_turn_on">Turn on</string>
     <string name="share_recording">Share recording</string>
     <string name="play_recording">Play recording</string>

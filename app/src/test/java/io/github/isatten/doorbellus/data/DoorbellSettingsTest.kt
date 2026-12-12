@@ -191,14 +191,28 @@ class DoorbellSettingsTest {
         val backup = runBlocking { settings.export() }
         save(full.copy(doorbells = listOf(gate), sipUser = "other"))
         runBlocking { settings.import(backup) }
-        assertEquals(full.copy(recordingFolder = ""), load()) // see the next test
+        assertEquals(full.copy(recordingFolder = RECORDINGS_IN_APP), load()) // see the next test
         assertFalse(storedKeys().any { it.startsWith("doorbell.gate.") })
     }
 
-    @Test fun `a chosen recordings folder is not restored, recordings go to Downloads`() {
+    @Test fun `a chosen recordings folder is not restored, recordings stay in the app`() {
         save(full) // with a folder picked on the old phone
         runBlocking { settings.import(settings.export()) }
+        assertEquals(RECORDINGS_IN_APP, load().recordingFolder)
+    }
+
+    @Test fun `recordings stay in the app until the user chooses, Downloads kept once chosen`() {
+        assertEquals(RECORDINGS_IN_APP, load().recordingFolder)
+        save(full.copy(recordingFolder = ""))
         assertEquals("", load().recordingFolder)
+    }
+
+    @Test fun `warns when the Home Assistant token would go over plain HTTP`() {
+        assertTrue(DoorbellConfig(haServer = "192.168.1.30", haToken = "t").isHaTokenInClear)
+        assertTrue(DoorbellConfig(haServer = "http://ha.lan:8123", haToken = "t").isHaTokenInClear)
+        assertFalse(DoorbellConfig(haServer = "https://ha.example.com", haToken = "t").isHaTokenInClear)
+        assertFalse(DoorbellConfig(haServer = "192.168.1.30").isHaTokenInClear) // no token, nothing sent
+        assertFalse(DoorbellConfig(haServer = "not an address", haToken = "t").isHaTokenInClear)
     }
 
     @Test fun `several doorbells keep their order`() {
