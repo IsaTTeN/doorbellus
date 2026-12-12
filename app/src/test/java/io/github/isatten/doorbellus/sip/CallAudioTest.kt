@@ -21,6 +21,16 @@ class CallAudioTest {
         assertFalse(audio.muted)
     }
 
+    @Test fun `the microphone is off when muted here or by the system`() {
+        assertFalse(CallAudio().microphoneOff)
+        assertTrue(CallAudio(muted = true).microphoneOff)
+        assertTrue(CallAudio(systemMuted = true).microphoneOff)
+        // The system's unmute leaves our own mute in place.
+        assertTrue(CallAudio(muted = true, systemMuted = true).copy(systemMuted = false).microphoneOff)
+    }
+
+    @Test fun `each call starts unmuted by the system too`() = assertFalse(CallAudio(callId = 7).systemMuted)
+
     @Test fun `loudspeaker on uses the loudspeaker even with headphones`() =
         assertEquals(SPEAKER, chooseOutput(speaker = true, phone + WIRED_HEADSET + BLUETOOTH))
 

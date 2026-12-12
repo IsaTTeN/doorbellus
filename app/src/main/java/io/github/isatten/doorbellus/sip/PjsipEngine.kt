@@ -75,7 +75,8 @@ class PjsipEngine(context: Context) : SipEngine {
     private val _callAudio = MutableStateFlow(CallAudio())
     override val callAudio: StateFlow<CallAudio> = _callAudio.asStateFlow()
 
-    private val audio = AudioRoute(context) { out -> _callAudio.update { it.copy(personal = out) } }
+    // Its routing runs on the pjsip thread too, device changes included: never mid-teardown.
+    private val audio = AudioRoute(context, run = ::post) { out -> _callAudio.update { it.copy(personal = out) } }
     private val awake = CallLocks(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
@@ -166,11 +167,27 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     override fun setMicrophoneMuted(callId: Long, muted: Boolean) = post {
-        if (!isAnswered(callId) || _callAudio.value.muted == muted) return@post
-        Log.i(TAG, if (muted) "Microphone muted" else "Microphone on")
-        _callAudio.update { it.copy(muted = muted) }
-        setMicrophoneLevel(muted)
-        if (!muted) runCatching { audio.clearSystemMute() }.onFailure { Log.w(TAG, "Could not clear the system mute", it) }
+        if (!isAnswered(callId)) return@post
+        val now = _callAudio.value
+        if (!muted && now.systemMuted) {
+            // Turned back on here while the system had it muted: undo the system's mute (the
+            // phone-wide one Telecom set), or our button would say on while nothing is sent.
+            runCatching { audio.clearSystemMute() }.onFailure { Log.w(TAG, "Could not clear the system mute", it) }
+        }
+        if (now.muted == muted) return@post
+        changeMicrophone(now.copy(muted = muted))
+    }
+
+    override fun setSystemMuted(callId: Long, muted: Boolean) = post {
+        if (!isAnswered(callId) || _callAudio.value.systemMuted == muted) return@post
+        changeMicrophone(_callAudio.value.copy(systemMuted = muted))
+    }
+
+    /** Applies [next]'s microphone to PJSIP and shows it only once applied: never "muted" while sending. */
+    private fun changeMicrophone(next: CallAudio) {
+        if (!setMicrophoneLevel(next.microphoneOff)) return
+        Log.i(TAG, "Microphone ${if (next.microphoneOff) "off" else "on"} (ours: ${next.muted}, system: ${next.systemMuted})")
+        _callAudio.update { it.copy(muted = next.muted, systemMuted = next.systemMuted) }
     }
 
     /** Call [callId] is the current one and was answered here. */
@@ -182,10 +199,11 @@ class PjsipEngine(context: Context) : SipEngine {
      * the door station's audio keeps flowing to both. Not the system-wide
      * AudioManager.setMicrophoneMute(), which would reach other apps too.
      */
-    private fun setMicrophoneLevel(muted: Boolean) {
-        val ep = endpoint ?: return
-        runCatching { ep.audDevManager().captureDevMedia.adjustTxLevel(if (muted) 0f else 1f) }
+    private fun setMicrophoneLevel(muted: Boolean): Boolean {
+        val ep = endpoint ?: return false
+        return runCatching { ep.audDevManager().captureDevMedia.adjustTxLevel(if (muted) 0f else 1f) }
             .onFailure { Log.e(TAG, "Could not set the microphone level", it) }
+            .isSuccess
     }
 
     override fun setVideoSurface(surface: Surface?, onDetached: () -> Unit) = post {
@@ -477,7 +495,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     ) {
                         val callAudio = getAudioMedia(i)
                         devices.captureDevMedia.startTransmit(callAudio)
-                        setMicrophoneLevel(_callAudio.value.muted) // also after a re-INVITE
+                        setMicrophoneLevel(_callAudio.value.microphoneOff) // also after a re-INVITE
                         callAudio.startTransmit(devices.playbackDevMedia)
                         startRecording(callAudio, devices.captureDevMedia)
                     }

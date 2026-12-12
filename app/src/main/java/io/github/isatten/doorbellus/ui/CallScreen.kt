@@ -85,6 +85,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import io.github.isatten.doorbellus.sip.AudioOutput
 import io.github.isatten.doorbellus.sip.CallAudio
+import io.github.isatten.doorbellus.sip.microphoneOff
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -407,8 +408,8 @@ private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute
             label = stringResource(R.string.mute),
             description = stringResource(R.string.mute_microphone),
             offState = null,
-            icon = if (audio.muted) R.drawable.ic_mic_off else R.drawable.ic_mic,
-            checked = audio.muted,
+            icon = if (audio.microphoneOff) R.drawable.ic_mic_off else R.drawable.ic_mic,
+            checked = audio.microphoneOff,
             checkedColor = Red,
             checkedContent = Color.White,
             onChange = onMute,
@@ -451,6 +452,7 @@ private fun ToggleButton(
             maxLines = 1,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier
+                .clearAndSetSemantics {} // the button says it already: one TalkBack stop
                 .padding(top = 4.dp)
                 .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
                 .padding(horizontal = 8.dp, vertical = 2.dp),

@@ -14,11 +14,16 @@ data class CallAudio(
     /** The answered call these controls belong to; 0 before the first one. */
     val callId: Long = 0,
     val speaker: Boolean = true,
-    /** Our voice is not sent to the door station (nor recorded); its audio and video go on. */
+    /** Muted on our screen: our voice is not sent to the door station (nor recorded); its audio and video go on. */
     val muted: Boolean = false,
+    /** Muted by the system (a headset button, a watch, the system's call UI, through Telecom). */
+    val systemMuted: Boolean = false,
     /** Where the audio goes with the loudspeaker off: headphones if connected, else the earpiece. */
     val personal: AudioOutput = AudioOutput.EARPIECE,
 )
+
+/** Our voice is kept out, by our own mute or the system's: what the mute button shows. */
+val CallAudio.microphoneOff: Boolean get() = muted || systemMuted
 
 /** With the loudspeaker off: headphones first (wired, then Bluetooth), then the earpiece. */
 private val PERSONAL_ORDER = listOf(AudioOutput.WIRED_HEADSET, AudioOutput.BLUETOOTH, AudioOutput.EARPIECE)

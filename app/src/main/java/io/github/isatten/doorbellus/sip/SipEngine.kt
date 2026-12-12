@@ -69,6 +69,13 @@ interface SipEngine {
      */
     fun setMicrophoneMuted(callId: Long, muted: Boolean)
 
+    /**
+     * The system muted (or unmuted) the microphone in answered call [callId]: a headset button,
+     * a watch, the system's call UI (Telecom). Kept apart from our own mute: either one keeps
+     * our voice out, and the system's unmute never undoes a mute made on our screen.
+     */
+    fun setSystemMuted(callId: Long, muted: Boolean)
+
     /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
     fun acknowledgeEnded(callId: Long)
 

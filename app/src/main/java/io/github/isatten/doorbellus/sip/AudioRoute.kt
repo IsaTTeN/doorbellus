@@ -16,12 +16,18 @@ import android.os.Looper
  *
  * Telecom gets the same choice (TelecomCalls), so the system's call UI agrees with ours.
  */
-class AudioRoute(context: Context, private val onPersonalOutput: (AudioOutput) -> Unit = {}) {
+class AudioRoute(
+    context: Context,
+    /** Runs routing work on the thread that also calls [begin], [setSpeaker] and [end]. */
+    private val run: (() -> Unit) -> Unit,
+    private val onPersonalOutput: (AudioOutput) -> Unit = {},
+) {
     private val am = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
 
-    @Volatile private var speaker = true
-    @Volatile private var active = false
+    // Only touched on [run]'s thread.
+    private var speaker = true
+    private var active = false
 
     private val deviceWatch = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = devicesChanged()
@@ -62,9 +68,8 @@ class AudioRoute(context: Context, private val onPersonalOutput: (AudioOutput) -
         am.mode = AudioManager.MODE_NORMAL
     }
 
-    private fun devicesChanged() {
-        if (active) apply()
-    }
+    /** Called on the main thread: queued, so it can never run between [end]'s steps. */
+    private fun devicesChanged() = run { if (active) apply() }
 
     private fun apply() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -74,13 +79,12 @@ class AudioRoute(context: Context, private val onPersonalOutput: (AudioOutput) -
             devices.firstOrNull { audioOutputOf(it.type) == target }?.let { am.setCommunicationDevice(it) }
             onPersonalOutput(personalOutput(outputs))
         } else {
-            // Android 11 and older: wired headphones take the call audio by themselves; no
-            // Bluetooth here (Telecom routes it, when it has the call).
+            // Android 11 and older: with the loudspeaker off, wired headphones take the call
+            // audio by themselves and Telecom routes to a Bluetooth headset.
             @Suppress("DEPRECATION")
             am.isSpeakerphoneOn = speaker
-            val wired = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                .any { audioOutputOf(it.type) == AudioOutput.WIRED_HEADSET }
-            onPersonalOutput(if (wired) AudioOutput.WIRED_HEADSET else AudioOutput.EARPIECE)
+            val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapNotNull { audioOutputOf(it.type) }
+            onPersonalOutput(personalOutput(outputs))
         }
     }
 }

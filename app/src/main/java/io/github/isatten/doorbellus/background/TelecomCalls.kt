@@ -96,9 +96,9 @@ internal class TelecomCalls(
                 },
             ) {
                 Log.i(TAG, "Telecom: call added ($from)")
-                val audio = followAudio(id)
                 launch {
                     var last: CallState = live
+                    var audio: Job? = null
                     engine.call
                         .transformWhile { emit(it); it.callId == id && it.isLive }
                         .collect {
@@ -107,8 +107,10 @@ internal class TelecomCalls(
                                 answeredBySystem = true // tell Telecom only once
                                 log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
                             }
+                            // Once Telecom has it answered: endpoint requests before that may be refused.
+                            if (it is CallState.Active && it.id == id && audio == null) audio = followAudio(id)
                         }
-                    audio.cancel()
+                    audio?.cancel()
                     // How it ended, if we saw its end (a newer call may have replaced it).
                     val cause = if (last.callId == id) telecomDisconnectCause(last) else DisconnectCause.LOCAL
                     log("disconnect", disconnect(DisconnectCause(cause)))
@@ -123,28 +125,29 @@ internal class TelecomCalls(
 
     /**
      * The call screen's loudspeaker button (#91), told to Telecom too, so the system's call
-     * UI, watches and cars show the same output. Our button decides: an endpoint change
-     * Telecom makes by itself (it moves things around when a call is answered) is not copied
-     * back. Asked again when the endpoints change, so headphones connected with the
-     * loudspeaker off take the audio. A mute from the system (a headset button, a watch, the
-     * system's call UI) is followed, so our button shows it.
+     * UI, watches and cars show the same output. Our button decides: whenever Telecom's
+     * endpoint differs from it (Telecom moves the audio when a call is answered, a refused
+     * request, headphones connected), it is asked again; a request that fails waits for the
+     * next change, so this never loops. A mute from the system (a headset button, a watch,
+     * the system's call UI) is passed on as the system's, apart from our own mute.
      */
     private fun CallControlScope.followAudio(id: Long): Job = launch {
         val answered = engine.callAudio.filter { it.callId == id }
         launch {
-            combine(answered.map { it.speaker }.distinctUntilChanged(), availableEndpoints) { speaker, endpoints ->
+            combine(
+                answered.map { it.speaker }.distinctUntilChanged(),
+                availableEndpoints,
+                currentCallEndpoint,
+            ) { speaker, endpoints, current ->
                 val target = chooseOutput(speaker, endpoints.mapNotNull { endpointOutputOf(it.type) })
                 endpoints.firstOrNull { endpointOutputOf(it.type) == target }
+                    ?.takeIf { endpointOutputOf(current.type) != target }
             }
                 .filterNotNull()
-                .distinctUntilChanged()
                 .collect { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
         }
         launch {
-            // Applied from the answer on: before it there is no microphone to mute.
-            combine(isMuted, answered.map { true }.distinctUntilChanged()) { muted, _ -> muted }
-                .distinctUntilChanged()
-                .collect { engine.setMicrophoneMuted(id, it) }
+            isMuted.distinctUntilChanged().collect { engine.setSystemMuted(id, it) }
         }
     }
 
