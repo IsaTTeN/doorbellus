@@ -71,8 +71,8 @@ import io.github.isatten.doorbellus.history.RECORDING_SPACE_CHOICES_MB
 fun SettingsScreen(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
-    /** What the recordings take now; the chosen folder's name (null: none, or unreadable). */
-    recordingsBytes: Long,
+    /** What the recordings take now, those counted towards the limit and the kept calls'; the chosen folder's name (null: none, or unreadable). */
+    recordingsBytes: Pair<Long, Long>,
     folderName: String?,
     onPickFolder: () -> Unit,
     onEditDoorbell: (id: String) -> Unit,
@@ -339,7 +339,7 @@ internal fun SwitchRow(
 @Composable
 private fun RecordingSettings(
     c: DoorbellConfig,
-    recordingsBytes: Long,
+    recordingsBytes: Pair<Long, Long>,
     folderName: String?,
     onPickFolder: () -> Unit,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
@@ -412,7 +412,15 @@ private fun RecordingSettings(
             else -> "$mb MB"
         }
     }
-    Help(stringResource(R.string.recording_space_help, Formatter.formatShortFileSize(LocalContext.current, recordingsBytes)))
+    val context = LocalContext.current
+    val (counted, kept) = recordingsBytes
+    Help(
+        if (kept > 0) {
+            stringResource(R.string.recording_space_help_kept, Formatter.formatShortFileSize(context, counted), Formatter.formatShortFileSize(context, kept))
+        } else {
+            stringResource(R.string.recording_space_help, Formatter.formatShortFileSize(context, counted))
+        },
+    )
 }
 
 /** One choice among [choices], as a row of chips that scrolls sideways if needed. */

@@ -86,6 +86,8 @@ fun decryptBackup(file: ByteArray, password: CharArray): BackupContent {
     val plain = try {
         if (outer.getString("kdf") != KDF) throw BackupException(BackupException.Reason.TOO_NEW)
         val iterations = outer.getInt("iterations")
+        // A changed file could ask for so many rounds that the phone works on it for hours.
+        if (iterations !in 1..BACKUP_ITERATIONS_MAX) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
         val salt = unb64(outer.getString("salt"))
         val iv = unb64(outer.getString("iv"))
         val data = unb64(outer.getString("data"))
@@ -175,3 +177,9 @@ private val AAD = "DoorBellus backup 1".toByteArray(Charsets.UTF_8)
 
 /** Slow on purpose: about a second on a phone, to make guessing the password costly. */
 const val BACKUP_ITERATIONS = 310_000
+
+/** The most rounds a backup may ask for: room for stronger ones, never minutes of work. */
+internal const val BACKUP_ITERATIONS_MAX = 5_000_000
+
+/** The largest backup file read: the settings and a few home photos take far less. */
+const val BACKUP_MAX_BYTES = 32L * 1024 * 1024

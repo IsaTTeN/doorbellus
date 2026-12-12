@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.pjsip.pjsua2.Account
 import org.pjsip.pjsua2.AccountConfig
 import org.pjsip.pjsua2.AudioMedia
@@ -27,6 +28,7 @@ import org.pjsip.pjsua2.LogEntry
 import org.pjsip.pjsua2.LogWriter
 import org.pjsip.pjsua2.OnCallMediaEventParam
 import org.pjsip.pjsua2.OnCallMediaStateParam
+import org.pjsip.pjsua2.OnCallSdpCreatedParam
 import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
@@ -71,7 +73,11 @@ class PjsipEngine(context: Context) : SipEngine {
     private val _recording = MutableStateFlow<ActiveRecording?>(null)
     override val recording: StateFlow<ActiveRecording?> = _recording.asStateFlow()
 
-    private val audio = AudioRoute(context)
+    private val _callAudio = MutableStateFlow(CallAudio())
+    override val callAudio: StateFlow<CallAudio> = _callAudio.asStateFlow()
+
+    // Its routing runs on the pjsip thread too, device changes included: never mid-teardown.
+    private val audio = AudioRoute(context, run = ::post) { out -> _callAudio.update { it.copy(personal = out) } }
     private val awake = CallLocks(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
@@ -86,6 +92,7 @@ class PjsipEngine(context: Context) : SipEngine {
     // notification left over from a killed process must not match a new call.
     private var lastCallId = System.currentTimeMillis()
     private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
+    private var videoWindowId: Int? = null // its PJSIP id (VideoWindow does not tell)
     private var surface: Surface? = null // where the UI wants it drawn
     private var fillerDevice = -1 // colour bars we send so the server learns our video address
 
@@ -119,6 +126,9 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun answer(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
+        // Each call starts on the loudspeaker, with the microphone on (#91).
+        _callAudio.value = CallAudio(callId)
+        setMicrophoneLevel(muted = false)
         audio.begin()
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
@@ -151,6 +161,53 @@ class PjsipEngine(context: Context) : SipEngine {
         }
     }
 
+    override fun setSpeaker(callId: Long, on: Boolean) = post {
+        if (!isAnswered(callId) || _callAudio.value.speaker == on) return@post
+        Log.i(TAG, if (on) "Loudspeaker on" else "Loudspeaker off")
+        _callAudio.update { it.copy(speaker = on) }
+        audio.setSpeaker(on)
+    }
+
+    override fun setMicrophoneMuted(callId: Long, muted: Boolean) = post {
+        if (!isAnswered(callId)) return@post
+        val now = _callAudio.value
+        if (!muted && now.systemMuted) {
+            // Turned back on here while the system had it muted: undo the system's mute (the
+            // phone-wide one Telecom set), or our button would say on while nothing is sent.
+            runCatching { audio.clearSystemMute() }.onFailure { Log.w(TAG, "Could not clear the system mute", it) }
+        }
+        if (now.muted == muted) return@post
+        changeMicrophone(now.copy(muted = muted))
+    }
+
+    override fun setSystemMuted(callId: Long, muted: Boolean) = post {
+        if (!isAnswered(callId) || _callAudio.value.systemMuted == muted) return@post
+        changeMicrophone(_callAudio.value.copy(systemMuted = muted))
+    }
+
+    /** Applies [next]'s microphone to PJSIP and shows it only once applied: never "muted" while sending. */
+    private fun changeMicrophone(next: CallAudio) {
+        if (!setMicrophoneLevel(next.microphoneOff)) return
+        Log.i(TAG, "Microphone ${if (next.microphoneOff) "off" else "on"} (ours: ${next.muted}, system: ${next.systemMuted})")
+        _callAudio.update { it.copy(muted = next.muted, systemMuted = next.systemMuted) }
+    }
+
+    /** Call [callId] is the current one and was answered here. */
+    private fun isAnswered(callId: Long): Boolean = current?.id == callId && _callAudio.value.callId == callId
+
+    /**
+     * Mutes our side inside PJSIP (#91), not the phone's microphone: the capture port's level
+     * on the conference bridge, so neither the call nor the recording gets our voice while
+     * the door station's audio keeps flowing to both. Not the system-wide
+     * AudioManager.setMicrophoneMute(), which would reach other apps too.
+     */
+    private fun setMicrophoneLevel(muted: Boolean): Boolean {
+        val ep = endpoint ?: return false
+        return runCatching { ep.audDevManager().captureDevMedia.adjustTxLevel(if (muted) 0f else 1f) }
+            .onFailure { Log.e(TAG, "Could not set the microphone level", it) }
+            .isSuccess
+    }
+
     override fun setVideoSurface(surface: Surface?, onDetached: () -> Unit) = post {
         val old = this.surface
         this.surface = surface
@@ -165,6 +222,7 @@ class PjsipEngine(context: Context) : SipEngine {
 
     override fun videoRendered() = post {
         if (_videoSize.value != null) return@post
+        current?.dropGoneVideoWindow()
         val size = videoWindow?.info?.size
         val w = size?.w?.toInt() ?: 0
         val h = size?.h?.toInt() ?: 0
@@ -319,6 +377,7 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     private fun setWindow(target: Surface?) {
+        current?.dropGoneVideoWindow() // never hand a surface to a destroyed window (#90)
         val window = videoWindow ?: return
         window.setWindow(VideoWindowHandle().apply { handle.setWindow(target) })
     }
@@ -329,6 +388,7 @@ class PjsipEngine(context: Context) : SipEngine {
      */
     private fun endVideo() {
         videoWindow = null
+        videoWindowId = null
         _videoSize.value = null
     }
 
@@ -407,6 +467,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     // Each step on its own: a failing one must not skip the rest.
                     runCatching { stopRecording() }.onFailure { Log.e(TAG, "Recording teardown failed", it) }
                     runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
+                    setMicrophoneLevel(muted = false) // never leave the next call muted
                     runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
                     awake.release()
                     _call.value = CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
@@ -439,7 +500,9 @@ class PjsipEngine(context: Context) : SipEngine {
                     ) {
                         val callAudio = getAudioMedia(i)
                         devices.captureDevMedia.startTransmit(callAudio)
+                        setMicrophoneLevel(_callAudio.value.microphoneOff) // also after a re-INVITE
                         callAudio.startTransmit(devices.playbackDevMedia)
+                        // Each time: renewed media (#90) brings a new call audio port.
                         startRecording(callAudio, devices.captureDevMedia)
                     }
                 }
@@ -451,16 +514,26 @@ class PjsipEngine(context: Context) : SipEngine {
 
         /**
          * Records both voices (#49): the door's (the call's audio) and ours (the microphone),
-         * which PJSIP's conference bridge mixes into one WAV. Once per call, only if recording
-         * is on; a failure only logs, the call goes on.
+         * which PJSIP's conference bridge mixes into one WAV. One recorder per call, only if
+         * recording is on; a failure only logs, the call goes on. When PJSIP renews the call's
+         * media (network change, #90) the call audio is a new port: connect it to the same
+         * recorder (connecting a pair twice only logs "already exists").
          */
         private fun startRecording(callAudio: AudioMedia, microphone: AudioMedia) {
+            recorder?.let { rec ->
+                try {
+                    callAudio.startTransmit(rec)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Could not keep recording the door", e)
+                }
+                return
+            }
             val dir = recordingDir ?: return
-            if (recorder != null) return
+            var rec: AudioMediaRecorder? = null
             try {
                 dir.mkdirs()
                 val file = File(dir, "$id.wav")
-                val rec = AudioMediaRecorder().apply { createRecorder(file.path) }
+                rec = AudioMediaRecorder().apply { createRecorder(file.path) }
                 callAudio.startTransmit(rec)
                 microphone.startTransmit(rec)
                 recorder = rec
@@ -469,6 +542,9 @@ class PjsipEngine(context: Context) : SipEngine {
                 Log.i(TAG, "Recording the call")
             } catch (e: Exception) {
                 Log.e(TAG, "Could not start recording", e)
+                // Free it here, on the pjsip thread: left to the GC, its finalizer would
+                // delete it from a thread PJSIP does not know.
+                if (recorder == null) runCatching { rec?.delete() }
             }
         }
 
@@ -487,11 +563,45 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         /**
-         * Hooks the incoming SIP video to the screen once (also called from video events,
-         * in case the media-state callback missed it).
+         * Hooks the incoming SIP video to the screen, once per video window (also called from
+         * video events, in case the media-state callback missed it). After a network change
+         * PJSIP renews the media with a new window (#90): hook that one too.
          */
         fun startVideo() {
-            if (videoWindow != null || current !== this) return
+            if (current !== this) return
+            dropGoneVideoWindow()
+            if (videoWindow != null) return
+            val windowId = incomingWindowId() ?: return
+            // A picture was already shown: this is renewed media, not the first window.
+            val renewed = _videoSize.value != null
+            Log.i(TAG, "SIP video stream active (window $windowId${if (renewed) ", renewed media" else ""})")
+            videoWindow = VideoWindow(windowId)
+            videoWindowId = windowId
+            try {
+                attachVideo()
+            } catch (e: Exception) {
+                // Not hooked: let the next media callback try again.
+                videoWindow = null
+                videoWindowId = null
+                throw e
+            }
+            // Like Wadophone: ask for a key frame right away instead of waiting for the
+            // next scheduled one, and again while there is still no picture. Renewed media
+            // keeps the last picture's size, so then ask again regardless.
+            requestKeyFrame()
+            for (sec in 1L..2L) {
+                delayer.schedule({
+                    post {
+                        if (current === this && videoWindowId == windowId && (renewed || _videoSize.value == null)) {
+                            requestKeyFrame()
+                        }
+                    }
+                }, sec, TimeUnit.SECONDS)
+            }
+        }
+
+        /** PJSIP's id of the call's active incoming video window, if any. */
+        private fun incomingWindowId(): Int? {
             val ci = info // keep alive while its media vector is read (see onCallMediaState)
             // Read the id while ci is alive: vector items may point into its memory.
             val windowId = ci.media.firstOrNull {
@@ -500,16 +610,31 @@ class PjsipEngine(context: Context) : SipEngine {
                     it.videoIncomingWindowId >= 0
             }?.videoIncomingWindowId
             Reference.reachabilityFence(ci)
-            if (windowId == null) return
-            Log.i(TAG, "SIP video stream active (window $windowId)")
-            videoWindow = VideoWindow(windowId)
-            attachVideo()
-            // Like Wadophone: ask for a key frame right away instead of waiting for the
-            // next scheduled one, and again while there is still no picture.
-            requestKeyFrame()
-            for (sec in 1L..2L) {
-                delayer.schedule({ post { if (current === this && _videoSize.value == null) requestKeyFrame() } },
-                    sec, TimeUnit.SECONDS)
+            return windowId
+        }
+
+        /**
+         * Forgets our video window, without touching it, once it is no longer the call's:
+         * PJSIP destroyed it with the old media (see [endVideo] for why touching it aborts).
+         */
+        fun dropGoneVideoWindow() {
+            if (current !== this || !videoWindowGone(videoWindowId, incomingWindowId())) return
+            Log.i(TAG, "SIP video window $videoWindowId gone with the old media: dropped")
+            videoWindow = null
+            videoWindowId = null
+        }
+
+        /**
+         * Our SDP offer or answer is ready. On a network change PJSIP's re-INVITE
+         * (REINIT_MEDIA) has just destroyed the call's streams and video window, and the new
+         * window may get the same id: drop the old one now, before any queued job touches it.
+         */
+        override fun onCallSdpCreated(prm: OnCallSdpCreatedParam) {
+            if (current !== this) return
+            try {
+                dropGoneVideoWindow()
+            } catch (e: Exception) {
+                Log.e(TAG, "Checking the SIP video window failed", e)
             }
         }
 
@@ -531,27 +656,37 @@ class PjsipEngine(context: Context) : SipEngine {
             }
         }
 
+        /**
+         * PJSIP may call this from its media event thread, not the pjsip one (mainThreadOnly
+         * is off): copy what the event says while [prm] is valid, then act on the pjsip
+         * thread, where the call, its video window and [current] may be touched.
+         */
         override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
-            if (current !== this) return
-            try {
-                startVideo()
-            } catch (e: Exception) {
-                Log.e(TAG, "Starting SIP video failed", e)
-            }
             val ev = prm.ev
-            when (ev.type) {
-                // The decoder found the picture size: the first frame is decoded.
-                pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
-                    val fmt = ev.data.fmtChanged
-                    Log.i(TAG, "SIP video ${fmt.newWidth}x${fmt.newHeight}")
-                    // Only a size change once the picture is shown: the hand-over waits for
-                    // a picture actually drawn (videoRendered).
-                    if (_videoSize.value != null && fmt.newWidth > 0 && fmt.newHeight > 0) {
-                        _videoSize.value = VideoSize(fmt.newWidth.toInt(), fmt.newHeight.toInt())
-                    }
+            val type = ev.type
+            val fmt = if (type == pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED) ev.data.fmtChanged else null
+            val width = fmt?.newWidth?.toInt() ?: 0
+            val height = fmt?.newHeight?.toInt() ?: 0
+            post {
+                if (current !== this) return@post
+                try {
+                    startVideo()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Starting SIP video failed", e)
                 }
-                // PJSIP asks the door station for a key frame itself (SIP INFO / RTCP PLI).
-                pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING -> Log.i(TAG, "SIP video: waiting for a key frame")
+                when (type) {
+                    // The decoder found the picture size: the first frame is decoded.
+                    pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
+                        Log.i(TAG, "SIP video ${width}x$height")
+                        // Only a size change once the picture is shown: the hand-over waits for
+                        // a picture actually drawn (videoRendered).
+                        if (_videoSize.value != null && width > 0 && height > 0) {
+                            _videoSize.value = VideoSize(width, height)
+                        }
+                    }
+                    // PJSIP asks the door station for a key frame itself (SIP INFO / RTCP PLI).
+                    pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING -> Log.i(TAG, "SIP video: waiting for a key frame")
+                }
             }
         }
     }

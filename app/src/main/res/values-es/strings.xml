@@ -46,6 +46,7 @@
     <string name="service_ready">Esperando al portero</string>
     <string name="ringing">Llama %1$s</string>
     <string name="in_call">En llamada con %1$s</string>
+    <string name="call_no_microphone">Sin permiso de micrófono: verás y oirás la puerta, pero nadie te oirá. Permite el micrófono en los ajustes de la app.</string>
     <string name="answer">Contestar</string>
     <string name="decline">Rechazar</string>
     <string name="view_call">Ver</string>
@@ -53,6 +54,13 @@
     <string name="open_door">Abrir puerta</string>
     <string name="hold_to_open">Mantén pulsado para abrir la puerta</string>
     <string name="door_opened">Puerta abierta</string>
+    <string name="speaker">Altavoz</string>
+    <string name="output_earpiece">Teléfono</string>
+    <string name="output_headphones">Auriculares</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="speaker_off_state">Desactivado, sonido en %1$s</string>
+    <string name="mute">Silenciar</string>
+    <string name="mute_microphone">Silenciar micrófono</string>
     <string name="answered_elsewhere">Contestado en otro teléfono</string>
     <string name="missed">Llamada perdida</string>
     <string name="call_ended">Llamada terminada</string>
@@ -91,10 +99,12 @@
     <plurals name="reg_ok">
         <item quantity="one">Listo: el portero sonará aquí</item>
         <item quantity="other">Listo: los porteros sonarán aquí</item>
+        <item quantity="many">Listo: los porteros sonarán aquí</item>
     </plurals>
     <plurals name="background_ok">
         <item quantity="one">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</item>
         <item quantity="other">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
+        <item quantity="many">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
     </plurals>
     <string name="section_indoor_camera">Cámara interior (RTSP)</string>
     <string name="indoor_camera_help">Opcional: una cámara dentro, que mira a la misma puerta. Al contestar la llamada se ve debajo del vídeo del portero, también en «Ver en directo». Ejemplo: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// y el usuario y la contraseña de abajo se añaden solos.</string>
@@ -128,10 +138,11 @@
     <string name="history_days">Guardar las llamadas</string>
     <string name="history_forever">Siempre</string>
     <string name="snapshot_address">Dirección de la foto (opcional)</string>
-    <string name="snapshot_address_help">Para la foto del historial de llamadas: una dirección HTTP que devuelva un JPEG, con {user}, {pass} y {host} como arriba. Ejemplo: http://{host}/snapshot.jpg. Vacío: sin foto.</string>
+    <string name="snapshot_address_help">Para la tarjeta de la pantalla de inicio y la foto del historial de llamadas: una dirección HTTP que devuelva un JPEG, con {user}, {pass} y {host} como arriba. Ejemplo: http://{host}/snapshot.jpg. Vacío: sin foto.</string>
     <plurals name="history_n_days">
         <item quantity="one">%d día</item>
         <item quantity="other">%d días</item>
+        <item quantity="many">%d días</item>
     </plurals>
     <string name="record_calls">Grabar audio</string>
     <string name="record_calls_help">Tu voz y la del portero, guardadas con la llamada en Llamadas.</string>
@@ -155,15 +166,15 @@
     <string name="recording_missing">Esta grabación ya no está en su carpeta.</string>
     <string name="recording_days">Borrar las grabaciones de más de</string>
     <string name="recording_days_never">Nunca</string>
-    <string name="recording_days_help">Al borrar una llamada del historial también se borra su grabación.</string>
+    <string name="recording_days_help">Al borrar una llamada del historial también se borra su grabación. Las llamadas conservadas no se borran nunca.</string>
     <string name="recording_space">Espacio máximo</string>
     <string name="recording_space_unlimited">Sin límite</string>
-    <string name="recording_space_help">Al pasarse, se borran las grabaciones más antiguas. Ahora ocupan %1$s.</string>
+    <string name="recording_space_help">Al pasarse, se borran las grabaciones más antiguas; las de llamadas conservadas no cuentan. Ahora ocupan %1$s.</string>
     <string name="no_player">Ninguna app puede reproducir esta grabación.</string>
     <string name="section_home_picture">En la pantalla de inicio</string>
     <string name="home_picture_camera">Foto de la cámara</string>
     <string name="home_picture_photo">Foto propia</string>
-    <string name="home_picture_camera_help">Una foto de la cámara, que se vuelve a tomar cada 5 minutos mientras la app está abierta. En negro si no se llega a la cámara.</string>
+    <string name="home_picture_camera_help">Una foto de la cámara, que se vuelve a tomar cada minuto mientras la pantalla de inicio está abierta. En negro si no se llega a la cámara.</string>
     <string name="home_picture_photo_help">Una foto que eliges tú: la pantalla de inicio nunca muestra el exterior.</string>
     <string name="choose_photo">Elegir foto</string>
     <string name="change_photo">Cambiar foto</string>
@@ -206,4 +217,15 @@
     <string name="language_system">El del móvil</string>
     <string name="language_help">El idioma de la app. «El del móvil»: el mismo que el teléfono.</string>
     <string name="about_contact">Contacto: %1$s</string>
+    <string name="keep">Conservar</string>
+    <string name="kept">Conservada</string>
+    <string name="keep_help">Las llamadas conservadas se quedan con su foto y su grabación: no las borra ninguna limpieza, ni «Borrar todo».</string>
+    <string name="kept_help">Ninguna limpieza borra esta llamada, ni «Borrar todo». Toca «Conservada» para dejar de conservarla.</string>
+    <string name="delete_kept_confirm">Esta llamada está conservada. ¿Borrarla igualmente, con su foto y su grabación?</string>
+    <plurals name="delete_all_keeps">
+        <item quantity="one">Se queda %1$d llamada conservada.</item>
+        <item quantity="other">Se quedan %1$d llamadas conservadas.</item>
+        <item quantity="many">Se quedan %1$d llamadas conservadas.</item>
+    </plurals>
+    <string name="recording_space_help_kept">Al pasarse, se borran las grabaciones más antiguas; las de llamadas conservadas no cuentan. Ahora ocupan %1$s, más %2$s de llamadas conservadas.</string>
 </resources>

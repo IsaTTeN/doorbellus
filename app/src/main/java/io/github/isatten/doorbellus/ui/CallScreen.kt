@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.res.painterResource
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import io.github.isatten.doorbellus.R
@@ -81,6 +83,10 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import io.github.isatten.doorbellus.sip.AudioOutput
+import io.github.isatten.doorbellus.sip.CallAudio
+import io.github.isatten.doorbellus.sip.microphoneOff
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -112,6 +118,12 @@ fun CallScreen(
     onHangUp: () -> Unit,
     onOpenDoor: () -> Unit,
     onEndedShown: () -> Unit,
+    /** The answered call's loudspeaker and microphone (#91). */
+    audio: CallAudio = CallAudio(),
+    onSpeaker: (Boolean) -> Unit = {},
+    onMute: (Boolean) -> Unit = {},
+    /** No microphone permission: the visitor won't hear the user, so the screen says so. */
+    micMissing: Boolean = false,
 ) {
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -148,6 +160,19 @@ fun CallScreen(
                 .statusBarsPadding()
                 .padding(16.dp),
         )
+
+        // Answering still shows and plays the door; only the way back is missing.
+        if (micMissing && (call is CallState.Incoming || call is CallState.Active)) {
+            Text(
+                stringResource(R.string.call_no_microphone),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            )
+        }
 
         if (call is CallState.Active && doorState != null) {
             DoorIndicator(doorState, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
@@ -199,13 +224,10 @@ fun CallScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (call) {
-                is CallState.Incoming -> Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    RoundButton(stringResource(R.string.decline), R.drawable.ic_call_end, Red, onHangUp)
-                    RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer)
-                }
+                is CallState.Incoming -> TwoSlots(
+                    { RoundButton(stringResource(R.string.decline), R.drawable.ic_call_end, Red, onHangUp) },
+                    { RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer) },
+                )
 
                 // Same places as while ringing, so nothing moves: hang up where "decline"
                 // was, open the door where "answer" was.
@@ -214,7 +236,9 @@ fun CallScreen(
                     hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
                     onHangUp = onHangUp,
                     onOpenDoor = onOpenDoor,
-                )
+                ) {
+                    if (audio.callId == call.id) AudioControls(audio, onSpeaker, onMute)
+                }
 
                 else -> Unit
             }
@@ -230,12 +254,19 @@ fun CallScreen(
 }
 
 /**
- * Hang up and "Open door" (#32), plus a line above them for "Hold to open the door" and
- * "Door opened". The door button has to be held for [DOOR_HOLD_MS] while a ring fills up
- * around it: a tap by mistake must never open the front door.
+ * Hang up and "Open door" (#32), with [audioControls] right above them (#91) and, above
+ * those, a line for "Hold to open the door" and "Door opened". The door button has to be
+ * held for [DOOR_HOLD_MS] while a ring fills up around it: a tap by mistake must never open
+ * the front door.
  */
 @Composable
-private fun DoorControls(callId: Long, hasCode: Boolean, onHangUp: () -> Unit, onOpenDoor: () -> Unit) {
+private fun DoorControls(
+    callId: Long,
+    hasCode: Boolean,
+    onHangUp: () -> Unit,
+    onOpenDoor: () -> Unit,
+    audioControls: @Composable () -> Unit,
+) {
     val answeredAt = remember(callId) { SystemClock.elapsedRealtime() }
     var sentAt by remember(callId) { mutableStateOf<Long?>(null) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -268,19 +299,25 @@ private fun DoorControls(callId: Long, hasCode: Boolean, onHangUp: () -> Unit, o
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    // The audio buttons sit close above the call buttons, as one group.
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        audioControls()
         // Same places as while ringing, so nothing moves: hang up where "decline" was,
         // open the door where "answer" was.
-        RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
-        HoldToOpenButton(
-            phase = phase,
-            onHint = { hintShown = false; hints++ },
-            onOpen = {
-                val t = SystemClock.elapsedRealtime()
-                hintShown = false
-                sentAt = t
-                now = t
-                onOpenDoor()
+        TwoSlots(
+            { RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp) },
+            {
+                HoldToOpenButton(
+                    phase = phase,
+                    onHint = { hintShown = false; hints++ },
+                    onOpen = {
+                        val t = SystemClock.elapsedRealtime()
+                        hintShown = false
+                        sentAt = t
+                        now = t
+                        onOpenDoor()
+                    },
+                )
             },
         )
     }
@@ -361,6 +398,97 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
             maxLines = 1,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/**
+ * Loudspeaker and microphone (#91). The loudspeaker button lights up while on; off, it shows
+ * where the sound goes instead (phone, headphones, Bluetooth). The mute button turns red
+ * while our voice is not sent.
+ */
+@Composable
+private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute: (Boolean) -> Unit) {
+    val personal = when (audio.personal) {
+        AudioOutput.WIRED_HEADSET -> R.drawable.ic_headset to stringResource(R.string.output_headphones)
+        AudioOutput.BLUETOOTH -> R.drawable.ic_bluetooth to stringResource(R.string.output_bluetooth)
+        AudioOutput.EARPIECE, AudioOutput.SPEAKER -> R.drawable.ic_hearing to stringResource(R.string.output_earpiece)
+    }
+    val speaker = stringResource(R.string.speaker)
+    // As in the phone app: mute on the left (over hang up), loudspeaker on the right.
+    TwoSlots({
+        ToggleButton(
+            label = stringResource(R.string.mute),
+            description = stringResource(R.string.mute_microphone),
+            offState = null,
+            icon = if (audio.microphoneOff) R.drawable.ic_mic_off else R.drawable.ic_mic,
+            checked = audio.microphoneOff,
+            checkedColor = Red,
+            checkedContent = Color.White,
+            onChange = onMute,
+        )
+    }) {
+        ToggleButton(
+            label = if (audio.speaker) speaker else personal.second,
+            description = speaker,
+            offState = stringResource(R.string.speaker_off_state, personal.second),
+            icon = if (audio.speaker) R.drawable.ic_volume_up else personal.first,
+            checked = audio.speaker,
+            checkedColor = Color.White,
+            checkedContent = Brand.Night,
+            onChange = onSpeaker,
+        )
+    }
+}
+
+/** Two buttons in two equal halves, so each row's buttons line up with the next row's. */
+@Composable
+private fun TwoSlots(left: @Composable () -> Unit, right: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { left() }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { right() }
+    }
+}
+
+/**
+ * A smaller round on/off button with its label underneath. TalkBack reads [description] and
+ * on or off, or [offState] when off if given.
+ */
+@Composable
+private fun ToggleButton(
+    label: String,
+    description: String,
+    offState: String?,
+    @DrawableRes icon: Int,
+    checked: Boolean,
+    checkedColor: Color,
+    checkedContent: Color,
+    onChange: (Boolean) -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconToggleButton(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = Color.White.copy(alpha = 0.18f),
+                contentColor = Color.White,
+                checkedContainerColor = checkedColor,
+                checkedContentColor = checkedContent,
+            ),
+            modifier = Modifier
+                .size(56.dp)
+                .semantics { if (!checked && offState != null) stateDescription = offState },
+        ) { Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(26.dp)) }
+        Text(
+            label,
+            color = Color.White,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .clearAndSetSemantics {} // the button says it already: one TalkBack stop
+                .padding(top = 4.dp)
                 .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         )

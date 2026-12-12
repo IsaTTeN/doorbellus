@@ -1,7 +1,9 @@
 package io.github.isatten.doorbellus
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import io.github.isatten.doorbellus.sip.CallState
@@ -47,6 +49,7 @@ class CallActivity : ComponentActivity() {
                 val config by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
                 val call by app.engine.call.collectAsStateWithLifecycle()
                 val videoSize by app.engine.videoSize.collectAsStateWithLifecycle()
+                val audio by app.engine.callAudio.collectAsStateWithLifecycle()
                 LaunchedEffect(call) { if (callScreenDone(call)) finish() }
 
                 val cfg = config ?: return@DoorBellusTheme
@@ -76,6 +79,10 @@ class CallActivity : ComponentActivity() {
                         if (id != null && code.isNotBlank()) app.engine.sendDtmf(id, code)
                     },
                     onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
+                    audio = audio,
+                    onSpeaker = { on -> call.callId?.let { app.engine.setSpeaker(it, on) } },
+                    onMute = { muted -> call.callId?.let { app.engine.setMicrophoneMuted(it, muted) } },
+                    micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED,
                 )
             }
         }

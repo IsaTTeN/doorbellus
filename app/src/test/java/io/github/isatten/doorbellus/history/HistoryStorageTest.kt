@@ -138,6 +138,57 @@ class HistoryStorageTest {
         assertEquals("[]", File(h.photoFile("x").parentFile!!.parentFile, "calls.json").readText())
     }
 
+    @Test fun `delete all leaves the kept calls with their photo and recording (#83)`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(answered.copy(photo = h.savePhoto(7, byteArrayOf(1))))
+        h.newRecordingFile(7).writeBytes(byteArrayOf(1))
+        h.put(missed.copy(photo = h.savePhoto(8, byteArrayOf(2)), recording = "8.m4a"))
+        h.newRecordingFile(8).writeBytes(byteArrayOf(2))
+        h.setPinned(7, true)
+        h.clear()
+        assertEquals(listOf(7L), h.records.value.map { it.id })
+        assertTrue(h.photoFile("7.jpg").exists())
+        assertTrue(h.recordingFile("7.m4a").exists())
+        assertFalse(h.photoFile("8.jpg").exists())
+        assertFalse(h.recordingFile("8.m4a").exists()) // the others' recordings do go
+    }
+
+    /** The recording is set apart from the call's states: a later state mustn't lose its size or video. */
+    @Test fun `a later update keeps the recording's size and kind`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(answered.copy(recording = null))
+        h.setRecording(7, "7.mp4", 4_096, video = true)
+        h.put(answered.copy(recording = null, endedAt = 10_000))
+        val r = h.records.value.single()
+        assertEquals("7.mp4", r.recording)
+        assertEquals(4_096L, r.recordingBytes)
+        assertTrue(r.recordingVideo)
+    }
+
+    @Test fun `a kept call survives pruning and a restart, and can be let go`() = runBlocking {
+        val dir = tmp.newFolder()
+        val day = 24 * 60 * 60 * 1000L
+        CallHistory(dir, scope).apply { put(answered.copy(startedAt = 0)); setPinned(7, true) }
+        val h = CallHistory(dir, scope)
+        h.prune(now = 41 * day, days = 7)
+        assertEquals(listOf(true), h.records.value.map { it.pinned })
+        h.setPinned(7, false)
+        h.prune(now = 41 * day, days = 7)
+        assertEquals(emptyList<CallRecord>(), h.records.value)
+    }
+
+    /** Kept while it still rang: the call's next states mustn't undo it. */
+    @Test fun `a call kept while it rings stays kept when it ends`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(answered.copy(endedAt = null))
+        h.setPinned(7, true)
+        h.put(answered) // the service's record of the ended call, without the pin
+        assertTrue(h.records.value.single().pinned)
+    }
+
+    @Test fun `a kept call is stored as kept`() =
+        assertEquals(listOf(answered.copy(pinned = true)), decodeRecords(encodeRecords(listOf(answered.copy(pinned = true)))))
+
     // ---- photo address --------------------------------------------------------
 
     @Test fun `dahua doorbells have a built-in photo address`() {

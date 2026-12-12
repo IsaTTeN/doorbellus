@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DoorBellus</string>
+    <string name="app_name" translatable="false">DoorBellus</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="settings_autosave">Changes are saved as you make them.</string>
@@ -47,6 +47,7 @@
     <string name="service_ready">Waiting for the doorbell</string>
     <string name="ringing">%1$s is ringing</string>
     <string name="in_call">In call with %1$s</string>
+    <string name="call_no_microphone">No microphone permission: you will see and hear the door, but nobody will hear you. Allow the microphone in the app\'s settings.</string>
     <string name="answer">Answer</string>
     <string name="decline">Decline</string>
     <string name="view_call">View</string>
@@ -54,6 +55,13 @@
     <string name="open_door">Open door</string>
     <string name="hold_to_open">Hold to open the door</string>
     <string name="door_opened">Door opened</string>
+    <string name="speaker">Speaker</string>
+    <string name="output_earpiece">Phone</string>
+    <string name="output_headphones">Headphones</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="speaker_off_state">Off, sound on %1$s</string>
+    <string name="mute">Mute</string>
+    <string name="mute_microphone">Mute microphone</string>
     <string name="answered_elsewhere">Answered on another phone</string>
     <string name="missed">Missed call</string>
     <string name="call_ended">Call ended</string>
@@ -129,7 +137,7 @@
     <string name="history_days">Keep calls for</string>
     <string name="history_forever">Always</string>
     <string name="snapshot_address">Photo address (optional)</string>
-    <string name="snapshot_address_help">For the photo in the call history: an HTTP address that returns a JPEG, with {user}, {pass} and {host} as above. Example: http://{host}/snapshot.jpg. Empty: no photo.</string>
+    <string name="snapshot_address_help">For the home screen card and the photo in the call history: an HTTP address that returns a JPEG, with {user}, {pass} and {host} as above. Example: http://{host}/snapshot.jpg. Empty: no photo.</string>
     <plurals name="history_n_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
@@ -157,14 +165,14 @@
     <string name="recording_missing">This recording is no longer in its folder.</string>
     <string name="recording_days">Delete recordings older than</string>
     <string name="recording_days_never">Never</string>
-    <string name="recording_days_help">Deleting a call from the history also deletes its recording.</string>
+    <string name="recording_days_help">Deleting a call from the history also deletes its recording. Kept calls are never deleted.</string>
     <string name="recording_space">Maximum space</string>
     <string name="recording_space_unlimited">No limit</string>
-    <string name="recording_space_help">Past it, the oldest recordings are deleted. They now take %1$s.</string>
+    <string name="recording_space_help">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s.</string>
     <string name="section_home_picture">On the home screen</string>
     <string name="home_picture_camera">Camera picture</string>
     <string name="home_picture_photo">My own photo</string>
-    <string name="home_picture_camera_help">A picture from the camera, taken again every 5 minutes while the app is open. Black if the camera can\'t be reached.</string>
+    <string name="home_picture_camera_help">A picture from the camera, taken again every minute while the home screen is open. Black if the camera can\'t be reached.</string>
     <string name="home_picture_photo_help">A photo you choose: the home screen never shows the outside.</string>
     <string name="choose_photo">Choose photo</string>
     <string name="change_photo">Change photo</string>
@@ -207,4 +215,14 @@
     <string name="language_system">Phone\'s</string>
     <string name="language_help">The app\'s language. Phone\'s: the same as the phone.</string>
     <string name="about_contact">Contact: %1$s</string>
+    <string name="keep">Keep</string>
+    <string name="kept">Kept</string>
+    <string name="keep_help">Kept calls stay with their photo and recording: no cleanup deletes them, nor Delete all.</string>
+    <string name="kept_help">No cleanup deletes this call, nor Delete all. Tap Kept to stop keeping it.</string>
+    <string name="delete_kept_confirm">This call is kept. Delete it anyway, with its photo and recording?</string>
+    <plurals name="delete_all_keeps">
+        <item quantity="one">%1$d kept call stays.</item>
+        <item quantity="other">%1$d kept calls stay.</item>
+    </plurals>
+    <string name="recording_space_help_kept">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s, plus %2$s of kept calls.</string>
 </resources>
