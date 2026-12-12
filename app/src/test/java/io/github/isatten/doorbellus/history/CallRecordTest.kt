@@ -71,6 +71,13 @@ class CallRecordTest {
         assertEquals(listOf(today, recent, old), kept(listOf(old, today, recent), now, KEEP_FOREVER))
     }
 
+    @Test fun `a kept call stays however old (#83)`() {
+        val now = 100 * day
+        val oldKept = CallRecord(1, startedAt = 0, pinned = true)
+        val old = CallRecord(2, startedAt = 1)
+        assertEquals(listOf(oldKept), kept(listOf(old, oldKept), now, 7))
+    }
+
     @Test fun `durations read as minutes and seconds`() {
         assertEquals("0:00", formatDuration(400))
         assertEquals("1:05", formatDuration(65_900))
@@ -94,6 +101,16 @@ class CallRecordTest {
 
     @Test fun `the newest recording stays even alone over the limit`() =
         assertEquals(setOf(1L), recordingsToDrop(listOf(rec(1, 1, 50), rec(2, 2, 900)), now = 3, days = KEEP_FOREVER, maxBytes = 100))
+
+    @Test fun `a kept call's recording never goes, however old`() =
+        assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 0).copy(pinned = true), rec(2, 90 * day)), now = 100 * day, days = 30, maxBytes = 0))
+
+    /** Else a few kept videos could fill the space and push every other recording out. */
+    @Test fun `kept recordings don't count towards the space limit`() {
+        val records = listOf(rec(1, 1, 900).copy(pinned = true), rec(2, 2), rec(3, 3))
+        assertEquals(emptySet<Long>(), recordingsToDrop(records, now = 4, days = KEEP_FOREVER, maxBytes = 250))
+        assertEquals(setOf(2L), recordingsToDrop(records + rec(4, 4), now = 5, days = KEEP_FOREVER, maxBytes = 250))
+    }
 
     @Test fun `calls without a recording are not counted`() =
         assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 1, null, null), rec(2, 2)), now = 3, days = 1, maxBytes = 100))

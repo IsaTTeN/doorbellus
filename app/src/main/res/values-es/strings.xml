@@ -153,10 +153,10 @@
     <string name="recording_missing">Esta grabación ya no está en su carpeta.</string>
     <string name="recording_days">Borrar las grabaciones de más de</string>
     <string name="recording_days_never">Nunca</string>
-    <string name="recording_days_help">Al borrar una llamada del historial también se borra su grabación.</string>
+    <string name="recording_days_help">Al borrar una llamada del historial también se borra su grabación. Las llamadas conservadas no se borran nunca.</string>
     <string name="recording_space">Espacio máximo</string>
     <string name="recording_space_unlimited">Sin límite</string>
-    <string name="recording_space_help">Al pasarse, se borran las grabaciones más antiguas. Ahora ocupan %1$s.</string>
+    <string name="recording_space_help">Al pasarse, se borran las grabaciones más antiguas; las de llamadas conservadas no cuentan. Ahora ocupan %1$s.</string>
     <string name="no_player">Ninguna app puede reproducir esta grabación.</string>
     <string name="section_home_picture">En la pantalla de inicio</string>
     <string name="home_picture_camera">Foto de la cámara</string>
@@ -204,4 +204,15 @@
     <string name="language_system">El del móvil</string>
     <string name="language_help">El idioma de la app. «El del móvil»: el mismo que el teléfono.</string>
     <string name="about_contact">Contacto: %1$s</string>
+    <string name="keep">Conservar</string>
+    <string name="kept">Conservada</string>
+    <string name="keep_help">Las llamadas conservadas se quedan con su foto y su grabación: no las borra ninguna limpieza, ni «Borrar todo».</string>
+    <string name="kept_help">Ninguna limpieza borra esta llamada, ni «Borrar todo». Toca «Conservada» para dejar de conservarla.</string>
+    <string name="delete_kept_confirm">Esta llamada está conservada. ¿Borrarla igualmente, con su foto y su grabación?</string>
+    <plurals name="delete_all_keeps">
+        <item quantity="one">Se queda %1$d llamada conservada.</item>
+        <item quantity="other">Se quedan %1$d llamadas conservadas.</item>
+        <item quantity="many">Se quedan %1$d llamadas conservadas.</item>
+    </plurals>
+    <string name="recording_space_help_kept">Al pasarse, se borran las grabaciones más antiguas; las de llamadas conservadas no cuentan. Ahora ocupan %1$s, más %2$s de llamadas conservadas.</string>
 </resources>

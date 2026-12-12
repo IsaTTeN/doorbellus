@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,19 +41,28 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.CallResult
 import io.github.isatten.doorbellus.history.formatDuration
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * The call history (#25): every doorbell call, newest first, with the caller's photo when
- * there is one. A tap shows the call larger, with Delete.
+ * there is one. A tap shows the call larger, with Keep and Delete. Kept calls (#83) show a
+ * pin and stay through every cleanup.
  */
 @Composable
 fun CallsScreen(
@@ -60,12 +71,15 @@ fun CallsScreen(
     onPlay: (CallRecord) -> Unit,
     onShare: (CallRecord) -> Unit,
     onDelete: (id: Long) -> Unit,
+    onPin: (id: Long, pinned: Boolean) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var open by remember { mutableStateOf<CallRecord?>(null) }
+    // By id: the dialog follows the record as it changes (kept or not).
+    var openId by remember { mutableStateOf<Long?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmDeletePinned by remember { mutableStateOf<Long?>(null) }
 
     Column(modifier.fillMaxSize().padding(start = 24.dp, top = 8.dp, end = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -79,22 +93,45 @@ fun CallsScreen(
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(records, key = { it.id }) { record ->
-                CallRow(record, photoFile) { open = record }
+                CallRow(record, photoFile) { openId = record.id }
                 HorizontalDivider()
             }
         }
     }
 
-    open?.let { record ->
+    records.firstOrNull { it.id == openId }?.let { record ->
         AlertDialog(
-            onDismissRequest = { open = null },
+            onDismissRequest = { openId = null },
             title = { Text(record.doorbellName) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Scrolls: with large text the buttons must stay reachable.
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     record.photo?.let { name ->
                         Photo(photoFile(name), sample = 1, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9))
                     }
                     Text(callSummary(record))
+                    // Keep: through the history's and the recordings' cleanups, and Delete all.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val keepLabel = stringResource(R.string.keep)
+                        val togglePin = { onPin(record.id, !record.pinned) }
+                        OutlinedButton(
+                            onClick = togglePin,
+                            // TalkBack: one switch, "Keep, on/off", not a label that changes.
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = keepLabel
+                                role = Role.Switch
+                                toggleableState = ToggleableState(record.pinned)
+                                onClick { togglePin(); true }
+                            },
+                        ) {
+                            Icon(
+                                painterResource(if (record.pinned) R.drawable.ic_push_pin else R.drawable.ic_push_pin_outline),
+                                contentDescription = null,
+                            )
+                            Text(stringResource(if (record.pinned) R.string.kept else R.string.keep), Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    Help(stringResource(if (record.pinned) R.string.kept_help else R.string.keep_help))
                     if (record.recording != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(onClick = { onPlay(record) }) {
@@ -111,20 +148,41 @@ fun CallsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { TextButton(onClick = { openId = null }) { Text(stringResource(R.string.close)) } },
             dismissButton = {
                 TextButton(onClick = {
-                    open = null
-                    onDelete(record.id)
+                    openId = null
+                    if (record.pinned) confirmDeletePinned = record.id else onDelete(record.id)
                 }) { Text(stringResource(R.string.delete)) }
             },
+        )
+    }
+
+    // A kept call goes only when the user says so twice.
+    confirmDeletePinned?.let { id ->
+        AlertDialog(
+            onDismissRequest = { confirmDeletePinned = null },
+            text = { Text(stringResource(R.string.delete_kept_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDeletePinned = null
+                    onDelete(id)
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeletePinned = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            text = { Text(stringResource(R.string.delete_all_calls_confirm)) },
+            text = {
+                val kept = records.count { it.pinned }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.delete_all_calls_confirm))
+                    if (kept > 0) Text(pluralStringResource(R.plurals.delete_all_keeps, kept, kept))
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
@@ -154,6 +212,14 @@ private fun CallRow(record: CallRecord, photoFile: (String) -> File, onClick: ()
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(record.doorbellName, style = MaterialTheme.typography.titleSmall)
             Text(callSummary(record), style = MaterialTheme.typography.bodySmall, color = resultColor(record.result))
+        }
+        if (record.pinned) {
+            Icon(
+                painterResource(R.drawable.ic_push_pin),
+                contentDescription = stringResource(R.string.kept),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 8.dp).size(20.dp),
+            )
         }
         if (record.recording != null) {
             Icon(
