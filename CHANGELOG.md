@@ -57,6 +57,9 @@ builds that CI attaches to each pull request.
   default, inside the app, or another folder), how many days to keep recordings and
   how much space they may take [#54].
 - Play and share a recording from the call history [#54].
+- Keep a call: a pinned call, with its photo and recording, stays through the history's
+  and the recordings' cleanups and Delete all; kept recordings don't count towards the
+  space limit [#83].
 
 **Settings and app**
 - Settings are stored as they are edited, without a Save button [#40].

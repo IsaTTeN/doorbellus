@@ -155,10 +155,10 @@
     <string name="recording_missing">This recording is no longer in its folder.</string>
     <string name="recording_days">Delete recordings older than</string>
     <string name="recording_days_never">Never</string>
-    <string name="recording_days_help">Deleting a call from the history also deletes its recording.</string>
+    <string name="recording_days_help">Deleting a call from the history also deletes its recording. Kept calls are never deleted.</string>
     <string name="recording_space">Maximum space</string>
     <string name="recording_space_unlimited">No limit</string>
-    <string name="recording_space_help">Past it, the oldest recordings are deleted. They now take %1$s.</string>
+    <string name="recording_space_help">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s.</string>
     <string name="section_home_picture">On the home screen</string>
     <string name="home_picture_camera">Camera picture</string>
     <string name="home_picture_photo">My own photo</string>
@@ -205,4 +205,14 @@
     <string name="language_system">Phone\'s</string>
     <string name="language_help">The app\'s language. Phone\'s: the same as the phone.</string>
     <string name="about_contact">Contact: %1$s</string>
+    <string name="keep">Keep</string>
+    <string name="kept">Kept</string>
+    <string name="keep_help">Kept calls stay with their photo and recording: no cleanup deletes them, nor Delete all.</string>
+    <string name="kept_help">No cleanup deletes this call, nor Delete all. Tap Kept to stop keeping it.</string>
+    <string name="delete_kept_confirm">This call is kept. Delete it anyway, with its photo and recording?</string>
+    <plurals name="delete_all_keeps">
+        <item quantity="one">%1$d kept call stays.</item>
+        <item quantity="other">%1$d kept calls stay.</item>
+    </plurals>
+    <string name="recording_space_help_kept">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s, plus %2$s of kept calls.</string>
 </resources>
