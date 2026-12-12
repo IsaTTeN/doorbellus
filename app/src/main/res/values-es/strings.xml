@@ -146,7 +146,7 @@
     </plurals>
     <string name="record_calls">Grabar audio</string>
     <string name="record_calls_help">Tu voz y la del portero, guardadas con la llamada en Llamadas.</string>
-    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya, y la imagen si activas el vídeo. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil: en Descargas/DoorBellus, salvo que elijas guardarlas en la app o en otra carpeta.</string>
+    <string name="record_calls_notice">Se grabará cada llamada contestada: la voz de quien llama y la tuya, y la imagen si activas el vídeo. En algunos países grabar una conversación necesita el consentimiento de la otra persona o un aviso. Las grabaciones se quedan en este móvil, donde elijas: en la app (de serie), en Descargas/DoorBellus o en otra carpeta.</string>
     <string name="record_calls_turn_on">Activar</string>
     <string name="share_recording">Compartir grabación</string>
     <string name="play_recording">Reproducir grabación</string>

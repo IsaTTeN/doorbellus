@@ -370,7 +370,7 @@ private fun RecordingSettings(
     }
     if (!c.recordsAudio) return
 
-    // Where: Downloads (the default), the app, or a folder from Android's picker.
+    // Where: the app (the default), Downloads, or a folder from Android's picker.
     Text(stringResource(R.string.recording_folder))
     val place = recordingPlace(c.recordingFolder, downloadsAvailable)
     val places = if (downloadsAvailable) RecordingPlace.entries else listOf(RecordingPlace.APP, RecordingPlace.FOLDER)
