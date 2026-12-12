@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,14 +43,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.CallResult
 import io.github.isatten.doorbellus.history.formatDuration
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * The call history (#25): every doorbell call, newest first, with the caller's photo when
@@ -95,14 +104,26 @@ fun CallsScreen(
             onDismissRequest = { openId = null },
             title = { Text(record.doorbellName) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Scrolls: with large text the buttons must stay reachable.
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     record.photo?.let { name ->
                         Photo(photoFile(name), sample = 1, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9))
                     }
                     Text(callSummary(record))
                     // Keep: through the history's and the recordings' cleanups, and Delete all.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { onPin(record.id, !record.pinned) }) {
+                        val keepLabel = stringResource(R.string.keep)
+                        val togglePin = { onPin(record.id, !record.pinned) }
+                        OutlinedButton(
+                            onClick = togglePin,
+                            // TalkBack: one switch, "Keep, on/off", not a label that changes.
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = keepLabel
+                                role = Role.Switch
+                                toggleableState = ToggleableState(record.pinned)
+                                onClick { togglePin(); true }
+                            },
+                        ) {
                             Icon(
                                 painterResource(if (record.pinned) R.drawable.ic_push_pin else R.drawable.ic_push_pin_outline),
                                 contentDescription = null,

@@ -142,13 +142,27 @@ class HistoryStorageTest {
         val h = CallHistory(tmp.newFolder(), scope)
         h.put(answered.copy(photo = h.savePhoto(7, byteArrayOf(1))))
         h.newRecordingFile(7).writeBytes(byteArrayOf(1))
-        h.put(missed.copy(photo = h.savePhoto(8, byteArrayOf(2))))
+        h.put(missed.copy(photo = h.savePhoto(8, byteArrayOf(2)), recording = "8.m4a"))
+        h.newRecordingFile(8).writeBytes(byteArrayOf(2))
         h.setPinned(7, true)
         h.clear()
         assertEquals(listOf(7L), h.records.value.map { it.id })
         assertTrue(h.photoFile("7.jpg").exists())
         assertTrue(h.recordingFile("7.m4a").exists())
         assertFalse(h.photoFile("8.jpg").exists())
+        assertFalse(h.recordingFile("8.m4a").exists()) // the others' recordings do go
+    }
+
+    /** The recording is set apart from the call's states: a later state mustn't lose its size or video. */
+    @Test fun `a later update keeps the recording's size and kind`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(answered.copy(recording = null))
+        h.setRecording(7, "7.mp4", 4_096, video = true)
+        h.put(answered.copy(recording = null, endedAt = 10_000))
+        val r = h.records.value.single()
+        assertEquals("7.mp4", r.recording)
+        assertEquals(4_096L, r.recordingBytes)
+        assertTrue(r.recordingVideo)
     }
 
     @Test fun `a kept call survives pruning and a restart, and can be let go`() = runBlocking {
