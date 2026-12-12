@@ -19,17 +19,50 @@ class CallAudioTest {
         val audio = CallAudio(callId = 7)
         assertTrue(audio.speaker)
         assertFalse(audio.muted)
+        assertFalse(audio.systemMuted)
+        assertFalse(audio.microphoneOff)
+        assertTrue(audio.microphoneConnected)
     }
 
-    @Test fun `the microphone is off when muted here or by the system`() {
-        assertFalse(CallAudio().microphoneOff)
-        assertTrue(CallAudio(muted = true).microphoneOff)
-        assertTrue(CallAudio(systemMuted = true).microphoneOff)
-        // The system's unmute leaves our own mute in place.
-        assertTrue(CallAudio(muted = true, systemMuted = true).copy(systemMuted = false).microphoneOff)
+    @Test fun `the microphone should be off when muted here or by the system`() {
+        assertFalse(CallAudio().wantsMicrophoneOff)
+        assertTrue(CallAudio(muted = true).wantsMicrophoneOff)
+        assertTrue(CallAudio(systemMuted = true).wantsMicrophoneOff)
     }
 
-    @Test fun `each call starts unmuted by the system too`() = assertFalse(CallAudio(callId = 7).systemMuted)
+    @Test fun `a call starts on the loudspeaker only without headphones`() {
+        assertTrue(startOnSpeaker(phone))
+        assertTrue(startOnSpeaker(listOf(SPEAKER)))
+        assertFalse(startOnSpeaker(phone + BLUETOOTH)) // a headset, a car, a watch
+        assertFalse(startOnSpeaker(phone + WIRED_HEADSET))
+    }
+
+    private val handset = mapOf(1 to EARPIECE, 2 to SPEAKER)
+
+    @Test fun `a headset connected mid-call takes the audio, a second bluetooth one too`() {
+        assertFalse(speakerAfterDevicesChanged(true, handset, handset + (3 to WIRED_HEADSET)))
+        assertFalse(speakerAfterDevicesChanged(true, handset + (3 to BLUETOOTH), handset + (3 to BLUETOOTH) + (4 to BLUETOOTH)))
+    }
+
+    @Test fun `the loudspeaker comes back once the last headset is gone`() {
+        assertTrue(speakerAfterDevicesChanged(false, handset + (3 to BLUETOOTH), handset))
+        assertFalse(speakerAfterDevicesChanged(false, handset + (3 to BLUETOOTH) + (4 to WIRED_HEADSET), handset + (3 to BLUETOOTH)))
+    }
+
+    @Test fun `other output changes keep the choice`() {
+        assertFalse(speakerAfterDevicesChanged(false, handset, handset))
+        // Back on the loudspeaker by hand with a headset on: it is not new, it stays.
+        assertTrue(speakerAfterDevicesChanged(true, handset + (3 to BLUETOOTH), handset + (3 to BLUETOOTH)))
+    }
+
+    @Test fun `the button names the output in use, not the preferred one`() {
+        // The earpiece picked in the system's call UI with a Bluetooth headset around.
+        assertEquals(EARPIECE to EARPIECE, confirmedAudio(EARPIECE, phone + BLUETOOTH))
+        // On the loudspeaker: where turning it off would go.
+        assertEquals(SPEAKER to BLUETOOTH, confirmedAudio(SPEAKER, phone + BLUETOOTH))
+        // A tablet: nowhere else, the button is off.
+        assertEquals(SPEAKER to null, confirmedAudio(SPEAKER, listOf(SPEAKER)))
+    }
 
     @Test fun `loudspeaker on uses the loudspeaker even with headphones`() =
         assertEquals(SPEAKER, chooseOutput(speaker = true, phone + WIRED_HEADSET + BLUETOOTH))
@@ -55,7 +88,7 @@ class CallAudioTest {
         assertEquals(EARPIECE, personalOutput(phone))
         assertEquals(BLUETOOTH, personalOutput(phone + BLUETOOTH))
         assertEquals(WIRED_HEADSET, personalOutput(phone + WIRED_HEADSET + BLUETOOTH))
-        assertEquals(EARPIECE, personalOutput(listOf(SPEAKER))) // a tablet: still "phone"
+        assertNull(personalOutput(listOf(SPEAKER))) // a tablet: nowhere else
     }
 
     @Test fun `android audio devices map to call outputs`() {

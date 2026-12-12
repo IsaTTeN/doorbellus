@@ -7,19 +7,19 @@ import android.util.Log
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
+import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
-import io.github.isatten.doorbellus.sip.chooseOutput
 import io.github.isatten.doorbellus.sip.endpointOutputOf
+import io.github.isatten.doorbellus.sip.confirmedAudio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.transformWhile
@@ -96,6 +96,18 @@ internal class TelecomCalls(
                 },
             ) {
                 Log.i(TAG, "Telecom: call added ($from)")
+                // Telecom alone routes this call's audio, and its mute is awaited before our
+                // microphone is connected.
+                engine.useTelecomAudio(id)
+                // A mute from the system (a headset button, a watch, the system's call UI) is
+                // passed on as the system's, apart from our own mute. From the start, so one
+                // made while ringing or right on answering is kept before our voice is sent.
+                val mute = launch {
+                    isMuted.distinctUntilChanged().collect {
+                        Log.i(TAG, "Telecom: ${if (it) "muted" else "not muted"}")
+                        engine.setSystemMuted(id, it)
+                    }
+                }
                 launch {
                     var last: CallState = live
                     var audio: Job? = null
@@ -111,6 +123,7 @@ internal class TelecomCalls(
                             if (it is CallState.Active && it.id == id && audio == null) audio = followAudio(id)
                         }
                     audio?.cancel()
+                    mute.cancel()
                     // How it ended, if we saw its end (a newer call may have replaced it).
                     val cause = if (last.callId == id) telecomDisconnectCause(last) else DisconnectCause.LOCAL
                     log("disconnect", disconnect(DisconnectCause(cause)))
@@ -124,31 +137,24 @@ internal class TelecomCalls(
     }
 
     /**
-     * The call screen's loudspeaker button (#91), told to Telecom too, so the system's call
-     * UI, watches and cars show the same output. Our button decides: whenever Telecom's
-     * endpoint differs from it (Telecom moves the audio when a call is answered, a refused
-     * request, headphones connected), it is asked again; a request that fails waits for the
-     * next change, so this never loops. A mute from the system (a headset button, a watch,
-     * the system's call UI) is passed on as the system's, apart from our own mute.
+     * The call's audio output (#91), routed by Telecom alone: the endpoint it confirms is what
+     * our loudspeaker button shows (also one picked in the system's call UI, or headphones it
+     * moved to), and a press of the button is carried out by asking Telecom ([TelecomRoute]).
      */
     private fun CallControlScope.followAudio(id: Long): Job = launch {
-        val answered = engine.callAudio.filter { it.callId == id }
-        launch {
-            combine(
-                answered.map { it.speaker }.distinctUntilChanged(),
-                availableEndpoints,
-                currentCallEndpoint,
-            ) { speaker, endpoints, current ->
-                val target = chooseOutput(speaker, endpoints.mapNotNull { endpointOutputOf(it.type) })
-                endpoints.firstOrNull { endpointOutputOf(it.type) == target }
-                    ?.takeIf { endpointOutputOf(current.type) != target }
+        val route = TelecomRoute<CallEndpointCompat>({ endpointOutputOf(it.type) }, { it.identifier })
+        combine(
+            engine.callAudio.filter { it.callId == id }.map { it.speakerRequest }.distinctUntilChanged(),
+            availableEndpoints,
+            currentCallEndpoint,
+        ) { request, endpoints, current -> Triple(request, endpoints, current) }
+            .collect { (request, endpoints, current) ->
+                val (output, personal) =
+                    confirmedAudio(endpointOutputOf(current.type), endpoints.mapNotNull { endpointOutputOf(it.type) })
+                engine.setSystemOutput(id, output, personal)
+                route.next(request, endpoints, current)
+                    ?.let { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
             }
-                .filterNotNull()
-                .collect { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
-        }
-        launch {
-            isMuted.distinctUntilChanged().collect { engine.setSystemMuted(id, it) }
-        }
     }
 
     private fun log(what: String, result: CallControlResult) {

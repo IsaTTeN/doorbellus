@@ -73,11 +73,20 @@ class PjsipEngine(context: Context) : SipEngine {
     private val _recording = MutableStateFlow<ActiveRecording?>(null)
     override val recording: StateFlow<ActiveRecording?> = _recording.asStateFlow()
 
-    private val _callAudio = MutableStateFlow(CallAudio())
-    override val callAudio: StateFlow<CallAudio> = _callAudio.asStateFlow()
-
     // Its routing runs on the pjsip thread too, device changes included: never mid-teardown.
-    private val audio = AudioRoute(context, run = ::post) { out -> _callAudio.update { it.copy(personal = out) } }
+    private val audio: AudioRoute = AudioRoute(context, run = ::post) { output, personal ->
+        audioControl.routed(audioControl.state.value.callId, output, personal)
+    }
+    private val audioControl: CallAudioControl = CallAudioControl(
+        gain = { off -> setMicrophoneLevel(off) },
+        platform = { audio.clearSystemMute() },
+    )
+    override val callAudio: StateFlow<CallAudio> = audioControl.state
+
+    /** The call Telecom knows of: it routes its audio and owns its mute (TelecomCalls). */
+    private var telecomCall = 0L
+    /** The call a microphone retry is scheduled for, so only one is. */
+    private var retrying = 0L
     private val awake = CallLocks(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
@@ -126,10 +135,17 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun answer(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
-        // Each call starts on the loudspeaker, with the microphone on (#91).
-        _callAudio.value = CallAudio(callId)
-        setMicrophoneLevel(muted = false)
-        audio.begin()
+        // Each call starts with the microphone on (unless the system muted it already), on
+        // the loudspeaker or on headphones if connected (#91). Once only: an answer from the
+        // app and one from a watch at once must not reset the first one's state.
+        val telecom = telecomCall == callId
+        if (!audioControl.answer(callId, telecom)) return@post
+        audio.begin(routing = !telecom)
+        if (telecom && !audioControl.state.value.systemMuteKnown) {
+            // Telecom tells its mute right away; never keep our microphone out for good.
+            delayer.schedule({ post { audioControl.systemMuteUnknown(callId); microphoneChanged() } }, MUTE_WAIT_MS, TimeUnit.MILLISECONDS)
+        }
+        microphoneChanged()
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
             opt.audioCount = 1
@@ -162,38 +178,75 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     override fun setSpeaker(callId: Long, on: Boolean) = post {
-        if (!isAnswered(callId) || _callAudio.value.speaker == on) return@post
+        if (!isAnswered(callId)) return@post
         Log.i(TAG, if (on) "Loudspeaker on" else "Loudspeaker off")
-        _callAudio.update { it.copy(speaker = on) }
-        audio.setSpeaker(on)
+        // Shown once the system confirms it.
+        if (telecomCall == callId) audioControl.requestSpeaker(callId, on) else audio.setSpeaker(on)
+    }
+
+    override fun useTelecomAudio(callId: Long) = post {
+        if (current?.id != callId) return@post
+        telecomCall = callId
+        if (audioControl.state.value.callId == callId) audio.handOver() // answered before Telecom had it
+    }
+
+    override fun setSystemOutput(callId: Long, output: AudioOutput?, personal: AudioOutput?) = post {
+        if (!isAnswered(callId)) return@post
+        val before = audioControl.state.value
+        audioControl.routed(callId, output, personal)
+        if (before.output != output || before.personal != personal) {
+            Log.i(TAG, "Call audio on $output (Telecom; loudspeaker off would be $personal)")
+        }
     }
 
     override fun setMicrophoneMuted(callId: Long, muted: Boolean) = post {
         if (!isAnswered(callId)) return@post
-        val now = _callAudio.value
-        if (!muted && now.systemMuted) {
-            // Turned back on here while the system had it muted: undo the system's mute (the
-            // phone-wide one Telecom set), or our button would say on while nothing is sent.
-            runCatching { audio.clearSystemMute() }.onFailure { Log.w(TAG, "Could not clear the system mute", it) }
-        }
-        if (now.muted == muted) return@post
-        changeMicrophone(now.copy(muted = muted))
+        audioControl.mute(callId, muted)
+        logMicrophone(if (muted) "muted here" else "unmuted here")
+        microphoneChanged()
     }
 
     override fun setSystemMuted(callId: Long, muted: Boolean) = post {
-        if (!isAnswered(callId) || _callAudio.value.systemMuted == muted) return@post
-        changeMicrophone(_callAudio.value.copy(systemMuted = muted))
+        if (current?.id != callId) return@post
+        val before = audioControl.state.value
+        audioControl.systemMute(callId, muted)
+        if (audioControl.state.value != before) logMicrophone(if (muted) "muted by the system" else "unmuted by the system")
+        microphoneChanged()
     }
 
-    /** Applies [next]'s microphone to PJSIP and shows it only once applied: never "muted" while sending. */
-    private fun changeMicrophone(next: CallAudio) {
-        if (!setMicrophoneLevel(next.microphoneOff)) return
-        Log.i(TAG, "Microphone ${if (next.microphoneOff) "off" else "on"} (ours: ${next.muted}, system: ${next.systemMuted})")
-        _callAudio.update { it.copy(muted = next.muted, systemMuted = next.systemMuted) }
+    private fun logMicrophone(why: String) {
+        val a = audioControl.state.value
+        Log.i(
+            TAG,
+            "Microphone $why: ${if (a.microphoneOff) "off" else "on"} (ours: ${a.muted}, system: ${a.systemMuted}, " +
+                "level ${if (a.gainOff) 0 else 1}${if (a.microphonePending) ", pending" else ""}" +
+                "${if (a.microphoneConnected) "" else ", not connected"})",
+        )
+    }
+
+    /**
+     * After any change to the microphone: connect or disconnect it as [CallAudio.microphoneConnected]
+     * says, and while a level could not be set, try again every [MIC_RETRY_MS] for as long as
+     * that call lasts.
+     */
+    private fun microphoneChanged() {
+        val call = current ?: return
+        call.wireMicrophone()
+        val state = audioControl.state.value
+        if (state.callId != call.id || !state.microphonePending || retrying == call.id) return
+        retrying = call.id
+        delayer.schedule({
+            post {
+                retrying = 0
+                if (current?.id != call.id) return@post
+                audioControl.retry(call.id)
+                microphoneChanged()
+            }
+        }, MIC_RETRY_MS, TimeUnit.MILLISECONDS)
     }
 
     /** Call [callId] is the current one and was answered here. */
-    private fun isAnswered(callId: Long): Boolean = current?.id == callId && _callAudio.value.callId == callId
+    private fun isAnswered(callId: Long): Boolean = current?.id == callId && audioControl.state.value.callId == callId
 
     /**
      * Mutes our side inside PJSIP (#91), not the phone's microphone: the capture port's level
@@ -448,6 +501,10 @@ class PjsipEngine(context: Context) : SipEngine {
         private var recorder: AudioMediaRecorder? = null
         private var recording: File? = null
 
+        /** The call's audio port our microphone goes to, and whether it is connected (#91). */
+        var micPort: AudioMedia? = null
+        var micConnected = false
+
         override fun onCallState(prm: OnCallStateParam) {
             val info = info
             if (current !== this) {
@@ -499,11 +556,16 @@ class PjsipEngine(context: Context) : SipEngine {
                         m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
                     ) {
                         val callAudio = getAudioMedia(i)
-                        devices.captureDevMedia.startTransmit(callAudio)
-                        setMicrophoneLevel(_callAudio.value.microphoneOff) // also after a re-INVITE
                         callAudio.startTransmit(devices.playbackDevMedia)
                         // Each time: renewed media (#90) brings a new call audio port.
-                        startRecording(callAudio, devices.captureDevMedia)
+                        startRecording(callAudio)
+                        // Our microphone last, and only if its level is right: the level is
+                        // set again first (also after a re-INVITE), so a muted microphone
+                        // never reaches the call or the recording, even for a moment.
+                        micPort = callAudio
+                        micConnected = false
+                        audioControl.retry(id)
+                        microphoneChanged()
                     }
                 }
                 Reference.reachabilityFence(ci)
@@ -513,13 +575,13 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         /**
-         * Records both voices (#49): the door's (the call's audio) and ours (the microphone),
-         * which PJSIP's conference bridge mixes into one WAV. One recorder per call, only if
+         * Records both voices (#49): the door's (the call's audio) and ours (the microphone,
+         * connected by [wireMicrophone]), which PJSIP's conference bridge mixes into one WAV. One recorder per call, only if
          * recording is on; a failure only logs, the call goes on. When PJSIP renews the call's
          * media (network change, #90) the call audio is a new port: connect it to the same
          * recorder (connecting a pair twice only logs "already exists").
          */
-        private fun startRecording(callAudio: AudioMedia, microphone: AudioMedia) {
+        private fun startRecording(callAudio: AudioMedia) {
             recorder?.let { rec ->
                 try {
                     callAudio.startTransmit(rec)
@@ -535,7 +597,6 @@ class PjsipEngine(context: Context) : SipEngine {
                 val file = File(dir, "$id.wav")
                 rec = AudioMediaRecorder().apply { createRecorder(file.path) }
                 callAudio.startTransmit(rec)
-                microphone.startTransmit(rec)
                 recorder = rec
                 recording = file
                 _recording.value = ActiveRecording(id, System.nanoTime())
@@ -545,6 +606,31 @@ class PjsipEngine(context: Context) : SipEngine {
                 // Free it here, on the pjsip thread: left to the GC, its finalizer would
                 // delete it from a thread PJSIP does not know.
                 if (recorder == null) runCatching { rec?.delete() }
+            }
+        }
+
+        /**
+         * Connects our microphone to the call and the recording, or takes it out of both, as
+         * [CallAudio.microphoneConnected] says: out while a mute could not be applied, or
+         * while Telecom's mute is not known yet. The door's audio and its recording go on.
+         */
+        fun wireMicrophone() {
+            val port = micPort ?: return
+            val want = audioControl.state.value.let { it.callId == id && it.microphoneConnected }
+            if (want == micConnected) return
+            try {
+                val mic = ep.audDevManager().captureDevMedia
+                if (want) {
+                    mic.startTransmit(port)
+                    recorder?.let { mic.startTransmit(it) }
+                } else {
+                    mic.stopTransmit(port)
+                    recorder?.let { mic.stopTransmit(it) }
+                    Log.w(TAG, "Microphone kept out of the call until its mute is applied")
+                }
+                micConnected = want
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not ${if (want) "connect" else "disconnect"} the microphone", e)
             }
         }
 
@@ -693,6 +779,10 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private companion object {
         const val TAG = "DoorBellus"
+        /** Retry of a microphone level that could not be set (#91). */
+        const val MIC_RETRY_MS = 1000L
+        /** How long our microphone waits for Telecom's mute before going on without it. */
+        const val MUTE_WAIT_MS = 2000L
     }
 }
 
