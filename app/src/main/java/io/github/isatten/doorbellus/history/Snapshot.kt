@@ -64,7 +64,9 @@ internal fun authorization(
     val nc = "00000001"
     val response = if (qop != null) md5("$ha1:$nonce:$nc:$cnonce:$qop:$ha2") else md5("$ha1:$nonce:$ha2")
     return buildString {
-        append("Digest username=\"$user\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", algorithm=MD5, response=\"$response\"")
+        append("Digest username=\"$user\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", response=\"$response\"")
+        // Only when asked for: some RTSP servers (Reolink) refuse an answer with fields they didn't ask for.
+        if ("algorithm" in params) append(", algorithm=${params["algorithm"]}")
         if (qop != null) append(", qop=$qop, nc=$nc, cnonce=\"$cnonce\"")
         params["opaque"]?.let { append(", opaque=\"$it\"") }
     }
