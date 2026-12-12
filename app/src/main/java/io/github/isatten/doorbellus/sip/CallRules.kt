@@ -71,6 +71,16 @@ internal fun registrationState(regIsActive: Boolean, code: Int, reason: String):
 internal fun needsReRegister(state: RegistrationState): Boolean =
     state !is RegistrationState.Registered && state !is RegistrationState.Registering
 
+/**
+ * The video window we draw into ([attached]) no longer belongs to the call: PJSIP renewed
+ * the call's media (a re-INVITE with REINIT_MEDIA after a network change, #90) and the
+ * call's incoming window is now [incoming], or none yet. That window was destroyed and must
+ * never be touched again. A window id may be reused by the new stream, so the caller must
+ * also check when the media is torn down, before the new window exists.
+ */
+internal fun videoWindowGone(attached: Int?, incoming: Int?): Boolean =
+    attached != null && attached != incoming
+
 /** Size of the first SIP picture; 16:9 when the renderer does not know it yet. */
 internal fun firstVideoSize(width: Int, height: Int): VideoSize =
     if (width > 0 && height > 0) VideoSize(width, height) else VideoSize(16, 9)

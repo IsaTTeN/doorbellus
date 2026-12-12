@@ -166,6 +166,18 @@ class NeedsReRegisterTest {
     @Test fun `failed registers again`() = assertTrue(needsReRegister(RegistrationState.Failed("408 Request Timeout")))
 }
 
+class VideoWindowGoneTest {
+    @Test fun `no window attached is never gone`() = assertFalse(videoWindowGone(null, null))
+
+    @Test fun `no window attached while the call has one`() = assertFalse(videoWindowGone(null, 0))
+
+    @Test fun `same window is still ours`() = assertFalse(videoWindowGone(0, 0))
+
+    @Test fun `media torn down leaves no incoming window`() = assertTrue(videoWindowGone(0, null))
+
+    @Test fun `new stream got another window`() = assertTrue(videoWindowGone(0, 2))
+}
+
 class FirstVideoSizeTest {
     @Test fun `known size is used`() = assertEquals(VideoSize(1280, 720), firstVideoSize(1280, 720))
 
