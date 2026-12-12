@@ -110,7 +110,10 @@ class DoorBellusApp : Application() {
 internal fun DoorbellConfig.remoteLogsConfig() = RemoteLogsConfig(
     enabled = remoteLogs,
     server = logServer,
-    secrets = (listOf(sipPassword) + doorbells.flatMap { listOf(it.password, it.dtmfCode, it.dtmfCode.replace(",", "")) })
+    secrets = (
+        listOf(sipPassword, haToken) +
+            doorbells.flatMap { listOf(it.password, it.indoorPassword, it.dtmfCode, it.dtmfCode.replace(",", "")) }
+        )
         .filter { it.isNotBlank() },
 )
 

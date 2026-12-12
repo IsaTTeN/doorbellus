@@ -65,11 +65,17 @@ class RemoteLogs(private val context: Context) {
     @Volatile private var uploadFailing = false
     private var lastUploadMs = 0L // on the executor only
 
+    private var applied = false // the settings as read at startup have been applied
+
     @Synchronized
     fun apply(new: RemoteLogsConfig) {
         val wasOn = config.enabled
         config = new
         redactor = Redactor(new.secrets)
+        // Turned on by the user now: only what is logged from now on. At startup, with logs
+        // already on, the whole process's logs (its start included) were consented to.
+        if (new.enabled && !wasOn && applied) lastLineTimeMs = System.currentTimeMillis()
+        applied = true
         when {
             new.enabled && !wasOn -> start()
             !new.enabled && wasOn -> stop()
