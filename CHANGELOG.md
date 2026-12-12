@@ -78,7 +78,8 @@ published on Google Play.
 - Video details under the doorbell's video, during calls and in Watch live: RTSP or
   SIP, format, resolution and time to the first image; can be turned off [#75].
 - A choice of language for the app (the phone's, Spanish or English), on Android 13
-  and later [#75].
+  and later [#75]. Kept in backups; following the phone, the app is in Spanish if the
+  phone's first language is Spanish and in English otherwise [#98].
 - Back up every setting, passwords and the home photos included, to a file in
   `Download/DoorBellus` encrypted with a password of the user's choice (AES-256-GCM,
   PBKDF2), and restore it on another phone or after reinstalling [#63, #64].

@@ -215,7 +215,7 @@
     <string name="video_info_help">Debajo del vídeo del portero, en las llamadas y en «Ver en directo», en letra pequeña: si llega por RTSP o SIP, su formato, su resolución y cuánto tardó la primera imagen.</string>
     <string name="language">Idioma</string>
     <string name="language_system">El del móvil</string>
-    <string name="language_help">El idioma de la app. «El del móvil»: el mismo que el teléfono.</string>
+    <string name="language_help">El idioma de la app. «El del móvil»: español si el móvil está en español; si no, inglés. Se guarda en la copia de seguridad.</string>
     <string name="about_contact">Contacto: %1$s</string>
     <string name="keep">Conservar</string>
     <string name="kept">Conservada</string>

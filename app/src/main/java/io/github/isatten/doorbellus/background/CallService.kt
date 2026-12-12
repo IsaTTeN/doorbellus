@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.DoorBellusApp
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.history.CallRecord
@@ -64,6 +65,9 @@ class CallService : Service() {
     private var types = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // Notifications in the app's language (see AppLanguage.kt).
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(withAppLanguage(newBase))
 
     override fun onCreate() {
         super.onCreate()
