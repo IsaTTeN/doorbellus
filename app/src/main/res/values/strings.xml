@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DoorBellus</string>
+    <string name="app_name" translatable="false">DoorBellus</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="settings_autosave">Changes are saved as you make them.</string>

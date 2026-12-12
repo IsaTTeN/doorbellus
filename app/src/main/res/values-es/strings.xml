@@ -90,10 +90,12 @@
     <plurals name="reg_ok">
         <item quantity="one">Listo: el portero sonará aquí</item>
         <item quantity="other">Listo: los porteros sonarán aquí</item>
+        <item quantity="many">Listo: los porteros sonarán aquí</item>
     </plurals>
     <plurals name="background_ok">
         <item quantity="one">El portero sonará aunque la app esté cerrada y el móvil bloqueado.</item>
         <item quantity="other">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
+        <item quantity="many">Los porteros sonarán aunque la app esté cerrada y el móvil bloqueado.</item>
     </plurals>
     <string name="section_indoor_camera">Cámara interior (RTSP)</string>
     <string name="indoor_camera_help">Opcional: una cámara dentro, que mira a la misma puerta. Al contestar la llamada se ve debajo del vídeo del portero, también en «Ver en directo». Ejemplo: 192.168.1.50/cam/realmonitor?channel=1&amp;subtype=1; rtsp:// y el usuario y la contraseña de abajo se añaden solos.</string>
@@ -130,6 +132,7 @@
     <plurals name="history_n_days">
         <item quantity="one">%d día</item>
         <item quantity="other">%d días</item>
+        <item quantity="many">%d días</item>
     </plurals>
     <string name="record_calls">Grabar audio</string>
     <string name="record_calls_help">Tu voz y la del portero, guardadas con la llamada en Llamadas.</string>
