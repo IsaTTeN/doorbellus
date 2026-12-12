@@ -46,7 +46,11 @@ internal fun <T : Any> shouldSendPendingDtmf(startedOn: T, current: T?, state: C
  * declined it here ([declined]) or the PBX says it was answered elsewhere (another phone
  * of the ring group).
  */
-internal fun endReason(wasRinging: Boolean, lastReason: String, declined: Boolean = false): EndReason {
+internal fun endReason(
+    wasRinging: Boolean,
+    lastReason: String,
+    declined: Boolean = false,
+): EndReason {
     val elsewhere = lastReason.contains("elsewhere", ignoreCase = true)
     return when {
         wasRinging && declined -> EndReason.DECLINED

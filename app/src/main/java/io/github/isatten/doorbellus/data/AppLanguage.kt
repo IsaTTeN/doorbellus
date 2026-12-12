@@ -26,7 +26,8 @@ const val LANGUAGE_PHONE = ""
 fun phoneLanguage(phoneFirst: String?): String = phoneFirst?.takeIf { it in APP_LANGUAGES } ?: "en"
 
 /** A stored language setting the app can use: one of [APP_LANGUAGES], else the phone's. */
-fun languageSetting(stored: String?): String = stored?.takeIf { it in APP_LANGUAGES } ?: LANGUAGE_PHONE
+fun languageSetting(stored: String?): String =
+    stored?.takeIf { it in APP_LANGUAGES } ?: LANGUAGE_PHONE
 
 /** The language chosen in Settings or in Android's app settings, or [LANGUAGE_PHONE]. */
 fun chosenLanguage(context: Context): String {
@@ -37,9 +38,15 @@ fun chosenLanguage(context: Context): String {
 
 /** Makes [tag] the app's language (Android 13+); Android then recreates the screens. */
 fun chooseLanguage(context: Context, tag: String) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || chosenLanguage(context) == tag) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || chosenLanguage(context) == tag) {
+        return
+    }
     context.getSystemService(LocaleManager::class.java).applicationLocales =
-        if (tag == LANGUAGE_PHONE) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        if (tag == LANGUAGE_PHONE) {
+            LocaleList.getEmptyLocaleList()
+        } else {
+            LocaleList.forLanguageTags(tag)
+        }
 }
 
 /**
@@ -54,6 +61,8 @@ fun withAppLanguage(base: Context): Context {
     val locale = if (phone?.language == language) phone else Locale.forLanguageTag(language)
     val current = base.resources.configuration.locales
     if (current.size() == 1 && current[0] == locale) return base
-    val config = Configuration(base.resources.configuration).apply { setLocales(LocaleList(locale)) }
+    val config = Configuration(base.resources.configuration).apply {
+        setLocales(LocaleList(locale))
+    }
     return base.createConfigurationContext(config)
 }

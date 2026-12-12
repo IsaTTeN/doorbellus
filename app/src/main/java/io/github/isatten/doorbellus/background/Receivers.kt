@@ -14,7 +14,11 @@ import kotlinx.coroutines.launch
 /** After a restart or an app update: start waiting for the doorbell again, if configured. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
+            intent.action != Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            return
+        }
         Log.i("DoorBellus", "${intent.action}: starting the background service if configured")
         val app = context.applicationContext as DoorBellusApp
         val pending = goAsync()

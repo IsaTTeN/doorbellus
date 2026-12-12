@@ -3,7 +3,6 @@ package io.github.isatten.doorbellus.video
 import android.os.SystemClock
 import android.util.Log
 import android.view.LayoutInflater
-import io.github.isatten.doorbellus.R
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -16,28 +15,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.PlayerView
+import io.github.isatten.doorbellus.R
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
 
 /** What the RTSP view is doing, for the UI to show. */
 sealed interface RtspStatus {
     data object Connecting : RtspStatus
+
     /** First frame on screen; [startupMs] = time from connect to first frame; the stream's format and size. */
-    data class Playing(val startupMs: Long, val codec: String? = null, val width: Int = 0, val height: Int = 0) : RtspStatus
+    data class Playing(
+        val startupMs: Long,
+        val codec: String? = null,
+        val width: Int = 0,
+        val height: Int = 0,
+    ) : RtspStatus
     data class Error(val message: String) : RtspStatus
 }
+
+/** Shape of the door station's picture (main and sub stream show the same 16:9 scene). */
+const val CAMERA_ASPECT = 16f / 9f
 
 /**
  * Live RTSP view of the doorbell, tuned for low latency. Reconnects by itself
@@ -48,9 +57,6 @@ sealed interface RtspStatus {
  * [CAMERA_ASPECT]. The sub stream (352x288) is the same 16:9 scene squeezed,
  * so drawing it as-is would look taller than the SIP video (1280x720).
  */
-/** Shape of the door station's picture (main and sub stream show the same 16:9 scene). */
-const val CAMERA_ASPECT = 16f / 9f
-
 @OptIn(UnstableApi::class)
 @Composable
 fun RtspVideo(
@@ -89,7 +95,10 @@ fun RtspVideo(
         soundPlayed = false
         onStatus(RtspStatus.Connecting)
         player.addAnalyticsListener(object : AnalyticsListener {
-            override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+            override fun onAudioPositionAdvancing(
+                eventTime: AnalyticsListener.EventTime,
+                playoutStartSystemTimeMs: Long,
+            ) {
                 soundPlayed = true
             }
         })
@@ -143,7 +152,9 @@ fun RtspVideo(
         if (!listen || !firstFrameShown || soundStuck) return@LaunchedEffect
         val shownAt = player.currentPosition
         delay(SOUND_WAIT_MS)
-        val soundChosen = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        val soundChosen = player.currentTracks.groups.any {
+            it.type == C.TRACK_TYPE_AUDIO && it.isSelected
+        }
         if (soundChosen && !soundPlayed && player.currentPosition - shownAt < SOUND_WAIT_MS / 4) {
             Log.w("DoorBellus", "RTSP sound never came; playing the picture without it")
             soundStuck = true
@@ -168,7 +179,10 @@ fun RtspVideo(
             if (wanted != catchingUp) {
                 catchingUp = wanted
                 player.setPlaybackSpeed(if (wanted) CATCH_UP_SPEED else 1f)
-                Log.i("DoorBellus", if (wanted) "RTSP ${behind} ms behind: catching up" else "RTSP live again")
+                Log.i(
+                    "DoorBellus",
+                    if (wanted) "RTSP $behind ms behind: catching up" else "RTSP live again",
+                )
             }
         }
     }
@@ -184,7 +198,9 @@ fun RtspVideo(
     AndroidView(
         modifier = modifier,
         // From a layout: the surface type (TextureView) can only be chosen there.
-        factory = { LayoutInflater.from(it).inflate(R.layout.rtsp_player_view, null) as PlayerView },
+        factory = {
+            LayoutInflater.from(it).inflate(R.layout.rtsp_player_view, null) as PlayerView
+        },
         update = { it.player = player },
     )
 }

@@ -74,8 +74,14 @@ class SettingsSaverTest {
 
     @Test fun `an invalid sip server keeps the stored one`() {
         val old = DoorbellConfig(sipServer = "pbx.example:5070")
-        assertEquals("pbx.example:5070", storable(old.copy(sipServer = "pbx.example:99999"), old).sipServer)
-        assertEquals("pbx.example:5070", storable(old.copy(sipServer = "pbx example"), old).sipServer)
+        assertEquals(
+            "pbx.example:5070",
+            storable(old.copy(sipServer = "pbx.example:99999"), old).sipServer,
+        )
+        assertEquals(
+            "pbx.example:5070",
+            storable(old.copy(sipServer = "pbx example"), old).sipServer,
+        )
     }
 
     @Test fun `a valid or cleared sip server is stored`() {
@@ -92,7 +98,15 @@ class SettingsSaverTest {
 
     @Test fun `every other field is stored as edited`() {
         val edited = DoorbellConfig(
-            doorbells = listOf(Doorbell(id = "1", host = "door.lan", password = " p ", listen = true, dtmfCode = "1#")),
+            doorbells = listOf(
+                Doorbell(
+                    id = "1",
+                    host = "door.lan",
+                    password = " p ",
+                    listen = true,
+                    dtmfCode = "1#",
+                ),
+            ),
             sipPassword = " s ",
             remoteLogs = true,
         )

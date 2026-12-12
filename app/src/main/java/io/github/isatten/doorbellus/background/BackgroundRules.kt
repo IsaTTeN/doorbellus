@@ -5,9 +5,9 @@ import android.telecom.DisconnectCause
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.forCaller
-import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
+import io.github.isatten.doorbellus.sip.REGISTRATION_EXPIRES_SEC
 
 /*
  * Pure decisions of the background service, kept apart from Android so they can be unit
@@ -31,11 +31,18 @@ internal fun callerName(from: String, caller: String, doorbells: List<Doorbell>)
     doorbells.forCaller(caller)?.name?.trim()?.ifEmpty { null } ?: from
 
 /** [doorbells]: to show the calling doorbell's name instead of the PBX's. */
-internal fun callAlert(state: CallState, doorbells: List<Doorbell> = emptyList()): CallAlert = when (state) {
-    is CallState.Incoming -> CallAlert.Ring(callerName(state.from, state.caller, doorbells), state.id)
-    is CallState.Active -> CallAlert.InCall(callerName(state.from, state.caller, doorbells), state.id)
-    is CallState.Ended, CallState.Idle -> CallAlert.Quiet
-}
+internal fun callAlert(state: CallState, doorbells: List<Doorbell> = emptyList()): CallAlert =
+    when (state) {
+        is CallState.Incoming -> CallAlert.Ring(
+            callerName(state.from, state.caller, doorbells),
+            state.id,
+        )
+        is CallState.Active -> CallAlert.InCall(
+            callerName(state.from, state.caller, doorbells),
+            state.id,
+        )
+        is CallState.Ended, CallState.Idle -> CallAlert.Quiet
+    }
 
 /** How a ringing call shows. */
 internal enum class Ringing {
@@ -66,11 +73,12 @@ internal enum class Ringing {
  * @param locked over the lock screen the notification shows no heads-up: it keeps ringing
  *   as it is under the call screen.
  */
-internal fun ringing(alert: CallAlert, appInFront: Boolean, locked: Boolean = false): Ringing = when {
-    alert !is CallAlert.Ring -> Ringing.NONE
-    !appInFront || locked -> Ringing.NOTIFICATION
-    else -> Ringing.SCREEN
-}
+internal fun ringing(alert: CallAlert, appInFront: Boolean, locked: Boolean = false): Ringing =
+    when {
+        alert !is CallAlert.Ring -> Ringing.NONE
+        !appInFront || locked -> Ringing.NOTIFICATION
+        else -> Ringing.SCREEN
+    }
 
 /** How the call notification looks, from the settings. */
 internal data class CallLook(
@@ -95,7 +103,9 @@ internal fun callLook(config: DoorbellConfig) = CallLook(
 internal fun serviceTypes(alert: CallAlert, micGranted: Boolean): Int {
     var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
     if (alert !is CallAlert.Quiet) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
-    if (alert is CallAlert.InCall && micGranted) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    if (alert is CallAlert.InCall && micGranted) {
+        types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    }
     return types
 }
 
@@ -127,7 +137,12 @@ internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle
 internal const val KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000L
 
 /** What still stops the doorbell from ringing with the app closed, in the order to fix it. */
-enum class BackgroundIssue { LOCAL_NETWORK_OFF, NOTIFICATIONS_OFF, FULL_SCREEN_OFF, BATTERY_OPTIMIZED }
+enum class BackgroundIssue {
+    LOCAL_NETWORK_OFF,
+    NOTIFICATIONS_OFF,
+    FULL_SCREEN_OFF,
+    BATTERY_OPTIMIZED,
+}
 
 /**
  * @param localNetworkAllowed Android 17+ blocks the home network (the PBX, the door station)

@@ -87,11 +87,15 @@ class RtspUrlTest {
     @Test fun `custom template uses its sub stream by default`() =
         assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream2", custom.rtspUrl())
 
-    @Test fun `custom template uses its main stream in high quality`() =
-        assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream1", custom.copy(highQuality = true).rtspUrl())
+    @Test fun `custom template uses its main stream in high quality`() = assertEquals(
+        "rtsp://admin:secret@192.0.2.10:8554/stream1",
+        custom.copy(highQuality = true).rtspUrl(),
+    )
 
-    @Test fun `custom template without a sub stream always uses the main one`() =
-        assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream1", custom.copy(rtspSub = " ").rtspUrl())
+    @Test fun `custom template without a sub stream always uses the main one`() = assertEquals(
+        "rtsp://admin:secret@192.0.2.10:8554/stream1",
+        custom.copy(rtspSub = " ").rtspUrl(),
+    )
 
     @Test fun `custom template encodes the credentials and trims the host`() = assertEquals(
         "rtsp://us%3Aer:p%40ss%2F%7Bhost%7D@door.lan:8554/stream2",
@@ -104,8 +108,15 @@ class RtspUrlTest {
     )
 
     @Test fun `custom camera is complete with a main template, no host or user needed`() {
-        assertTrue(Doorbell(rtspPreset = RtspPreset.CUSTOM, rtspMain = "rtsp://cam.lan/live").isCameraComplete)
-        assertFalse(Doorbell(rtspPreset = RtspPreset.CUSTOM, host = "h", username = "u").isCameraComplete)
+        assertTrue(
+            Doorbell(
+                rtspPreset = RtspPreset.CUSTOM,
+                rtspMain = "rtsp://cam.lan/live",
+            ).isCameraComplete,
+        )
+        assertFalse(
+            Doorbell(rtspPreset = RtspPreset.CUSTOM, host = "h", username = "u").isCameraComplete,
+        )
     }
 
     @Test fun `no indoor camera by default`() = assertEquals(null, camera.indoorRtspUrl())
@@ -135,7 +146,11 @@ class RtspUrlTest {
 
     @Test fun `indoor full address gets the credentials too`() = assertEquals(
         "rtsp://hall:pw@192.0.2.20:554/stream",
-        camera.copy(indoorRtsp = "rtsp://192.0.2.20:554/stream", indoorUser = "hall", indoorPassword = "pw").indoorRtspUrl(),
+        camera.copy(
+            indoorRtsp = "rtsp://192.0.2.20:554/stream",
+            indoorUser = "hall",
+            indoorPassword = "pw",
+        ).indoorRtspUrl(),
     )
 
     @Test fun `indoor address without user is used as typed`() = assertEquals(

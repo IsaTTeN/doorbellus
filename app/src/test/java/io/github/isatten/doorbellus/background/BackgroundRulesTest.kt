@@ -22,8 +22,10 @@ class BackgroundRulesTest {
     @Test fun `an answered call is in call`() =
         assertEquals(CallAlert.InCall("Door", 7), callAlert(CallState.Active("Door", 7)))
 
-    @Test fun `two calls in a row from the same door are two alerts`() =
-        assertNotEquals(callAlert(CallState.Incoming("Door", 1)), callAlert(CallState.Incoming("Door", 2)))
+    @Test fun `two calls in a row from the same door are two alerts`() = assertNotEquals(
+        callAlert(CallState.Incoming("Door", 1)),
+        callAlert(CallState.Incoming("Door", 2)),
+    )
 
     @Test fun `idle and every kind of end are quiet`() {
         assertEquals(CallAlert.Quiet, callAlert(CallState.Idle))
@@ -37,10 +39,15 @@ class BackgroundRulesTest {
         assertEquals(Ringing.SCREEN, ringing(CallAlert.Ring("Door", 7), appInFront = true))
 
     @Test fun `over the lock screen the notification keeps ringing under the call screen`() =
-        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = true, locked = true))
+        assertEquals(
+            Ringing.NOTIFICATION,
+            ringing(CallAlert.Ring("Door", 7), appInFront = true, locked = true),
+        )
 
-    @Test fun `a call screen left for another app rings with its heads-up again`() =
-        assertEquals(Ringing.NOTIFICATION, ringing(CallAlert.Ring("Door", 7), appInFront = false, locked = false))
+    @Test fun `a call screen left for another app rings with its heads-up again`() = assertEquals(
+        Ringing.NOTIFICATION,
+        ringing(CallAlert.Ring("Door", 7), appInFront = false, locked = false),
+    )
 
     @Test fun `nothing rings without a ringing call`() {
         listOf(true, false).forEach { inFront ->
@@ -52,10 +59,22 @@ class BackgroundRulesTest {
     @Test fun `the call shows the calling doorbell's name, the PBX's otherwise`() {
         val front = Doorbell(id = "f", name = " Front door ", sipCaller = "9010")
         val gate = Doorbell(id = "g", name = "Gate", sipCaller = "9011")
-        assertEquals(CallAlert.Ring("Front door", 7), callAlert(CallState.Incoming("Door", 7, "9010"), listOf(front, gate)))
-        assertEquals(CallAlert.InCall("Gate", 7), callAlert(CallState.Active("Door", 7, "9011"), listOf(front, gate)))
-        assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7, "9099"), listOf(front, gate)))
-        assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7, "9010"), listOf(front.copy(name = " "))))
+        assertEquals(
+            CallAlert.Ring("Front door", 7),
+            callAlert(CallState.Incoming("Door", 7, "9010"), listOf(front, gate)),
+        )
+        assertEquals(
+            CallAlert.InCall("Gate", 7),
+            callAlert(CallState.Active("Door", 7, "9011"), listOf(front, gate)),
+        )
+        assertEquals(
+            CallAlert.Ring("Door", 7),
+            callAlert(CallState.Incoming("Door", 7, "9099"), listOf(front, gate)),
+        )
+        assertEquals(
+            CallAlert.Ring("Door", 7),
+            callAlert(CallState.Incoming("Door", 7, "9010"), listOf(front.copy(name = " "))),
+        )
         assertEquals(CallAlert.Ring("Door", 7), callAlert(CallState.Incoming("Door", 7, "9010")))
     }
 
@@ -69,8 +88,10 @@ class BackgroundRulesTest {
         assertFalse(callLook(DoorbellConfig(viewButton = false)).view)
     }
 
-    @Test fun `waiting is special use only`() =
-        assertEquals(FOREGROUND_SERVICE_TYPE_SPECIAL_USE, serviceTypes(CallAlert.Quiet, micGranted = true))
+    @Test fun `waiting is special use only`() = assertEquals(
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+        serviceTypes(CallAlert.Quiet, micGranted = true),
+    )
 
     @Test fun `ringing adds phone call but never the microphone`() = assertEquals(
         FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL,
@@ -78,7 +99,8 @@ class BackgroundRulesTest {
     )
 
     @Test fun `an answered call adds phone call and the microphone`() = assertEquals(
-        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL or FOREGROUND_SERVICE_TYPE_MICROPHONE,
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE or FOREGROUND_SERVICE_TYPE_PHONE_CALL or
+            FOREGROUND_SERVICE_TYPE_MICROPHONE,
         serviceTypes(CallAlert.InCall("Door", 7), micGranted = true),
     )
 
@@ -87,28 +109,47 @@ class BackgroundRulesTest {
         serviceTypes(CallAlert.InCall("Door", 7), micGranted = false),
     )
 
-    @Test fun `telecom hears missed calls as missed`() =
-        assertEquals(DisconnectCause.MISSED, telecomDisconnectCause(CallState.Ended(EndReason.MISSED)))
+    @Test fun `telecom hears missed calls as missed`() = assertEquals(
+        DisconnectCause.MISSED,
+        telecomDisconnectCause(CallState.Ended(EndReason.MISSED)),
+    )
 
-    @Test fun `telecom hears a call answered elsewhere as ended remotely`() =
-        assertEquals(DisconnectCause.REMOTE, telecomDisconnectCause(CallState.Ended(EndReason.ANSWERED_ELSEWHERE)))
+    @Test fun `telecom hears a call answered elsewhere as ended remotely`() = assertEquals(
+        DisconnectCause.REMOTE,
+        telecomDisconnectCause(CallState.Ended(EndReason.ANSWERED_ELSEWHERE)),
+    )
 
-    @Test fun `telecom hears a hung up call as local`() =
-        assertEquals(DisconnectCause.LOCAL, telecomDisconnectCause(CallState.Ended(EndReason.HUNG_UP)))
+    @Test fun `telecom hears a hung up call as local`() = assertEquals(
+        DisconnectCause.LOCAL,
+        telecomDisconnectCause(CallState.Ended(EndReason.HUNG_UP)),
+    )
 
     @Test fun `telecom hears an already cleared call as local`() =
         assertEquals(DisconnectCause.LOCAL, telecomDisconnectCause(CallState.Idle))
 
     @Test fun `telecom only gets the causes it accepts`() {
-        val accepted = setOf(DisconnectCause.LOCAL, DisconnectCause.REMOTE, DisconnectCause.MISSED, DisconnectCause.REJECTED)
-        EndReason.entries.forEach { assertTrue(telecomDisconnectCause(CallState.Ended(it)) in accepted) }
+        val accepted = setOf(
+            DisconnectCause.LOCAL,
+            DisconnectCause.REMOTE,
+            DisconnectCause.MISSED,
+            DisconnectCause.REJECTED,
+        )
+        EndReason.entries.forEach {
+            assertTrue(telecomDisconnectCause(CallState.Ended(it)) in accepted)
+        }
     }
 
     @Test fun `the service runs only with a complete sip account`() {
         assertTrue(shouldRunService(DoorbellConfig(sipServer = "pbx.example", sipUser = "9002")))
         assertFalse(shouldRunService(DoorbellConfig()))
         assertFalse(shouldRunService(DoorbellConfig(sipServer = "pbx.example")))
-        assertFalse(shouldRunService(DoorbellConfig(doorbells = listOf(Doorbell(host = "192.0.2.10", username = "viewer")))))
+        assertFalse(
+            shouldRunService(
+                DoorbellConfig(
+                    doorbells = listOf(Doorbell(host = "192.0.2.10", username = "viewer")),
+                ),
+            ),
+        )
     }
 
     @Test fun `the call screen stays until the end was shown`() {
@@ -118,8 +159,11 @@ class BackgroundRulesTest {
         assertTrue(callScreenDone(CallState.Idle))
     }
 
-    @Test fun `the service stays off while the sip line is switched off`() =
-        assertFalse(shouldRunService(DoorbellConfig(sipEnabled = false, sipServer = "pbx.example", sipUser = "9002")))
+    @Test fun `the service stays off while the sip line is switched off`() = assertFalse(
+        shouldRunService(
+            DoorbellConfig(sipEnabled = false, sipServer = "pbx.example", sipUser = "9002"),
+        ),
+    )
 
     @Test fun `registration outlives several missed keep-alives`() =
         assertTrue(REGISTRATION_EXPIRES_SEC * 1000L >= 3 * KEEP_ALIVE_INTERVAL_MS)
@@ -146,9 +190,21 @@ class BackgroundRulesTest {
     )
 
     @Test fun `each issue on its own`() {
-        assertEquals(listOf(BackgroundIssue.LOCAL_NETWORK_OFF), backgroundIssues(false, true, true, true))
-        assertEquals(listOf(BackgroundIssue.NOTIFICATIONS_OFF), backgroundIssues(true, false, true, true))
-        assertEquals(listOf(BackgroundIssue.FULL_SCREEN_OFF), backgroundIssues(true, true, false, true))
-        assertEquals(listOf(BackgroundIssue.BATTERY_OPTIMIZED), backgroundIssues(true, true, true, false))
+        assertEquals(
+            listOf(BackgroundIssue.LOCAL_NETWORK_OFF),
+            backgroundIssues(false, true, true, true),
+        )
+        assertEquals(
+            listOf(BackgroundIssue.NOTIFICATIONS_OFF),
+            backgroundIssues(true, false, true, true),
+        )
+        assertEquals(
+            listOf(BackgroundIssue.FULL_SCREEN_OFF),
+            backgroundIssues(true, true, false, true),
+        )
+        assertEquals(
+            listOf(BackgroundIssue.BATTERY_OPTIMIZED),
+            backgroundIssues(true, true, true, false),
+        )
     }
 }

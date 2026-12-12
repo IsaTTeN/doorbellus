@@ -53,7 +53,8 @@ val CallAudio.wantsMicrophoneOff: Boolean get() = muted || systemMuted
  * The microphone may be connected to the call and the recording: the system's mute is known,
  * and a mute asked for is applied in PJSIP. If muting failed, the microphone stays out.
  */
-val CallAudio.microphoneConnected: Boolean get() = systemMuteKnown && (!wantsMicrophoneOff || gainOff)
+val CallAudio.microphoneConnected: Boolean get() = systemMuteKnown &&
+    (!wantsMicrophoneOff || gainOff)
 
 /** Our voice is really kept out (not connected, or at level 0): what the mute button shows. */
 val CallAudio.microphoneOff: Boolean get() = !microphoneConnected || gainOff
@@ -65,7 +66,8 @@ val CallAudio.microphonePending: Boolean get() = gainOff != wantsMicrophoneOff
 private val HEADSETS = setOf(AudioOutput.WIRED_HEADSET, AudioOutput.BLUETOOTH)
 
 /** With the loudspeaker off: headphones first (wired, then Bluetooth), then the earpiece. */
-private val PERSONAL_ORDER = listOf(AudioOutput.WIRED_HEADSET, AudioOutput.BLUETOOTH, AudioOutput.EARPIECE)
+private val PERSONAL_ORDER =
+    listOf(AudioOutput.WIRED_HEADSET, AudioOutput.BLUETOOTH, AudioOutput.EARPIECE)
 
 /**
  * A call starts on the loudspeaker unless headphones are connected: someone answering from a
@@ -79,7 +81,11 @@ fun startOnSpeaker(available: Collection<AudioOutput>): Boolean = available.none
  * second Bluetooth one), and once the last one is gone it is back on the loudspeaker.
  * Anything else leaves [speaker] as it was.
  */
-fun <K> speakerAfterDevicesChanged(speaker: Boolean, before: Map<K, AudioOutput>, after: Map<K, AudioOutput>): Boolean {
+fun <K> speakerAfterDevicesChanged(
+    speaker: Boolean,
+    before: Map<K, AudioOutput>,
+    after: Map<K, AudioOutput>,
+): Boolean {
     val had = before.filterValues { it in HEADSETS }.keys
     val has = after.filterValues { it in HEADSETS }.keys
     return when {
@@ -95,20 +101,32 @@ fun <K> speakerAfterDevicesChanged(speaker: Boolean, before: Map<K, AudioOutput>
  * is. Null when nothing is available.
  */
 fun chooseOutput(speaker: Boolean, available: Collection<AudioOutput>): AudioOutput? {
-    val order = if (speaker) listOf(AudioOutput.SPEAKER) + PERSONAL_ORDER else PERSONAL_ORDER + AudioOutput.SPEAKER
+    val order = if (speaker) {
+        listOf(AudioOutput.SPEAKER) + PERSONAL_ORDER
+    } else {
+        PERSONAL_ORDER + AudioOutput.SPEAKER
+    }
     return order.firstOrNull { it in available }
 }
 
 /** What the loudspeaker button switches to when turned off; null if there is nothing but the loudspeaker. */
-fun personalOutput(available: Collection<AudioOutput>): AudioOutput? = PERSONAL_ORDER.firstOrNull { it in available }
+fun personalOutput(available: Collection<AudioOutput>): AudioOutput? =
+    PERSONAL_ORDER.firstOrNull { it in available }
 
 /**
  * The button's state from the confirmed [current] output and the [available] ones: off the
  * loudspeaker it names the output in use (the earpiece picked by the system even with a
  * Bluetooth headset around), on it the one it would switch to.
  */
-fun confirmedAudio(current: AudioOutput?, available: Collection<AudioOutput>): Pair<AudioOutput?, AudioOutput?> {
-    val personal = if (current != null && current != AudioOutput.SPEAKER) current else personalOutput(available)
+fun confirmedAudio(
+    current: AudioOutput?,
+    available: Collection<AudioOutput>,
+): Pair<AudioOutput?, AudioOutput?> {
+    val personal = if (current != null && current != AudioOutput.SPEAKER) {
+        current
+    } else {
+        personalOutput(available)
+    }
     return current to personal
 }
 

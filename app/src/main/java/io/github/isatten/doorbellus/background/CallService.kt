@@ -15,31 +15,29 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.DoorBellusApp
 import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.history.CallRecord
+import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.RecordingPlace
 import io.github.isatten.doorbellus.history.copyToDownloads
 import io.github.isatten.doorbellus.history.copyToFolder
 import io.github.isatten.doorbellus.history.downloadsAvailable
-import io.github.isatten.doorbellus.history.recordingPlace
-import io.github.isatten.doorbellus.history.recordingFileName
-import io.github.isatten.doorbellus.history.recordingMime
-import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.fetchSnapshot
 import io.github.isatten.doorbellus.history.followCall
 import io.github.isatten.doorbellus.history.mergeTracks
+import io.github.isatten.doorbellus.history.recordingFileName
+import io.github.isatten.doorbellus.history.recordingMime
+import io.github.isatten.doorbellus.history.recordingPlace
 import io.github.isatten.doorbellus.history.wavToM4a
-import java.io.File
-import java.time.ZoneId
-import kotlinx.coroutines.channels.Channel
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -47,6 +45,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
+import java.time.ZoneId
 
 /**
  * Keeps the app alive with the SIP account registered while the app is closed, and turns
@@ -67,7 +67,8 @@ class CallService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     // Notifications in the app's language (see AppLanguage.kt).
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(withAppLanguage(newBase))
+    override fun attachBaseContext(newBase: Context) =
+        super.attachBaseContext(withAppLanguage(newBase))
 
     override fun onCreate() {
         super.onCreate()
@@ -76,7 +77,10 @@ class CallService : Service() {
         notifications = CallNotifications(this).apply { createChannels() }
         if (!setForeground(app.engine.registration.value, CallAlert.Quiet)) {
             // Not in the foreground, Android would kill the app a few seconds from now.
-            Log.e(TAG, "Android refused every foreground service type: stopping the background service")
+            Log.e(
+                TAG,
+                "Android refused every foreground service type: stopping the background service",
+            )
             stopSelf()
             return
         }
@@ -88,9 +92,15 @@ class CallService : Service() {
             Log.i(TAG, "No SIP account: stopping the background service")
             stopSelf()
         }
-        scope.launch { app.settings.config.map(::callLook).distinctUntilChanged().collect { notifications.look = it } }
+        scope.launch {
+            app.settings.config.map(::callLook).distinctUntilChanged().collect {
+                notifications.look = it
+            }
+        }
         // The calling doorbell's name, from the settings as they are now (#17).
-        val alerts = combine(app.engine.call, app.settings.config) { call, config -> callAlert(call, config.doorbells) }
+        val alerts = combine(app.engine.call, app.settings.config) { call, config ->
+            callAlert(call, config.doorbells)
+        }
             .distinctUntilChanged()
         val keyguard = getSystemService(KeyguardManager::class.java)
         val ringings = combine(alerts, AppInFront.inFront) { alert, inFront ->
@@ -151,8 +161,12 @@ class CallService : Service() {
         val writes = Channel<CallRecord>(Channel.UNLIMITED)
         scope.launch(Dispatchers.IO) {
             for (record in writes) {
-                runCatching { app.history.put(record) }.onFailure { Log.e(TAG, "Call history not written", it) }
-                if (record.endedAt != null) runCatching { app.history.prune(System.currentTimeMillis(), days) }
+                runCatching {
+                    app.history.put(record)
+                }.onFailure { Log.e(TAG, "Call history not written", it) }
+                if (record.endedAt != null) {
+                    runCatching { app.history.prune(System.currentTimeMillis(), days) }
+                }
             }
         }
         // A call's recording, once it has ended (#49): to M4A, with the video if recorded, then
@@ -166,15 +180,24 @@ class CallService : Service() {
                     wavToM4a(wav, audio)
                     // Video and audio share their time origin: one MP4, in sync.
                     val made = video?.let { v ->
-                        runCatching { mergeTracks(listOf(v.file to v.startUs, audio to 0L), merged) }
-                            .onFailure { Log.e(TAG, "Could not add the video, keeping the audio", it) }
+                        runCatching {
+                            mergeTracks(listOf(v.file to v.startUs, audio to 0L), merged)
+                        }
+                            .onFailure {
+                                Log.e(TAG, "Could not add the video, keeping the audio", it)
+                            }
                             .getOrNull()?.let { merged }
                     } ?: audio
                     val withVideo = made == merged
                     val config = app.settings.config.first()
-                    val stored = storeRecording(app, callId, made, withVideo, config.recordingFolder)
+                    val stored =
+                        storeRecording(app, callId, made, withVideo, config.recordingFolder)
                     app.history.setRecording(callId, stored, made.length(), withVideo)
-                    app.history.pruneRecordings(System.currentTimeMillis(), config.recordingDays, config.recordingMaxBytes)
+                    app.history.pruneRecordings(
+                        System.currentTimeMillis(),
+                        config.recordingDays,
+                        config.recordingMaxBytes,
+                    )
                     Log.i(TAG, "Call recorded: ${made.extension} (${made.length() / 1024} KB)")
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not encode the recording", e)
@@ -189,7 +212,8 @@ class CallService : Service() {
         var record: CallRecord? = null
         scope.launch {
             app.engine.call.collect { state ->
-                val next = followCall(record, state, System.currentTimeMillis(), doorbells) ?: return@collect
+                val next = followCall(record, state, System.currentTimeMillis(), doorbells)
+                    ?: return@collect
                 if (next == record) return@collect
                 val started = record?.id != next.id
                 record = next
@@ -198,7 +222,9 @@ class CallService : Service() {
                 if (started && doorbell != null) {
                     launch(Dispatchers.IO) {
                         val jpeg = fetchSnapshot(doorbell) ?: return@launch
-                        runCatching { app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg)) }
+                        runCatching {
+                            app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg))
+                        }
                             .onFailure { Log.e(TAG, "Caller photo not stored", it) }
                     }
                 }
@@ -212,18 +238,31 @@ class CallService : Service() {
      * fails (folder gone, access lost), in the history's own. Returns the name for
      * [CallRecord.recording].
      */
-    private fun storeRecording(app: DoorBellusApp, callId: Long, made: File, video: Boolean, folder: String): String {
+    private fun storeRecording(
+        app: DoorBellusApp,
+        callId: Long,
+        made: File,
+        video: Boolean,
+        folder: String,
+    ): String {
         val place = recordingPlace(folder, downloadsAvailable)
         if (place != RecordingPlace.APP) {
             val call = app.history.records.value.firstOrNull { it.id == callId }
             val name = recordingFileName(
-                call?.startedAt ?: System.currentTimeMillis(), call?.doorbellName.orEmpty(), made.extension, ZoneId.systemDefault(),
+                call?.startedAt ?: System.currentTimeMillis(),
+                call?.doorbellName.orEmpty(),
+                made.extension,
+                ZoneId.systemDefault(),
             )
             val mime = recordingMime(video)
             runCatching {
-                if (place == RecordingPlace.FOLDER) copyToFolder(contentResolver, Uri.parse(folder), made, name, mime)
-                else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) copyToDownloads(contentResolver, made, name, mime)
-                else error("No Downloads before Android 10")
+                if (place == RecordingPlace.FOLDER) {
+                    copyToFolder(contentResolver, Uri.parse(folder), made, name, mime)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    copyToDownloads(contentResolver, made, name, mime)
+                } else {
+                    error("No Downloads before Android 10")
+                }
             }
                 .onSuccess { return it.toString() }
                 .onFailure { Log.e(TAG, "Could not save to $place, keeping it in the app", it) }
@@ -248,8 +287,9 @@ class CallService : Service() {
      * False if Android refused them all.
      */
     private fun setForeground(registration: RegistrationState, alert: CallAlert): Boolean {
-        val micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
+        val micGranted =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
         val notification = notifications.waiting(registration, alert)
         val choices = listOf(
             serviceTypes(alert, micGranted),
@@ -258,7 +298,12 @@ class CallService : Service() {
         ).distinct()
         for (wanted in choices) {
             try {
-                ServiceCompat.startForeground(this, CallNotifications.ID_SERVICE, notification, wanted)
+                ServiceCompat.startForeground(
+                    this,
+                    CallNotifications.ID_SERVICE,
+                    notification,
+                    wanted,
+                )
                 if (wanted != types) Log.i(TAG, "Foreground service types: $wanted")
                 types = wanted
                 return true
@@ -285,14 +330,18 @@ class CallService : Service() {
         fun startIfConfigured(context: Context, configured: Boolean) {
             if (!configured) return
             try {
-                ContextCompat.startForegroundService(context, Intent(context, CallService::class.java))
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, CallService::class.java),
+                )
             } catch (e: Exception) {
                 Log.w(TAG, "Could not start the background service", e)
             }
         }
 
         private fun keepAliveIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
-            context, 0,
+            context,
+            0,
             Intent(context, KeepAliveReceiver::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

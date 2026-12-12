@@ -1,63 +1,41 @@
 package io.github.isatten.doorbellus.ui
 
+import android.os.SystemClock
 import android.view.Surface
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
-import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.Doorbell
-import io.github.isatten.doorbellus.home.DoorState
-import io.github.isatten.doorbellus.sip.CallState
-import io.github.isatten.doorbellus.sip.EndReason
-import io.github.isatten.doorbellus.sip.callId
-import io.github.isatten.doorbellus.ui.theme.Brand
-import io.github.isatten.doorbellus.sip.VideoSize
-import io.github.isatten.doorbellus.video.CAMERA_ASPECT
-import io.github.isatten.doorbellus.video.RtspVideo
-import io.github.isatten.doorbellus.video.SipVideo
-import android.os.SystemClock
-import io.github.isatten.doorbellus.video.RtspStatus
-import io.github.isatten.doorbellus.video.VideoInfo
-import io.github.isatten.doorbellus.video.VideoSource
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -65,14 +43,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -84,10 +68,26 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.home.DoorState
 import io.github.isatten.doorbellus.sip.AudioOutput
 import io.github.isatten.doorbellus.sip.CallAudio
+import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.EndReason
+import io.github.isatten.doorbellus.sip.VideoSize
+import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.microphoneOff
 import io.github.isatten.doorbellus.sip.speaker
+import io.github.isatten.doorbellus.ui.theme.Brand
+import io.github.isatten.doorbellus.video.CAMERA_ASPECT
+import io.github.isatten.doorbellus.video.RtspStatus
+import io.github.isatten.doorbellus.video.RtspVideo
+import io.github.isatten.doorbellus.video.SipVideo
+import io.github.isatten.doorbellus.video.VideoInfo
+import io.github.isatten.doorbellus.video.VideoSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -176,7 +176,10 @@ fun CallScreen(
         }
 
         if (call is CallState.Active && doorState != null) {
-            DoorIndicator(doorState, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+            DoorIndicator(
+                doorState,
+                Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+            )
         }
 
         // The indoor camera, once answered, under the doorbell's video.
@@ -202,14 +205,18 @@ fun CallScreen(
                 SipVideo(
                     onSurface = onVideoSurface,
                     onFirstFrame = {
-                        if (sipFirstImageMs == null) sipFirstImageMs = SystemClock.elapsedRealtime() - answeredAt
+                        if (sipFirstImageMs == null) {
+                            sipFirstImageMs = SystemClock.elapsedRealtime() - answeredAt
+                        }
                         onVideoRendered()
                     },
                     modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
                 )
             }
             val sipVideoShown = call is CallState.Active && sipVideoSize != null
-            if (call !is CallState.Ended && doorbell != null && doorbell.isCameraComplete && !sipVideoShown) {
+            if (call !is CallState.Ended && doorbell != null && doorbell.isCameraComplete &&
+                !sipVideoShown
+            ) {
                 RtspVideo(
                     url = doorbell.rtspUrl(),
                     listen = doorbell.listen && call is CallState.Incoming,
@@ -226,8 +233,22 @@ fun CallScreen(
         ) {
             when (call) {
                 is CallState.Incoming -> TwoSlots(
-                    { RoundButton(stringResource(R.string.decline), R.drawable.ic_call_end, Red, onHangUp) },
-                    { RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer) },
+                    {
+                        RoundButton(
+                            stringResource(R.string.decline),
+                            R.drawable.ic_call_end,
+                            Red,
+                            onHangUp,
+                        )
+                    },
+                    {
+                        RoundButton(
+                            stringResource(R.string.answer),
+                            R.drawable.ic_call,
+                            Green,
+                            onAnswer,
+                        )
+                    },
                 )
 
                 // Same places as while ringing, so nothing moves: hang up where "decline"
@@ -306,11 +327,16 @@ private fun DoorControls(
         // Same places as while ringing, so nothing moves: hang up where "decline" was,
         // open the door where "answer" was.
         TwoSlots(
-            { RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp) },
+            {
+                RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
+            },
             {
                 HoldToOpenButton(
                     phase = phase,
-                    onHint = { hintShown = false; hints++ },
+                    onHint = {
+                        hintShown = false
+                        hints++
+                    },
                     onOpen = {
                         val t = SystemClock.elapsedRealtime()
                         hintShown = false
@@ -341,9 +367,24 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
                 val inset = stroke / 2
                 val arcSize = Size(size.width - stroke, size.height - stroke)
                 val topLeft = Offset(inset, inset)
-                if (ready) drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+                if (ready) {
+                    drawArc(
+                        Color.White.copy(alpha = 0.25f),
+                        0f,
+                        360f,
+                        false,
+                        topLeft,
+                        arcSize,
+                        style = Stroke(stroke),
+                    )
+                }
                 drawArc(
-                    Brand.Yellow, -90f, 360f * progress.value, false, topLeft, arcSize,
+                    Brand.Yellow,
+                    -90f,
+                    360f * progress.value,
+                    false,
+                    topLeft,
+                    arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }
@@ -359,8 +400,14 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
                         role = Role.Button
                         if (ready) {
                             // TalkBack: double tap and hold opens; a double tap only explains.
-                            onLongClick(label) { onOpen(); true }
-                            onClick { onHint(); true }
+                            onLongClick(label) {
+                                onOpen()
+                                true
+                            }
+                            onClick {
+                                onHint()
+                                true
+                            }
                         } else {
                             disabled()
                         }
@@ -372,10 +419,15 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
                                 waitForUpOrCancellation()
                                 return@awaitEachGesture
                             }
-                            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            haptic.performHapticFeedback(
+                                HapticFeedbackType.GestureThresholdActivate,
+                            )
                             val hold = scope.launch {
                                 progress.snapTo(0f)
-                                progress.animateTo(1f, tween(DOOR_HOLD_MS.toInt(), easing = LinearEasing))
+                                progress.animateTo(
+                                    1f,
+                                    tween(DOOR_HOLD_MS.toInt(), easing = LinearEasing),
+                                )
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onOpen()
                             }
@@ -389,7 +441,11 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
                     },
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_lock_open), contentDescription = null, modifier = Modifier.size(32.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_lock_open),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                    )
                 }
             }
         }
@@ -412,11 +468,18 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
  * while our voice is not sent.
  */
 @Composable
-private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute: (Boolean) -> Unit) {
+private fun AudioControls(
+    audio: CallAudio,
+    onSpeaker: (Boolean) -> Unit,
+    onMute: (Boolean) -> Unit,
+) {
     val personal = when (audio.personal) {
-        AudioOutput.WIRED_HEADSET -> R.drawable.ic_headset to stringResource(R.string.output_headphones)
-        AudioOutput.BLUETOOTH -> R.drawable.ic_bluetooth to stringResource(R.string.output_bluetooth)
-        AudioOutput.EARPIECE, AudioOutput.SPEAKER, null -> R.drawable.ic_hearing to stringResource(R.string.output_earpiece)
+        AudioOutput.WIRED_HEADSET ->
+            R.drawable.ic_headset to stringResource(R.string.output_headphones)
+        AudioOutput.BLUETOOTH ->
+            R.drawable.ic_bluetooth to stringResource(R.string.output_bluetooth)
+        AudioOutput.EARPIECE, AudioOutput.SPEAKER, null ->
+            R.drawable.ic_hearing to stringResource(R.string.output_earpiece)
     }
     val speaker = stringResource(R.string.speaker)
     // As in the phone app: mute on the left (over hang up), loudspeaker on the right.
@@ -487,7 +550,13 @@ private fun ToggleButton(
             modifier = Modifier
                 .size(56.dp)
                 .semantics { if (!checked && offState != null) stateDescription = offState },
-        ) { Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(26.dp)) }
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = description,
+                modifier = Modifier.size(26.dp),
+            )
+        }
         Text(
             label,
             color = Color.White,
@@ -518,9 +587,18 @@ private fun RoundButton(
             FilledIconButton(
                 onClick = onClick,
                 enabled = enabled,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = contentColor),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = color,
+                    contentColor = contentColor,
+                ),
                 modifier = Modifier.size(72.dp),
-            ) { Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(32.dp)) }
+            ) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = label,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
         }
         Text(
             label,

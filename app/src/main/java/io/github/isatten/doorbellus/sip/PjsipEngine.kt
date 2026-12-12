@@ -9,8 +9,8 @@ import android.view.Surface
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.pjsip.pjsua2.Account
@@ -85,11 +85,14 @@ class PjsipEngine(context: Context) : SipEngine {
 
     /** The call Telecom knows of: it routes its audio and owns its mute (TelecomCalls). */
     private var telecomCall = 0L
+
     /** The call a microphone retry is scheduled for, so only one is. */
     private var retrying = 0L
     private val awake = CallLocks(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
-    private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
+    private val delayer = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "pjsip-delay").apply { isDaemon = true }
+    }
     private var thread: Thread? = null
 
     // Only touched on the pjsip thread.
@@ -97,6 +100,7 @@ class PjsipEngine(context: Context) : SipEngine {
     private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
     private var account: DoorAccount? = null
     private var current: DoorCall? = null
+
     // Starts from the clock so ids never repeat across process restarts either: a call
     // notification left over from a killed process must not match a new call.
     private var lastCallId = System.currentTimeMillis()
@@ -143,22 +147,31 @@ class PjsipEngine(context: Context) : SipEngine {
         audio.begin(routing = !telecom)
         if (telecom && !audioControl.state.value.systemMuteKnown) {
             // Telecom tells its mute right away; never keep our microphone out for good.
-            delayer.schedule({ post { audioControl.systemMuteUnknown(callId); microphoneChanged() } }, MUTE_WAIT_MS, TimeUnit.MILLISECONDS)
+            delayer.schedule({
+                post {
+                    audioControl.systemMuteUnknown(callId)
+                    microphoneChanged()
+                }
+            }, MUTE_WAIT_MS, TimeUnit.MILLISECONDS)
         }
         microphoneChanged()
-        call.answer(CallOpParam(true).apply {
-            statusCode = pjsip_status_code.PJSIP_SC_OK
-            opt.audioCount = 1
-            opt.videoCount = 1 // we send only colour bars (setUpFillerVideo), never the camera
-        })
+        call.answer(
+            CallOpParam(true).apply {
+                statusCode = pjsip_status_code.PJSIP_SC_OK
+                opt.audioCount = 1
+                opt.videoCount = 1 // we send only colour bars (setUpFillerVideo), never the camera
+            },
+        )
     }
 
     override fun hangUp(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value is CallState.Incoming) call.declined = true
-        call.hangup(CallOpParam(true).apply {
-            if (call.declined) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
-        })
+        call.hangup(
+            CallOpParam(true).apply {
+                if (call.declined) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
+            },
+        )
     }
 
     /**
@@ -173,7 +186,11 @@ class PjsipEngine(context: Context) : SipEngine {
                 val call = current?.takeIf { it.id == callId }
                 if (call != null && _call.value is CallState.Active) call.dialDtmf(group)
             }
-            if (i == 0) post(send) else delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+            if (i == 0) {
+                post(send)
+            } else {
+                delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+            }
         }
     }
 
@@ -187,17 +204,19 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun useTelecomAudio(callId: Long) = post {
         if (current?.id != callId) return@post
         telecomCall = callId
-        if (audioControl.state.value.callId == callId) audio.handOver() // answered before Telecom had it
+        // Answered before Telecom had it.
+        if (audioControl.state.value.callId == callId) audio.handOver()
     }
 
-    override fun setSystemOutput(callId: Long, output: AudioOutput?, personal: AudioOutput?) = post {
-        if (!isAnswered(callId)) return@post
-        val before = audioControl.state.value
-        audioControl.routed(callId, output, personal)
-        if (before.output != output || before.personal != personal) {
-            Log.i(TAG, "Call audio on $output (Telecom; loudspeaker off would be $personal)")
+    override fun setSystemOutput(callId: Long, output: AudioOutput?, personal: AudioOutput?) =
+        post {
+            if (!isAnswered(callId)) return@post
+            val before = audioControl.state.value
+            audioControl.routed(callId, output, personal)
+            if (before.output != output || before.personal != personal) {
+                Log.i(TAG, "Call audio on $output (Telecom; loudspeaker off would be $personal)")
+            }
         }
-    }
 
     override fun setMicrophoneMuted(callId: Long, muted: Boolean) = post {
         if (!isAnswered(callId)) return@post
@@ -210,7 +229,9 @@ class PjsipEngine(context: Context) : SipEngine {
         if (current?.id != callId) return@post
         val before = audioControl.state.value
         audioControl.systemMute(callId, muted)
-        if (audioControl.state.value != before) logMicrophone(if (muted) "muted by the system" else "unmuted by the system")
+        if (audioControl.state.value != before) {
+            logMicrophone(if (muted) "muted by the system" else "unmuted by the system")
+        }
         microphoneChanged()
     }
 
@@ -218,7 +239,8 @@ class PjsipEngine(context: Context) : SipEngine {
         val a = audioControl.state.value
         Log.i(
             TAG,
-            "Microphone $why: ${if (a.microphoneOff) "off" else "on"} (ours: ${a.muted}, system: ${a.systemMuted}, " +
+            "Microphone $why: ${if (a.microphoneOff) "off" else "on"} " +
+                "(ours: ${a.muted}, system: ${a.systemMuted}, " +
                 "level ${if (a.gainOff) 0 else 1}${if (a.microphonePending) ", pending" else ""}" +
                 "${if (a.microphoneConnected) "" else ", not connected"})",
         )
@@ -246,7 +268,8 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     /** Call [callId] is the current one and was answered here. */
-    private fun isAnswered(callId: Long): Boolean = current?.id == callId && audioControl.state.value.callId == callId
+    private fun isAnswered(callId: Long): Boolean =
+        current?.id == callId && audioControl.state.value.callId == callId
 
     /**
      * Mutes our side inside PJSIP (#91), not the phone's microphone: the capture port's level
@@ -256,7 +279,9 @@ class PjsipEngine(context: Context) : SipEngine {
      */
     private fun setMicrophoneLevel(muted: Boolean): Boolean {
         val ep = endpoint ?: return false
-        return runCatching { ep.audDevManager().captureDevMedia.adjustTxLevel(if (muted) 0f else 1f) }
+        return runCatching {
+            ep.audDevManager().captureDevMedia.adjustTxLevel(if (muted) 0f else 1f)
+        }
             .onFailure { Log.e(TAG, "Could not set the microphone level", it) }
             .isSuccess
     }
@@ -458,7 +483,11 @@ class PjsipEngine(context: Context) : SipEngine {
             if (current != null) {
                 // Busy: never touches the call in progress (see onCallState).
                 DoorCall(this, ep, prm.callId, ++lastCallId)
-                    .hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE })
+                    .hangup(
+                        CallOpParam(true).apply {
+                            statusCode = pjsip_status_code.PJSIP_SC_BUSY_HERE
+                        },
+                    )
                 return
             }
             // First thing: the phone may have woken up just for this INVITE and would fall
@@ -470,7 +499,9 @@ class PjsipEngine(context: Context) : SipEngine {
                 current = call
                 // 180 without SDP: ringing, no media yet. Sent before telling the app, so a
                 // failure here never shows a call.
-                call.answer(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING })
+                call.answer(
+                    CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_RINGING },
+                )
                 val remote = call.info.remoteUri
                 _call.value = CallState.Incoming(displayName(remote), call.id, sipUser(remote))
             } catch (e: Exception) {
@@ -479,7 +510,11 @@ class PjsipEngine(context: Context) : SipEngine {
                 awake.release()
                 // End the half-set-up call now; its DISCONNECTED is ignored (not current).
                 try {
-                    call?.hangup(CallOpParam(true).apply { statusCode = pjsip_status_code.PJSIP_SC_INTERNAL_SERVER_ERROR })
+                    call?.hangup(
+                        CallOpParam(true).apply {
+                            statusCode = pjsip_status_code.PJSIP_SC_INTERNAL_SERVER_ERROR
+                        },
+                    )
                 } catch (e2: Exception) {
                     Log.w(TAG, "Could not end the failed call", e2)
                 }
@@ -514,7 +549,8 @@ class PjsipEngine(context: Context) : SipEngine {
             }
             when (info.state) {
                 pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED ->
-                    _call.value = CallState.Active(displayName(info.remoteUri), id, sipUser(info.remoteUri))
+                    _call.value =
+                        CallState.Active(displayName(info.remoteUri), id, sipUser(info.remoteUri))
 
                 pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
@@ -522,12 +558,15 @@ class PjsipEngine(context: Context) : SipEngine {
                     post { delete() } // never delete inside its own callback
                     val wasRinging = _call.value is CallState.Incoming
                     // Each step on its own: a failing one must not skip the rest.
-                    runCatching { stopRecording() }.onFailure { Log.e(TAG, "Recording teardown failed", it) }
-                    runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
+                    runCatching { stopRecording() }
+                        .onFailure { Log.e(TAG, "Recording teardown failed", it) }
+                    runCatching { audio.end() }
+                        .onFailure { Log.e(TAG, "Audio teardown failed", it) }
                     setMicrophoneLevel(muted = false) // never leave the next call muted
                     runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
                     awake.release()
-                    _call.value = CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
+                    _call.value =
+                        CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
                 }
             }
         }
@@ -660,7 +699,10 @@ class PjsipEngine(context: Context) : SipEngine {
             val windowId = incomingWindowId() ?: return
             // A picture was already shown: this is renewed media, not the first window.
             val renewed = _videoSize.value != null
-            Log.i(TAG, "SIP video stream active (window $windowId${if (renewed) ", renewed media" else ""})")
+            Log.i(
+                TAG,
+                "SIP video stream active (window $windowId${if (renewed) ", renewed media" else ""})",
+            )
             videoWindow = VideoWindow(windowId)
             videoWindowId = windowId
             try {
@@ -678,7 +720,9 @@ class PjsipEngine(context: Context) : SipEngine {
             for (sec in 1L..2L) {
                 delayer.schedule({
                     post {
-                        if (current === this && videoWindowId == windowId && (renewed || _videoSize.value == null)) {
+                        if (current === this && videoWindowId == windowId &&
+                            (renewed || _videoSize.value == null)
+                        ) {
                             requestKeyFrame()
                         }
                     }
@@ -727,15 +771,17 @@ class PjsipEngine(context: Context) : SipEngine {
         /** SIP INFO picture_fast_update: the door station sends a key frame at once. */
         fun requestKeyFrame() {
             try {
-                sendRequest(CallSendRequestParam().apply {
-                    method = "INFO"
-                    txOption = SipTxOption().apply {
-                        contentType = "application/media_control+xml"
-                        msgBody = "<?xml version=\"1.0\" encoding=\"utf-8\" ?>" +
-                            "<media_control><vc_primitive><to_encoder><picture_fast_update/>" +
-                            "</to_encoder></vc_primitive></media_control>"
-                    }
-                })
+                sendRequest(
+                    CallSendRequestParam().apply {
+                        method = "INFO"
+                        txOption = SipTxOption().apply {
+                            contentType = "application/media_control+xml"
+                            msgBody = "<?xml version=\"1.0\" encoding=\"utf-8\" ?>" +
+                                "<media_control><vc_primitive><to_encoder><picture_fast_update/>" +
+                                "</to_encoder></vc_primitive></media_control>"
+                        }
+                    },
+                )
                 Log.i(TAG, "Key frame requested (SIP INFO)")
             } catch (e: Exception) {
                 Log.w(TAG, "Key frame request failed", e)
@@ -750,7 +796,11 @@ class PjsipEngine(context: Context) : SipEngine {
         override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
             val ev = prm.ev
             val type = ev.type
-            val fmt = if (type == pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED) ev.data.fmtChanged else null
+            val fmt = if (type == pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED) {
+                ev.data.fmtChanged
+            } else {
+                null
+            }
             val width = fmt?.newWidth?.toInt() ?: 0
             val height = fmt?.newHeight?.toInt() ?: 0
             post {
@@ -771,7 +821,8 @@ class PjsipEngine(context: Context) : SipEngine {
                         }
                     }
                     // PJSIP asks the door station for a key frame itself (SIP INFO / RTCP PLI).
-                    pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING -> Log.i(TAG, "SIP video: waiting for a key frame")
+                    pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING ->
+                        Log.i(TAG, "SIP video: waiting for a key frame")
                 }
             }
         }
@@ -779,8 +830,10 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private companion object {
         const val TAG = "DoorBellus"
+
         /** Retry of a microphone level that could not be set (#91). */
         const val MIC_RETRY_MS = 1000L
+
         /** How long our microphone waits for Telecom's mute before going on without it. */
         const val MUTE_WAIT_MS = 2000L
     }
@@ -799,8 +852,12 @@ private class CallLocks(context: Context) {
     // Since Android 14 a HIGH_PERF lock is turned into LOW_LATENCY, which only acts with the
     // screen on and the app in front: true for the call screen, which keeps the screen on.
     private val wifi = context.getSystemService(WifiManager::class.java).createWifiLock(
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-        else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            @Suppress("DEPRECATION")
+            WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        },
         "DoorBellus:call",
     ).apply { setReferenceCounted(false) }
 

@@ -33,6 +33,7 @@ class AudioRoute(
 
     // Only touched on [run]'s thread.
     private var speaker = true
+
     /** The call outputs connected, by device id. */
     private var devices: Map<Int, AudioOutput> = emptyMap()
     private var routing = false
@@ -57,10 +58,15 @@ class AudioRoute(
         devices = connected()
         speaker = startOnSpeaker(devices.values)
         this.routing = true
-        Log.i(TAG, "Call audio on ${if (speaker) "the loudspeaker" else "headphones"} (outputs: ${devices.values})")
+        Log.i(
+            TAG,
+            "Call audio on ${if (speaker) "the loudspeaker" else "headphones"} (outputs: ${devices.values})",
+        )
         apply()
         am.registerAudioDeviceCallback(deviceWatch, main)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.addOnCommunicationDeviceChangedListener(Runnable::run, deviceInUse)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.addOnCommunicationDeviceChangedListener(Runnable::run, deviceInUse)
+        }
     }
 
     /** Telecom took the call after it was answered: it routes from now on, where the audio already is. */
@@ -102,7 +108,9 @@ class AudioRoute(
     private fun stopWatching() {
         routing = false
         am.unregisterAudioDeviceCallback(deviceWatch)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.removeOnCommunicationDeviceChangedListener(deviceInUse)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.removeOnCommunicationDeviceChangedListener(deviceInUse)
+        }
     }
 
     /** Called on the main thread: queued, so it can never run between [end]'s steps. */
@@ -111,7 +119,12 @@ class AudioRoute(
         val now = connected()
         val next = speakerAfterDevicesChanged(speaker, devices, now)
         devices = now
-        if (next != speaker) Log.i(TAG, "Outputs changed (${now.values}): ${if (next) "loudspeaker" else "headphones"}")
+        if (next != speaker) {
+            Log.i(
+                TAG,
+                "Outputs changed (${now.values}): ${if (next) "loudspeaker" else "headphones"}",
+            )
+        }
         speaker = next
         apply()
     }
@@ -128,7 +141,8 @@ class AudioRoute(
     private fun apply() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val available = am.availableCommunicationDevices
-            devices = available.mapNotNull { d -> audioOutputOf(d.type)?.let { d.id to it } }.toMap()
+            devices =
+                available.mapNotNull { d -> audioOutputOf(d.type)?.let { d.id to it } }.toMap()
             val target = chooseOutput(speaker, devices.values)
             val device = available.firstOrNull { audioOutputOf(it.type) == target }
             if (device != null && !am.setCommunicationDevice(device)) {

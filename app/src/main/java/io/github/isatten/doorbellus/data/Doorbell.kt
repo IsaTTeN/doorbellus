@@ -126,7 +126,10 @@ data class Doorbell(
         } else {
             withScheme
         }
-        return url.replace(RTSP_USER, Uri.encode(indoorUser.trim())).replace(RTSP_PASS, Uri.encode(indoorPassword))
+        return url.replace(
+            RTSP_USER,
+            Uri.encode(indoorUser.trim()),
+        ).replace(RTSP_PASS, Uri.encode(indoorPassword))
     }
 
     private fun credentials() = "${Uri.encode(username)}:${Uri.encode(password)}"
@@ -143,7 +146,9 @@ fun newDoorbellId(): String = UUID.randomUUID().toString()
  */
 fun List<Doorbell>.forCaller(caller: String): Doorbell? {
     val user = caller.trim()
-    if (user.isNotEmpty()) firstOrNull { it.sipCaller.trim().equals(user, ignoreCase = true) }?.let { return it }
+    if (user.isNotEmpty()) {
+        firstOrNull { it.sipCaller.trim().equals(user, ignoreCase = true) }?.let { return it }
+    }
     return filter { it.sipCaller.isBlank() }.singleOrNull()
 }
 
@@ -161,16 +166,17 @@ fun nameProblem(doorbell: Doorbell, all: List<Doorbell>): NameProblem? {
     val name = doorbell.name.trim()
     return when {
         name.isEmpty() -> NameProblem.EMPTY
-        all.any { it.id != doorbell.id && it.name.trim().equals(name, ignoreCase = true) } -> NameProblem.TAKEN
+        all.any {
+            it.id != doorbell.id && it.name.trim().equals(name, ignoreCase = true)
+        } -> NameProblem.TAKEN
         else -> null
     }
 }
 
 /** [base], or `base 2`, `base 3`... : the first name no doorbell in [all] has. */
-fun uniqueDoorbellName(base: String, all: List<Doorbell>): String =
-    generateSequence(1) { it + 1 }
-        .map { n ->
-            val suffix = if (n == 1) "" else " $n"
-            base.trim().take(DOORBELL_NAME_MAX - suffix.length) + suffix
-        }
-        .first { name -> all.none { it.name.trim().equals(name, ignoreCase = true) } }
+fun uniqueDoorbellName(base: String, all: List<Doorbell>): String = generateSequence(1) { it + 1 }
+    .map { n ->
+        val suffix = if (n == 1) "" else " $n"
+        base.trim().take(DOORBELL_NAME_MAX - suffix.length) + suffix
+    }
+    .first { name -> all.none { it.name.trim().equals(name, ignoreCase = true) } }

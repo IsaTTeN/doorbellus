@@ -35,7 +35,11 @@ fun VideoInfoText(info: VideoInfo, modifier: Modifier = Modifier) {
 /** The soft box under the video that says what it is, on the call screen and in Watch live. */
 @Composable
 fun VideoBadge(content: @Composable () -> Unit) {
-    Surface(color = Color.White.copy(alpha = 0.12f), contentColor = Color.White, shape = MaterialTheme.shapes.small) {
+    Surface(
+        color = Color.White.copy(alpha = 0.12f),
+        contentColor = Color.White,
+        shape = MaterialTheme.shapes.small,
+    ) {
         Column(
             Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

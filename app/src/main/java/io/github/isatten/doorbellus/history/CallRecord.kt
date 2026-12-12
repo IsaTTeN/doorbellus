@@ -60,7 +60,8 @@ data class CallRecord(
     val pinned: Boolean = false,
 ) {
     /** How long it was answered; null if it was not answered here or has not ended. */
-    val talkMs: Long? get() = if (answeredAt != null && endedAt != null) endedAt - answeredAt else null
+    val talkMs: Long?
+        get() = if (answeredAt != null && endedAt != null) endedAt - answeredAt else null
 
     /** How long it rang, or rang and then went on; null while it has not ended. */
     val totalMs: Long? get() = endedAt?.let { it - startedAt }
@@ -70,29 +71,36 @@ data class CallRecord(
  * The record of [state]'s call after this state, from [record] (null before the first
  * state of the call). Null when [state] belongs to no call or to another call than [record].
  */
-internal fun followCall(record: CallRecord?, state: CallState, now: Long, doorbells: List<Doorbell>): CallRecord? =
-    when (state) {
-        is CallState.Incoming -> record?.takeIf { it.id == state.id } ?: run {
-            val doorbell = doorbells.forCaller(state.caller)
-            CallRecord(
-                id = state.id,
-                startedAt = now,
-                doorbellId = doorbell?.id.orEmpty(),
-                doorbellName = doorbell?.name?.trim()?.ifEmpty { null } ?: state.from,
-            )
-        }
-        is CallState.Active -> when {
-            record == null || record.id != state.id -> null // not seen ringing: not ours to start
-            record.answeredAt != null -> record
-            else -> record.copy(answeredAt = now)
-        }
-        is CallState.Ended -> when {
-            record == null || record.id != state.id -> null
-            record.endedAt != null -> record
-            else -> record.copy(endedAt = now, result = callResult(state.reason, answered = record.answeredAt != null))
-        }
-        CallState.Idle -> null
+internal fun followCall(
+    record: CallRecord?,
+    state: CallState,
+    now: Long,
+    doorbells: List<Doorbell>,
+): CallRecord? = when (state) {
+    is CallState.Incoming -> record?.takeIf { it.id == state.id } ?: run {
+        val doorbell = doorbells.forCaller(state.caller)
+        CallRecord(
+            id = state.id,
+            startedAt = now,
+            doorbellId = doorbell?.id.orEmpty(),
+            doorbellName = doorbell?.name?.trim()?.ifEmpty { null } ?: state.from,
+        )
     }
+    is CallState.Active -> when {
+        record == null || record.id != state.id -> null // not seen ringing: not ours to start
+        record.answeredAt != null -> record
+        else -> record.copy(answeredAt = now)
+    }
+    is CallState.Ended -> when {
+        record == null || record.id != state.id -> null
+        record.endedAt != null -> record
+        else -> record.copy(
+            endedAt = now,
+            result = callResult(state.reason, answered = record.answeredAt != null),
+        )
+    }
+    CallState.Idle -> null
+}
 
 internal fun callResult(reason: EndReason, answered: Boolean): CallResult = when {
     answered -> CallResult.ANSWERED
@@ -136,7 +144,8 @@ internal fun recordingsToDrop(
     maxBytes: Long,
     size: (CallRecord) -> Long = { it.recordingBytes ?: 0L },
 ): Set<Long> {
-    val recorded = records.filter { it.recording != null && !it.pinned }.sortedByDescending { it.startedAt }
+    val recorded = records.filter { it.recording != null && !it.pinned }
+        .sortedByDescending { it.startedAt }
     val drop = mutableSetOf<Long>()
     if (days > KEEP_FOREVER) {
         val oldest = now - days * DAY_MS
@@ -157,8 +166,16 @@ internal fun recordingsToDrop(
  * doorbell's name, e.g. `2027-01-15_18-42-07_Street-gate.mp4`. The name keeps letters and
  * digits of any language; anything else becomes a dash.
  */
-fun recordingFileName(startedAt: Long, doorbellName: String, extension: String, zone: java.time.ZoneId): String {
-    val time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT)
+fun recordingFileName(
+    startedAt: Long,
+    doorbellName: String,
+    extension: String,
+    zone: java.time.ZoneId,
+): String {
+    val time = java.time.format.DateTimeFormatter.ofPattern(
+        "yyyy-MM-dd_HH-mm-ss",
+        java.util.Locale.ROOT,
+    )
         .format(java.time.Instant.ofEpochMilli(startedAt).atZone(zone))
     val name = doorbellName.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(40).trimEnd('-')
     return listOf(time, name).filter { it.isNotEmpty() }.joinToString("_") + ".$extension"

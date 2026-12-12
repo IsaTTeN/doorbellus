@@ -1,4 +1,4 @@
-# Runs the unit tests and builds the debug APK on every pull request and on every push
+# Checks the code style, runs the unit tests and builds the debug APK on every pull request and on every push
 # to main, so code that does not compile or breaks a test is visible before it is
 # merged. The APK is attached to the run ("Artifacts") so anyone can test a pull
 # request on a phone without building it.
@@ -26,6 +26,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+
+      - name: Check the code style
+        run: ./gradlew --no-daemon ktlintCheck
 
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
