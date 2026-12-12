@@ -7,15 +7,14 @@ import android.util.Log
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
+import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
-import io.github.isatten.doorbellus.sip.AudioOutput
-import io.github.isatten.doorbellus.sip.RouteStep
 import io.github.isatten.doorbellus.sip.endpointOutputOf
-import io.github.isatten.doorbellus.sip.followRoute
+import io.github.isatten.doorbellus.sip.confirmedAudio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -97,6 +96,9 @@ internal class TelecomCalls(
                 },
             ) {
                 Log.i(TAG, "Telecom: call added ($from)")
+                // Telecom alone routes this call's audio, and its mute is awaited before our
+                // microphone is connected.
+                engine.useTelecomAudio(id)
                 // A mute from the system (a headset button, a watch, the system's call UI) is
                 // passed on as the system's, apart from our own mute. From the start, so one
                 // made while ringing or right on answering is kept before our voice is sent.
@@ -130,34 +132,23 @@ internal class TelecomCalls(
     }
 
     /**
-     * The call screen's loudspeaker button (#91), told to Telecom too, so the system's call
-     * UI, watches and cars show the same output; and the other way round: an output picked in
-     * the system's call UI, or headphones Telecom moved the audio to, move our button instead
-     * of being reverted ([followRoute]). Our button wins only when it is what changed (or on
-     * the call's first check, when Telecom may still be on its own default); a request that
-     * fails waits for the next change, so this never loops.
+     * The call's audio output (#91), routed by Telecom alone: the endpoint it confirms is what
+     * our loudspeaker button shows (also one picked in the system's call UI, or headphones it
+     * moved to), and a press of the button is carried out by asking Telecom ([TelecomRoute]).
      */
     private fun CallControlScope.followAudio(id: Long): Job = launch {
-        var lastSpeaker: Boolean? = null
-        var lastCurrent: AudioOutput? = null
+        val route = TelecomRoute<CallEndpointCompat>({ endpointOutputOf(it.type) }, { it.identifier })
         combine(
-            engine.callAudio.filter { it.callId == id }.map { it.speaker }.distinctUntilChanged(),
+            engine.callAudio.filter { it.callId == id }.map { it.speakerRequest }.distinctUntilChanged(),
             availableEndpoints,
             currentCallEndpoint,
-        ) { speaker, endpoints, current -> Triple(speaker, endpoints, current) }
-            .collect { (speaker, endpoints, current) ->
-                val output = endpointOutputOf(current.type)
-                val speakerChanged = speaker != lastSpeaker
-                val currentChanged = output != lastCurrent
-                lastSpeaker = speaker
-                lastCurrent = output
-                val outputs = endpoints.mapNotNull { endpointOutputOf(it.type) }
-                when (val step = followRoute(speaker, speakerChanged, currentChanged, outputs, output)) {
-                    RouteStep.None -> Unit
-                    is RouteStep.Follow -> engine.setSystemOutput(id, step.output)
-                    is RouteStep.Request -> endpoints.firstOrNull { endpointOutputOf(it.type) == step.output }
-                        ?.let { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
-                }
+        ) { request, endpoints, current -> Triple(request, endpoints, current) }
+            .collect { (request, endpoints, current) ->
+                val (output, personal) =
+                    confirmedAudio(endpointOutputOf(current.type), endpoints.mapNotNull { endpointOutputOf(it.type) })
+                engine.setSystemOutput(id, output, personal)
+                route.next(request, endpoints, current)
+                    ?.let { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
             }
     }
 

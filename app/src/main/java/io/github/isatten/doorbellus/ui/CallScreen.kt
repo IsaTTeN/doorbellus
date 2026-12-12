@@ -86,6 +86,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import io.github.isatten.doorbellus.sip.AudioOutput
 import io.github.isatten.doorbellus.sip.CallAudio
+import io.github.isatten.doorbellus.sip.microphoneOff
+import io.github.isatten.doorbellus.sip.speaker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

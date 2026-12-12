@@ -64,10 +64,17 @@ interface SipEngine {
     fun setSpeaker(callId: Long, on: Boolean)
 
     /**
-     * The system moved answered call [callId]'s audio to [output] (its call UI, a watch, a
-     * car, through Telecom): the loudspeaker button follows instead of moving it back.
+     * Call [callId] is known to Telecom, which then routes its audio alone (the loudspeaker
+     * button asks it through [callAudio]'s request) and owns the system's mute.
      */
-    fun setSystemOutput(callId: Long, output: AudioOutput)
+    fun useTelecomAudio(callId: Long)
+
+    /**
+     * Telecom confirmed answered call [callId]'s [output] (also one picked in the system's
+     * call UI, a watch, a car), and where it would go with the loudspeaker off ([personal],
+     * null if nowhere): what the loudspeaker button shows.
+     */
+    fun setSystemOutput(callId: Long, output: AudioOutput?, personal: AudioOutput?)
 
     /**
      * Stops (or resumes) sending our voice in answered call [callId]; the door station's audio
