@@ -6,8 +6,11 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
-No version has been published yet. Everything below is in `main` and in the debug
-builds that CI attaches to each pull request.
+## [0.9.0] - 2026-12-12
+
+First numbered version: every feature planned for the first Play release is in, and
+tested on the team's phones with real doorbells. 1.0.0 will be the version
+published on Google Play.
 
 ### Added
 
@@ -28,6 +31,10 @@ builds that CI attaches to each pull request.
   use [#28, #29, #38]. Works with Android's call system (Telecom): ordinary calls at
   the same time, Bluetooth headsets and watches.
 - The volume buttons silence the ringtone while the app is open [#48].
+- Mute and loudspeaker/earpiece buttons once answered; headphones and Bluetooth are
+  followed, and so is a mute from a headset, watch or Android's call screen [#91].
+- Without the microphone permission the call screen says the visitor won't hear you
+  [#86].
 
 **Doorbells and live view**
 - Several doorbells on one SIP line, each with its name, the extension it calls from
@@ -116,13 +123,19 @@ builds that CI attaches to each pull request.
   [#9, #22].
 - Registering again after returning to the app or changing network (it answered
   503).
-
 - Reolink cameras: the camera LED stayed red (the check answered the password with a
   field the camera refuses); with Listen on, the picture stopped at its first image
   waiting for sound that never came, and now plays without it; the indoor camera
   could stay blank under the doorbell's video [#81].
 - A camera with sparse key frames stayed several seconds behind live for the whole
   view: the picture now plays faster until it catches up [#81].
+- The door's video froze after a network change during a call (Wi-Fi to mobile
+  data): the renewed video is shown again and still recorded [#90].
+- PJSIP video events are handled on PJSIP's thread, so a hang-up in the first
+  seconds of video can't crash the app; the background service stops cleanly if
+  Android refuses it [#86].
+- Oversized or tampered backup files are turned down, and a restore writes the
+  settings first [#87].
 
 ### Known issues
 

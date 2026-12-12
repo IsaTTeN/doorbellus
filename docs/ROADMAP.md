@@ -72,6 +72,9 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [x] Integración con Telecom (core-telecom, autogestionada): llamadas normales a
       la vez, auriculares Bluetooth y relojes.
 - [ ] Llamadas que se pierden al cambiar entre Wi-Fi y datos móviles (#30).
+- [x] Vídeo que se congelaba tras un cambio de red con la llamada en curso (#90).
+- [x] Botones de altavoz/auricular y silenciar en la llamada (#91); aviso si falta el
+      permiso de micrófono y eventos de vídeo de PJSIP en su hilo (#86).
 - [x] Ajustes que se guardan solos, sin botón Guardar (#37); interruptor para
       desconectar la línea SIP (#24); campos ocultos que no se filtran a la
       accesibilidad y se pueden mostrar (#4, #21).
@@ -94,8 +97,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       si se elige, el vídeo SIP (recodificado con el codificador del móvil), en un
       MP4 (o M4A solo audio). Ajustes (#54): grabar audio sí/no (apagado por
       defecto), grabar vídeo sí/no (activa también el audio), dónde guardar
-      (`Descargas/DoorBellus` por defecto, dentro de la app u otra carpeta elegida
-      con el selector de Android), borrado pasados N días y espacio máximo. Se
+      (dentro de la app por defecto desde #85, `Descargas/DoorBellus` u otra carpeta
+      elegida con el selector de Android), borrado pasados N días y espacio máximo. Se
       reproduce y se comparte desde Llamadas.
   - [x] Grabaciones desincronizadas al compartirlas por apps que recodifican, como
         Signal, y grabaciones que se guardaban solo con audio (#53).
@@ -122,13 +125,19 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       primera imagen), idioma de la app y contacto en «Acerca de» (#75).
 - [x] Cámaras Reolink: LED de cámara, vídeo que se paraba esperando el audio y
       cámara interior en blanco (#81).
+- [x] Conservar una llamada: no se borra con la limpieza del historial, de las
+      grabaciones ni con «Borrar todo» (#83).
 - [x] Copia de seguridad de todos los ajustes (contraseñas y fotos propias incluidas)
       en Descargas/DoorBellus, cifrada con una contraseña del usuario (AES-256-GCM,
-      PBKDF2), para cambiar de móvil o reinstalar (#63).
+      PBKDF2), para cambiar de móvil o reinstalar (#63). Rechaza ficheros enormes o
+      manipulados (#87).
+- [ ] Guardar también el idioma de la app en la copia de seguridad.
 - [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play
-- [ ] Ficha de Play, capturas, política de privacidad (incluir grabaciones e historial).
+- [x] Política de privacidad (`PRIVACY.md`, #94) y enlace en «Acerca de»; grabaciones
+      dentro de la app por defecto y registros remotos que tapan más secretos (#85).
+- [ ] Ficha de Play y capturas.
 - [ ] Justificación del servicio en primer plano y de los permisos.
 - [ ] Instrucciones de acceso para revisores (Google necesitará poder probarla).
 
