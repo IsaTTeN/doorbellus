@@ -80,6 +80,8 @@ builds that CI attaches to each pull request.
 - Debug logs can be sent to a log server on the home network [#33].
 - An About section in Settings with the installed version, the licence and a link to
   the source code [#59], and a contact address [#75].
+- A privacy policy, [PRIVACY.md](PRIVACY.md): the app collects nothing and talks only
+  to the servers the user sets up [#94].
 - JVM unit tests, run by CI on every pull request [#11].
 
 ### Changed
