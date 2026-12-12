@@ -24,6 +24,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.PlayerView
@@ -62,6 +63,7 @@ fun RtspVideo(
     var attempt by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     var firstFrameShown by remember { mutableStateOf(false) }
+    var soundPlayed by remember { mutableStateOf(false) }
     // The camera's sound never came (some Reolink cameras): the picture goes on without it.
     // Remembered while the app runs, so the next time the picture doesn't wait for it again.
     var soundStuck by remember(url) { mutableStateOf(url in noSound) }
@@ -84,7 +86,13 @@ fun RtspVideo(
         val startedAt = SystemClock.elapsedRealtime()
         failed = false
         firstFrameShown = false
+        soundPlayed = false
         onStatus(RtspStatus.Connecting)
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+                soundPlayed = true
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 firstFrameShown = true
@@ -128,12 +136,15 @@ fun RtspVideo(
     }
 
     // The player keeps the picture in step with the sound: when the sound never comes, the
-    // picture stops at its first image. Then it plays without the sound.
+    // picture stops at its first image. Then it plays without the sound. Only when a sound
+    // track is chosen and has never played: a picture held up by the network alone (a short
+    // rebuffer) must not cost a camera its sound.
     LaunchedEffect(player, listen, firstFrameShown) {
         if (!listen || !firstFrameShown || soundStuck) return@LaunchedEffect
         val shownAt = player.currentPosition
         delay(SOUND_WAIT_MS)
-        if (player.currentPosition - shownAt < SOUND_WAIT_MS / 4) {
+        val soundChosen = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        if (soundChosen && !soundPlayed && player.currentPosition - shownAt < SOUND_WAIT_MS / 4) {
             Log.w("DoorBellus", "RTSP sound never came; playing the picture without it")
             soundStuck = true
             noSound += url
@@ -187,9 +198,11 @@ private const val SOUND_WAIT_MS = 3_000L
 /**
  * Catching up with a live camera: past this much behind, faster; under the other, normal
  * speed. A camera played live still has 0.5-1 s waiting in the player (measured on two
- * Reolink and a Dahua): stopping under that would keep it fast for good, stuttering.
+ * Reolink and a Dahua): stopping under that would keep it fast for good, stuttering. The
+ * start stays under the load control's 2 s buffer, in case loading ever stops there (over
+ * RTSP/TCP it doesn't: 4-7 s behind were measured).
  */
-private const val CATCH_UP_START_MS = 2_500L
+private const val CATCH_UP_START_MS = 1_800L
 private const val CATCH_UP_STOP_MS = 1_200L
 private const val CATCH_UP_SPEED = 2f
 private const val CATCH_UP_CHECK_MS = 500L

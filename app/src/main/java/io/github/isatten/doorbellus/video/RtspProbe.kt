@@ -54,9 +54,13 @@ private fun describe(url: String, timeoutMs: Int): String? {
             ?: return "status 401 without a challenge"
         val header = authorization(challenge, user, password, target, method = "DESCRIBE")
             ?: return "unsupported authentication"
-        first.skip(response.contentLength)
-        // On the same connection; some cameras close it after a 401: then on a new one.
-        val answer = runCatching { first.send(describeRequest(target, 2, header)) }.getOrNull()
+        // On the same connection, without waiting as long; some cameras close it (or reset it)
+        // after a 401: then on a new one.
+        val answer = runCatching {
+            first.skip(response.contentLength)
+            first.waitAtMost(RETRY_TIMEOUT_MS)
+            first.send(describeRequest(target, 2, header))
+        }.getOrNull()
             ?: RtspConnection(address, timeoutMs).use { it.send(describeRequest(target, 1, header)) }
             ?: return "no answer after authenticating"
         if (answer.status == 200) return null
@@ -78,9 +82,15 @@ private fun shape(challenge: String): String {
 
 /** One TCP connection to a camera's RTSP server. */
 private class RtspConnection(address: InetSocketAddress, timeoutMs: Int) : AutoCloseable {
-    private val socket = Socket().apply {
-        connect(address, timeoutMs)
-        soTimeout = timeoutMs
+    // Closed if it can't connect: a camera that is off would otherwise leave one open per check.
+    private val socket = Socket().also { s ->
+        try {
+            s.connect(address, timeoutMs)
+            s.soTimeout = timeoutMs
+        } catch (e: Exception) {
+            s.close()
+            throw e
+        }
     }
     private val input = socket.getInputStream().buffered()
 
@@ -91,6 +101,11 @@ private class RtspConnection(address: InetSocketAddress, timeoutMs: Int) : AutoC
     }
 
     fun skip(bytes: Int) = skip(input, bytes)
+
+    /** Shortens how long a read may wait, down from the connection's timeout. */
+    fun waitAtMost(ms: Int) {
+        socket.soTimeout = minOf(socket.soTimeout, ms)
+    }
 
     override fun close() = socket.close()
 }
@@ -149,6 +164,7 @@ private fun skip(input: InputStream, bytes: Int) {
 private const val TAG = "DoorBellus"
 private const val RTSP_PORT = 554
 private const val PROBE_TIMEOUT_MS = 4_000
+private const val RETRY_TIMEOUT_MS = 2_000
 private const val MAX_LINE = 8 * 1024
 private const val MAX_HEADERS = 64
 private const val MAX_BODY = 64 * 1024
