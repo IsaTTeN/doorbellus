@@ -6,6 +6,11 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Changed
+- Passwords, door codes and the Home Assistant token are stored encrypted with a key
+  kept in Android's keystore; values stored in clear by older versions are encrypted
+  at start [#105].
+
 ## [0.9.0] - 2026-12-12
 
 First numbered version: every feature planned for the first Play release is in, and

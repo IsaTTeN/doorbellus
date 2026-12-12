@@ -192,12 +192,17 @@ internal object Keys {
     fun doorbellFlag(id: String, field: String) = booleanPreferencesKey("$DOORBELL_PREFIX$id.$field")
 }
 
-// TODO(before release): encrypt the passwords with an Android Keystore key.
-// Today they sit in the app's private storage (no backup: allowBackup=false).
-class DoorbellSettings(private val store: DataStore<Preferences>) {
-    constructor(context: Context) : this(context.dataStore)
+/**
+ * The stored settings. Passwords, door codes and the token are kept encrypted with
+ * [cipher] (see StoredSecrets.kt); everything this class hands out has them in clear.
+ */
+class DoorbellSettings(
+    private val store: DataStore<Preferences>,
+    private val cipher: SecretCipher = NoSecretCipher,
+) {
+    constructor(context: Context) : this(context.dataStore, CachingSecretCipher(AesGcmSecretCipher(::keystoreSecretKey)))
 
-    val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
+    val config: Flow<DoorbellConfig> = store.data.map { it.revealed(cipher).toConfig() }
 
     /** The app's language as last chosen, [LANGUAGE_PHONE] to follow the phone (see AppLanguage.kt). */
     val language: Flow<String> = store.data.map { languageSetting(it[Keys.language]) }
@@ -207,22 +212,37 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
     }
 
     suspend fun save(config: DoorbellConfig) {
-        store.edit { it.write(config) }
+        store.edit {
+            it.write(config)
+            it.seal(cipher)
+        }
     }
 
     /** Replaces the stored config with [transform] of it, in one step (see [storable]). */
     suspend fun update(transform: (DoorbellConfig) -> DoorbellConfig) {
-        store.edit { it.write(transform(it.toConfig())) }
+        store.edit {
+            it.write(transform(it.revealed(cipher).toConfig()))
+            it.seal(cipher)
+        }
     }
 
-    /** Every stored setting by its key name, as it is stored, for a backup (#63). */
-    suspend fun export(): Map<String, Any> = store.data.first().asMap().mapKeys { it.key.name }
+    /** Encrypts the secrets an older version stored in clear; at start. */
+    suspend fun sealStored() {
+        store.edit { it.seal(cipher) }
+    }
+
+    /**
+     * Every stored setting by its key name, secrets in clear, for a backup (#63): the
+     * backup has its own password, and this phone's key can't decrypt anything elsewhere.
+     */
+    suspend fun export(): Map<String, Any> = store.data.first().revealed(cipher).asMap().mapKeys { it.key.name }
 
     /** Replaces every stored setting with a backup's [settings] (see [restorable]). */
     suspend fun import(settings: Map<String, Any>) {
         store.edit { prefs ->
             prefs.clear()
             restorable(settings).forEach { (name, value) -> prefs.putAny(name, value) }
+            prefs.seal(cipher)
         }
     }
 }

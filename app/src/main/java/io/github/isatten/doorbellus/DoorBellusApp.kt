@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import io.github.isatten.doorbellus.background.AppInFront
 import android.os.Build
+import android.util.Log
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.chosenLanguage
 import io.github.isatten.doorbellus.data.DoorbellSettings
@@ -60,6 +61,8 @@ class DoorBellusApp : Application() {
         super.onCreate()
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
+        // Passwords stored in clear by versions before 0.10 get encrypted now.
+        scope.launch { runCatching { settings.sealStored() }.onFailure { Log.e("DoorBellus", "Could not encrypt the stored passwords", it) } }
         settingsSaver = SettingsSaver(MainScope()) { edited -> settings.update { stored -> storable(edited, stored) } }
         history = CallHistory(File(filesDir, "history"), scope) { deleteFromFolder(contentResolver, it) }
         // Recordings (#49): the engine writes each answered call's WAV here while it lasts;
