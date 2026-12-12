@@ -153,6 +153,7 @@ project root; it is never committed.
 - [Debug logs to a home server](docs/REMOTE-LOGS.md)
 - [Doorbell notes: Dahua VTO](docs/DOORBELL-DAHUA.md)
 - [How we work (contributing)](CONTRIBUTING.md)
+- [Privacy policy](PRIVACY.md)
 
 ## License
 
