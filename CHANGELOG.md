@@ -10,6 +10,8 @@ pull requests or issues on GitHub.
 - Passwords, door codes and the Home Assistant token are stored encrypted with a key
   kept in Android's keystore; values stored in clear by older versions are encrypted
   at start [#105].
+- The home screen shows the DoorBellus logo as its title, in the design's colours on
+  the dark theme and in blues on the light one [#114].
 
 ## [0.9.0] - 2026-12-12
 
