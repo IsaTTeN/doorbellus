@@ -36,6 +36,7 @@ private class FakeSipEngine : SipEngine {
     override fun acknowledgeEnded(callId: Long) = Unit
     override val callAudio: StateFlow<io.github.isatten.doorbellus.sip.CallAudio> = MutableStateFlow(io.github.isatten.doorbellus.sip.CallAudio())
     override fun setSpeaker(callId: Long, on: Boolean) = Unit
+    override fun setSystemOutput(callId: Long, output: io.github.isatten.doorbellus.sip.AudioOutput) = Unit
     override fun setMicrophoneMuted(callId: Long, muted: Boolean) = Unit
     override fun setSystemMuted(callId: Long, muted: Boolean) = Unit
 }

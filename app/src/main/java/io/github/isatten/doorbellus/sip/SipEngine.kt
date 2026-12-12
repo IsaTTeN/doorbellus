@@ -64,6 +64,12 @@ interface SipEngine {
     fun setSpeaker(callId: Long, on: Boolean)
 
     /**
+     * The system moved answered call [callId]'s audio to [output] (its call UI, a watch, a
+     * car, through Telecom): the loudspeaker button follows instead of moving it back.
+     */
+    fun setSystemOutput(callId: Long, output: AudioOutput)
+
+    /**
      * Stops (or resumes) sending our voice in answered call [callId]; the door station's audio
      * and video go on, and the recording keeps its audio without ours. Ignored if not current.
      */
@@ -72,7 +78,8 @@ interface SipEngine {
     /**
      * The system muted (or unmuted) the microphone in answered call [callId]: a headset button,
      * a watch, the system's call UI (Telecom). Kept apart from our own mute: either one keeps
-     * our voice out, and the system's unmute never undoes a mute made on our screen.
+     * our voice out, and the system's unmute never undoes a mute made on our screen. May come
+     * while [callId] is still ringing: it then applies once answered.
      */
     fun setSystemMuted(callId: Long, muted: Boolean)
 

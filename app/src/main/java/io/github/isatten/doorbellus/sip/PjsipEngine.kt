@@ -77,7 +77,12 @@ class PjsipEngine(context: Context) : SipEngine {
     override val callAudio: StateFlow<CallAudio> = _callAudio.asStateFlow()
 
     // Its routing runs on the pjsip thread too, device changes included: never mid-teardown.
-    private val audio = AudioRoute(context, run = ::post) { out -> _callAudio.update { it.copy(personal = out) } }
+    private val audio = AudioRoute(context, run = ::post) { speaker, personal ->
+        _callAudio.update { it.copy(speaker = speaker, personal = personal) }
+    }
+
+    /** A system mute (Telecom) of call [first] that came before it was answered: applied on answer. */
+    private var earlySystemMute: Pair<Long, Boolean>? = null
     private val awake = CallLocks(context)
     private val jobs = LinkedBlockingQueue<() -> Unit>()
     private val delayer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pjsip-delay").apply { isDaemon = true } }
@@ -126,9 +131,12 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun answer(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
-        // Each call starts on the loudspeaker, with the microphone on (#91).
-        _callAudio.value = CallAudio(callId)
-        setMicrophoneLevel(muted = false)
+        // Each call starts with the microphone on (unless the system muted it already), on
+        // the loudspeaker or on headphones if connected (AudioRoute.begin, #91).
+        val systemMuted = earlySystemMute?.takeIf { it.first == callId }?.second ?: false
+        earlySystemMute = null
+        _callAudio.value = CallAudio(callId, systemMuted = systemMuted)
+        syncMicrophone(force = true)
         audio.begin()
         call.answer(CallOpParam(true).apply {
             statusCode = pjsip_status_code.PJSIP_SC_OK
@@ -164,32 +172,53 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun setSpeaker(callId: Long, on: Boolean) = post {
         if (!isAnswered(callId) || _callAudio.value.speaker == on) return@post
         Log.i(TAG, if (on) "Loudspeaker on" else "Loudspeaker off")
-        _callAudio.update { it.copy(speaker = on) }
-        audio.setSpeaker(on)
+        audio.setSpeaker(on) // tells back the route really in use
+    }
+
+    override fun setSystemOutput(callId: Long, output: AudioOutput) = post {
+        if (!isAnswered(callId)) return@post
+        Log.i(TAG, "The system moved the call audio to $output")
+        audio.useOutput(output)
     }
 
     override fun setMicrophoneMuted(callId: Long, muted: Boolean) = post {
         if (!isAnswered(callId)) return@post
         val now = _callAudio.value
         if (!muted && now.systemMuted) {
-            // Turned back on here while the system had it muted: undo the system's mute (the
-            // phone-wide one Telecom set), or our button would say on while nothing is sent.
+            // Turned back on here while the system had it muted: Telecom's mute is the phone's
+            // own microphone mute, so lift it too, or nothing would be heard. Telecom sees it
+            // and reports the call unmuted; we do not wait for that (#91).
             runCatching { audio.clearSystemMute() }.onFailure { Log.w(TAG, "Could not clear the system mute", it) }
         }
-        if (now.muted == muted) return@post
-        changeMicrophone(now.copy(muted = muted))
+        _callAudio.update { it.mutedHere(muted) }
+        syncMicrophone()
     }
 
     override fun setSystemMuted(callId: Long, muted: Boolean) = post {
-        if (!isAnswered(callId) || _callAudio.value.systemMuted == muted) return@post
-        changeMicrophone(_callAudio.value.copy(systemMuted = muted))
+        if (current?.id != callId) return@post
+        if (_callAudio.value.callId != callId) {
+            earlySystemMute = callId to muted // not answered yet
+            return@post
+        }
+        if (_callAudio.value.systemMuted == muted) return@post
+        _callAudio.update { it.copy(systemMuted = muted) }
+        syncMicrophone()
     }
 
-    /** Applies [next]'s microphone to PJSIP and shows it only once applied: never "muted" while sending. */
-    private fun changeMicrophone(next: CallAudio) {
-        if (!setMicrophoneLevel(next.microphoneOff)) return
-        Log.i(TAG, "Microphone ${if (next.microphoneOff) "off" else "on"} (ours: ${next.muted}, system: ${next.systemMuted})")
-        _callAudio.update { it.copy(muted = next.muted, systemMuted = next.systemMuted) }
+    /**
+     * Applies the microphone level asked for to PJSIP; the button shows it only once applied,
+     * never "muted" while sending. A failure keeps the request, tried again when the call's
+     * audio (re)starts ([force]: the capture port may have been reset).
+     */
+    private fun syncMicrophone(force: Boolean = false) {
+        val now = _callAudio.value
+        if (!force && !now.microphonePending) return
+        val off = now.wantsMicrophoneOff
+        val ok = setMicrophoneLevel(off)
+        if (ok && now.microphonePending) {
+            Log.i(TAG, "Microphone ${if (off) "off" else "on"} (ours: ${now.muted}, system: ${now.systemMuted})")
+        }
+        _callAudio.update { it.microphoneApplied(ok && it.wantsMicrophoneOff == off) }
     }
 
     /** Call [callId] is the current one and was answered here. */
@@ -499,8 +528,11 @@ class PjsipEngine(context: Context) : SipEngine {
                         m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
                     ) {
                         val callAudio = getAudioMedia(i)
+                        // The level first, so a muted microphone never reaches the call or the
+                        // recording, even for a moment; also after a re-INVITE, and it retries
+                        // a level that failed before.
+                        syncMicrophone(force = true)
                         devices.captureDevMedia.startTransmit(callAudio)
-                        setMicrophoneLevel(_callAudio.value.microphoneOff) // also after a re-INVITE
                         callAudio.startTransmit(devices.playbackDevMedia)
                         // Each time: renewed media (#90) brings a new call audio port.
                         startRecording(callAudio, devices.captureDevMedia)
