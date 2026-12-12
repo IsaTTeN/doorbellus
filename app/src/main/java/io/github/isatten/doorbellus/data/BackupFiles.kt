@@ -26,12 +26,16 @@ suspend fun makeBackup(context: Context, settings: DoorbellSettings, password: C
 
 /**
  * Replaces every setting and home photo with the backup [file]'s. Throws [BackupException]
- * before changing anything if the backup can't be opened with [password].
+ * before changing anything if the backup can't be opened with [password]. Returns the
+ * backup's app language for the caller to apply ([chooseLanguage], which recreates the
+ * screens), or null for a backup from before it was kept: the language stays as it is.
  */
-suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: ByteArray, password: CharArray) {
+suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: ByteArray, password: CharArray): String? {
     val content = withContext(Dispatchers.Default) { decryptBackup(file, password) }
     // The settings first, in one write: if the photos then fail, only pictures are missing.
     settings.import(content.settings)
+    val language = backupLanguage(content.settings)
+    if (language == null) settings.saveLanguage(chosenLanguage(context))
     withContext(Dispatchers.IO) {
         homePhotoFile(context, "x").parentFile?.let { dir ->
             dir.listFiles()?.forEach(File::delete)
@@ -42,7 +46,12 @@ suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: By
             if (id.all { it.isLetterOrDigit() || it == '-' }) homePhotoFile(context, id).writeBytes(jpeg)
         }
     }
+    return language
 }
+
+/** The app language a backup's [settings] hold, or null if it has none (an older backup). */
+internal fun backupLanguage(settings: Map<String, Any>): String? =
+    settings[Keys.language.name]?.let { languageSetting(it as? String) }
 
 /**
  * The bytes of a backup file from [input], or null if it is larger than [limit]: a wrong

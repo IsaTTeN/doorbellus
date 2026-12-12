@@ -3,6 +3,7 @@ package io.github.isatten.doorbellus
 import android.Manifest
 import android.app.NotificationManager
 import android.content.pm.PackageManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -22,6 +23,8 @@ import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.saveToDownloads
 import io.github.isatten.doorbellus.data.readBackupFile
 import io.github.isatten.doorbellus.data.restoreBackup
+import io.github.isatten.doorbellus.data.chooseLanguage
+import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.data.makeBackup
 import io.github.isatten.doorbellus.data.backupFileName
 import io.github.isatten.doorbellus.data.BackupException
@@ -120,6 +123,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         updateIssues() // the user may come back from the system settings
     }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(withAppLanguage(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -333,11 +338,13 @@ class MainActivity : ComponentActivity() {
                                         scope.launch {
                                             app.settingsSaver.discard() // the backup replaces everything
                                             try {
-                                                restoreBackup(this@MainActivity, app.settings, file, password.toCharArray())
+                                                val language = restoreBackup(this@MainActivity, app.settings, file, password.toCharArray())
                                                 editing = app.settings.config.first()
                                                 photoVersion++
                                                 restoreFile = null
                                                 toast(R.string.restored)
+                                                // Last: a new language recreates this screen.
+                                                language?.let { chooseLanguage(this@MainActivity, it) }
                                             } catch (ex: BackupException) {
                                                 restoreError = getString(
                                                     when (ex.reason) {

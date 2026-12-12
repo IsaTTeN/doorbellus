@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.home.rememberDoorState
 import androidx.activity.ComponentActivity
@@ -33,6 +34,8 @@ class CallActivity : ComponentActivity() {
 
     /** Answer tapped on the notification: done in onResume, once this screen is visible. */
     private var pendingAnswer: Long? = null
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(withAppLanguage(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -4,7 +4,9 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import io.github.isatten.doorbellus.background.AppInFront
+import android.os.Build
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.chosenLanguage
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.data.SettingsSaver
 import io.github.isatten.doorbellus.data.storable
@@ -24,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -64,6 +67,14 @@ class DoorBellusApp : Application() {
         // app never saw end (killed): useless, gone at start.
         val recordingDir = File(cacheDir, "recording")
         recordingDir.listFiles()?.forEach { it.delete() }
+        // The language may have been changed in Android's app settings: keep our copy, which
+        // backups carry, in step (Android 13+; older versions only follow the phone).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            scope.launch {
+                val chosen = chosenLanguage(this@DoorBellusApp)
+                if (settings.language.first() != chosen) settings.saveLanguage(chosen)
+            }
+        }
         // Old calls and recordings go at start and whenever their limits change; the service
         // prunes after calls.
         scope.launch {

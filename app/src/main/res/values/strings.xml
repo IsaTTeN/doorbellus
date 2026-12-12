@@ -213,7 +213,7 @@
     <string name="video_info_help">Under the doorbell\'s video, during calls and in Watch live, in small print: whether it comes by RTSP or SIP, its format, its resolution and how long the first image took.</string>
     <string name="language">Language</string>
     <string name="language_system">Phone\'s</string>
-    <string name="language_help">The app\'s language. Phone\'s: the same as the phone.</string>
+    <string name="language_help">The app\'s language. Phone\'s: Spanish if the phone is in Spanish, English otherwise. Kept in backups.</string>
     <string name="about_contact">Contact: %1$s</string>
     <string name="keep">Keep</string>
     <string name="kept">Kept</string>
