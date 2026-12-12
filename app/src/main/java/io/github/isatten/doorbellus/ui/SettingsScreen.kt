@@ -121,6 +121,7 @@ fun SettingsScreen(
             error = if (c.isHaServerInvalid) stringResource(R.string.ha_server_invalid) else null,
         ) { onChange(c.copy(haServer = it), false) }
         Field(stringResource(R.string.ha_token), c.haToken, password = true) { onChange(c.copy(haToken = it), false) }
+        if (c.isHaTokenInClear) Help(stringResource(R.string.ha_token_in_clear))
         // How long the call history keeps calls (#25), and recording them (#49).
         Section(stringResource(R.string.section_history))
         Text(stringResource(R.string.history_days))
@@ -174,9 +175,11 @@ private fun About() {
     Section(stringResource(R.string.section_about))
     Text(stringResource(R.string.about_version, info.versionName.orEmpty(), info.longVersionCode))
     Help(stringResource(R.string.about_license))
-    // The two links together, without the settings' gap between them.
+    // The links together, without the settings' gap between them.
     Column(Modifier.offset(x = (-12).dp)) {
         TextButton(onClick = { uri.openUri(SOURCE_URL) }) { Text(stringResource(R.string.about_source)) }
+        // Google Play asks for the privacy policy inside the app too, not only on the listing.
+        TextButton(onClick = { uri.openUri(PRIVACY_URL) }) { Text(stringResource(R.string.about_privacy)) }
         TextButton(onClick = { uri.openUri("mailto:$CONTACT_EMAIL") }) {
             Text(stringResource(R.string.about_contact, CONTACT_EMAIL))
         }
@@ -184,6 +187,7 @@ private fun About() {
 }
 
 private const val SOURCE_URL = "https://github.com/IsaTTeN/doorbellus"
+private const val PRIVACY_URL = "https://github.com/IsaTTeN/doorbellus/blob/main/PRIVACY.md"
 private const val CONTACT_EMAIL = "info@wadomo.com"
 
 /** A doorbell in the Settings list: its name and the extension it calls from. */
