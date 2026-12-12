@@ -1,0 +1,172 @@
+# Publishing on Google Play
+
+How DoorBellus goes to Google Play: what is ready, what is left, and the steps in
+Play Console. Checked against `main` on 2026-12-12 (version 0.9.0).
+
+## Ready
+
+| Item | State |
+|---|---|
+| Application id | `io.github.isatten.doorbellus`, permanent |
+| Target SDK | 37 (Play asks for the latest year's level) |
+| Native code | arm64 only; `libpjsua2.so` and `libc++_shared.so` aligned to 16 KB pages, as Play requires |
+| Video codec | The phone's own decoder (MediaCodec); no OpenH264 or FFmpeg in the app |
+| Release build | `./gradlew bundleRelease` makes a signed `.aab` (upload key, see below); R8 and resource shrinking on |
+| Release lint | `./gradlew :app:lintRelease`: 0 errors |
+| Languages | English (base) and Spanish; every language goes into every install (`bundle.language.enableSplit = false`), since the language can be chosen in Settings |
+| Privacy policy | [PRIVACY.md](../PRIVACY.md), linked in Settings → About |
+| Name, icon | No third-party brands. Store icon: `design/DoorBellus/icono/play-store-512.png` |
+| Ads, accounts, tracking | None |
+
+## Left to do
+
+- [ ] **Version 1.0.0** (`versionCode` 10) and the CHANGELOG entry, in the release PR.
+- [ ] **Try the release build on a phone:** install the `.apk` from
+      `./gradlew assembleRelease` (it installs next to the debug build), restore a
+      backup and take a doorbell call. R8 only runs in release builds.
+      Uninstall it afterwards: with the same SIP account, two installs register
+      twice and the PBX may keep only one of them.
+- [ ] **Store listing assets** (see step 4): feature graphic, phone screenshots.
+- [ ] **Demo video** of the background service (step 6), on an unlisted YouTube link.
+- [ ] **A test SIP account for reviewers** (step 5).
+- [ ] Optional: encrypt the stored passwords with an Android Keystore key (the
+      `TODO(before release)` in `DoorbellSettings.kt`). Play does not require it;
+      today they sit in the app's private storage, with Android's cloud backup off.
+
+## Signing
+
+- **Upload key:** `~/keystores/doorbellus/doorbellus-upload.jks` (alias
+  `doorbellus-upload`), read through `keystore.properties` at the repository root.
+  Neither is ever committed. Keep a copy of both somewhere safe outside this PC.
+- **App signing key:** Play App Signing keeps it; Google signs what users install.
+  If the upload key is ever lost, Play Console can reset it; the app signing key
+  never changes.
+- The shared `app/debug.keystore` only signs test builds; Play rejects it.
+
+## Step by step in Play Console
+
+### 1. Developer account
+
+- Use the existing Play developer account.
+- **Personal accounts created after 13 November 2023** must run a **closed test
+  with at least 12 testers for 14 days in a row** before they may publish to
+  production. Organization accounts are exempt. The account's type and creation date
+  are in Play Console's account details. If it applies, start the closed test (step 8)
+  as early as possible.
+
+### 2. Create the app
+
+*Home → Create app*: name **DoorBellus**, default language **English (United
+States)**, **App**, **Free**. Accept the declarations.
+
+### 3. App content (*Policy → App content*)
+
+- **Privacy policy:** `https://github.com/IsaTTeN/doorbellus/blob/main/PRIVACY.md`
+- **Ads:** no ads.
+- **App access:** see step 5.
+- **Content rating:** questionnaire, category *Utility, productivity,
+  communication or other*. No violence, sexual content, gambling or drugs. Users can
+  talk to each other: **yes** (voice and video with the doorbell). Expected rating:
+  everyone / PEGI 3.
+- **Target audience:** **18 and over** only. The app is for homeowners; choosing
+  younger ages brings the Families policy.
+- **News app:** no. **Government app:** no. **Financial features:** none.
+  **Health:** none.
+- **Data safety:** see step 7.
+- **Foreground service, full-screen intent, battery optimization:** see step 6.
+
+### 4. Store listing (*Grow → Store presence → Main store listing*)
+
+In English, with a Spanish (es-ES) translation:
+
+- **App name:** DoorBellus (30 characters at most).
+- **Short description** (80 at most), for example: *See who is at your door before
+  you answer: a SIP client for video doorbells.*
+- **Full description** (4000 at most): from the README's *What works today*. No
+  third-party brands in the listing; say "SIP video doorbells" and "your own PBX,
+  such as Asterisk". (Asterisk is a free software project, not a doorbell brand;
+  leave it out if in doubt.)
+- **App icon:** 512×512 PNG, `design/DoorBellus/icono/play-store-512.png`.
+- **Feature graphic:** 1024×500 PNG or JPEG, to make from `design/DoorBellus/logotipo`.
+- **Phone screenshots:** 2 to 8, 16:9 or 9:16, at least 1080 px on the short side
+  for the best placement. Suggested: home with doorbell cards, incoming call with
+  video, answered call with the door button, call history, Settings. Use example
+  names, and no real faces, addresses or IPs in the pictures.
+- **Category:** *Communication*. **Contact email:** info@wadomo.com.
+
+### 5. App access
+
+The app has no login, but nothing works without a SIP server. Give reviewers what
+they need, as was done for Wadophone:
+
+- Choose *All or some functionality is restricted* and add instructions:
+  1. A test SIP account on a public SIP provider (server, user, password), for
+     *Settings → SIP account*.
+  2. How to make it ring: call that account from a second test account with any SIP
+     app.
+  3. A note that the camera video before answering needs an RTSP camera on the
+     user's network, and a link to the demo video (step 6).
+- Check the credentials just before sending: a typo got Wadophone rejected once.
+- Never put the team's own Asterisk, doorbell addresses or passwords here.
+
+### 6. Declarations for permissions
+
+**Foreground service** (*App content → Foreground service permissions*). The
+manifest asks for `specialUse`, `phoneCall` and `microphone`. For each, the task and
+a demo video (an unlisted YouTube link showing the app waiting in the background,
+the doorbell ringing on the locked phone, answering and talking):
+
+- **Special use:** the text already in the manifest
+  (`PROPERTY_SPECIAL_USE_FGS_SUBTYPE`): it keeps a SIP registration with the user's
+  own PBX on the home network, so the doorbell can ring the phone while the app is
+  closed; the PBX has no push gateway to wake the app; it only runs while a SIP
+  account is configured; Android 15+ does not let `phoneCall` services start at boot.
+- **Phone call:** while a doorbell call rings or goes on, registered with Android's
+  call system (Telecom).
+- **Microphone:** after the user answers, so the visitor still hears them if the
+  call screen goes to the background.
+
+**Full-screen intent** (`USE_FULL_SCREEN_INTENT`): the app's core function is
+incoming calls (a doorbell ringing), one of the uses Play allows.
+
+**Ignore battery optimizations** (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`): lint
+warns that Play restricts it. The allowed case that fits is real-time calls that
+cannot use Firebase Cloud Messaging: the PBX is on the home network, has no push
+gateway, and the app must keep its SIP registration to ring. If Play refuses it,
+the fallback is to drop the permission and send the user to the system's battery
+settings instead (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` needs no
+permission).
+
+### 7. Data safety
+
+Proposed answers (the team decides):
+
+- **Does the app collect or share user data?** No. The app sends nothing to its
+  developers or to any third party: only to servers the user sets up (their SIP
+  server, doorbells and cameras, and optionally their Home Assistant and log server).
+  Google's form counts data "transmitted off the device" and does not name
+  self-hosted servers; if a reviewer disagrees, declare *Audio* (voice), *Photos and
+  videos* and *App info and performance → Diagnostics* (remote logs) as collected,
+  not shared, optional where they are (recordings, remote logs), and not encrypted
+  in transit (SIP and RTSP on the home network).
+- **Data deletion:** no account; everything is deleted by uninstalling the app.
+
+### 8. Testing tracks and release
+
+1. *Test and release → Testing → Internal testing*: create a release, upload
+   `app/build/outputs/bundle/release/app-release.aab` (from `./gradlew bundleRelease`),
+   add the team's emails as testers, roll out. It reaches testers within minutes
+   and needs no review. Install from the opt-in link and take a real doorbell call.
+2. If the 12-tester rule applies (step 1): *Closed testing*, at least 12 testers
+   opted in for 14 days in a row, then *Apply for production* from the dashboard.
+3. *Production*: promote the tested release, countries (all, or the EU first),
+   **staged rollout** at 20 % first. Review takes from a few hours to several days.
+4. Tag the published commit `v1.0.0` and make a GitHub Release.
+
+## Every later release
+
+1. A release PR: `versionCode` + 1 (it must always grow) and `versionName`, the
+   CHANGELOG section dated.
+2. `./gradlew clean testDebugUnitTest :app:lintRelease bundleRelease`.
+3. Upload the `.aab` to internal testing, try it, then promote it to production.
+4. Tag `vX.Y.Z` on the merged commit.
