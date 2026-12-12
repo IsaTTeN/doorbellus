@@ -54,6 +54,28 @@ interface SipEngine {
     /** Sends the door code in call [callId]; groups still pending are dropped if it ends. */
     fun sendDtmf(callId: Long, digits: String)
 
+    /**
+     * The answered call's loudspeaker and microphone (#91), back to the defaults (loudspeaker
+     * on, microphone on) each time a call is answered.
+     */
+    val callAudio: StateFlow<CallAudio>
+
+    /** Loudspeaker on, or off (headphones or earpiece) in answered call [callId] (ignored if not current). */
+    fun setSpeaker(callId: Long, on: Boolean)
+
+    /**
+     * Stops (or resumes) sending our voice in answered call [callId]; the door station's audio
+     * and video go on, and the recording keeps its audio without ours. Ignored if not current.
+     */
+    fun setMicrophoneMuted(callId: Long, muted: Boolean)
+
+    /**
+     * The system muted (or unmuted) the microphone in answered call [callId]: a headset button,
+     * a watch, the system's call UI (Telecom). Kept apart from our own mute: either one keeps
+     * our voice out, and the system's unmute never undoes a mute made on our screen.
+     */
+    fun setSystemMuted(callId: Long, muted: Boolean)
+
     /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
     fun acknowledgeEnded(callId: Long)
 

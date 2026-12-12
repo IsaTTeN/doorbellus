@@ -6,13 +6,21 @@ import android.telecom.DisconnectCause
 import android.util.Log
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlResult
+import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallsManager
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
+import io.github.isatten.doorbellus.sip.chooseOutput
+import io.github.isatten.doorbellus.sip.endpointOutputOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
@@ -90,6 +98,7 @@ internal class TelecomCalls(
                 Log.i(TAG, "Telecom: call added ($from)")
                 launch {
                     var last: CallState = live
+                    var audio: Job? = null
                     engine.call
                         .transformWhile { emit(it); it.callId == id && it.isLive }
                         .collect {
@@ -98,7 +107,10 @@ internal class TelecomCalls(
                                 answeredBySystem = true // tell Telecom only once
                                 log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
                             }
+                            // Once Telecom has it answered: endpoint requests before that may be refused.
+                            if (it is CallState.Active && it.id == id && audio == null) audio = followAudio(id)
                         }
+                    audio?.cancel()
                     // How it ended, if we saw its end (a newer call may have replaced it).
                     val cause = if (last.callId == id) telecomDisconnectCause(last) else DisconnectCause.LOCAL
                     log("disconnect", disconnect(DisconnectCause(cause)))
@@ -108,6 +120,34 @@ internal class TelecomCalls(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Telecom: could not add the call, ringing without it", e)
+        }
+    }
+
+    /**
+     * The call screen's loudspeaker button (#91), told to Telecom too, so the system's call
+     * UI, watches and cars show the same output. Our button decides: whenever Telecom's
+     * endpoint differs from it (Telecom moves the audio when a call is answered, a refused
+     * request, headphones connected), it is asked again; a request that fails waits for the
+     * next change, so this never loops. A mute from the system (a headset button, a watch,
+     * the system's call UI) is passed on as the system's, apart from our own mute.
+     */
+    private fun CallControlScope.followAudio(id: Long): Job = launch {
+        val answered = engine.callAudio.filter { it.callId == id }
+        launch {
+            combine(
+                answered.map { it.speaker }.distinctUntilChanged(),
+                availableEndpoints,
+                currentCallEndpoint,
+            ) { speaker, endpoints, current ->
+                val target = chooseOutput(speaker, endpoints.mapNotNull { endpointOutputOf(it.type) })
+                endpoints.firstOrNull { endpointOutputOf(it.type) == target }
+                    ?.takeIf { endpointOutputOf(current.type) != target }
+            }
+                .filterNotNull()
+                .collect { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
+        }
+        launch {
+            isMuted.distinctUntilChanged().collect { engine.setSystemMuted(id, it) }
         }
     }
 

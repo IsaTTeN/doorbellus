@@ -54,6 +54,13 @@
     <string name="open_door">Abrir puerta</string>
     <string name="hold_to_open">Mantén pulsado para abrir la puerta</string>
     <string name="door_opened">Puerta abierta</string>
+    <string name="speaker">Altavoz</string>
+    <string name="output_earpiece">Teléfono</string>
+    <string name="output_headphones">Auriculares</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="speaker_off_state">Desactivado, sonido en %1$s</string>
+    <string name="mute">Silenciar</string>
+    <string name="mute_microphone">Silenciar micrófono</string>
     <string name="answered_elsewhere">Contestado en otro teléfono</string>
     <string name="missed">Llamada perdida</string>
     <string name="call_ended">Llamada terminada</string>

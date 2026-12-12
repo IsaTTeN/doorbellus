@@ -55,6 +55,13 @@
     <string name="open_door">Open door</string>
     <string name="hold_to_open">Hold to open the door</string>
     <string name="door_opened">Door opened</string>
+    <string name="speaker">Speaker</string>
+    <string name="output_earpiece">Phone</string>
+    <string name="output_headphones">Headphones</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="speaker_off_state">Off, sound on %1$s</string>
+    <string name="mute">Mute</string>
+    <string name="mute_microphone">Mute microphone</string>
     <string name="answered_elsewhere">Answered on another phone</string>
     <string name="missed">Missed call</string>
     <string name="call_ended">Call ended</string>
