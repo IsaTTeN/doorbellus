@@ -87,6 +87,7 @@ import androidx.compose.ui.semantics.stateDescription
 import io.github.isatten.doorbellus.sip.AudioOutput
 import io.github.isatten.doorbellus.sip.CallAudio
 import io.github.isatten.doorbellus.sip.microphoneOff
+import io.github.isatten.doorbellus.sip.speaker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -406,7 +407,8 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
 
 /**
  * Loudspeaker and microphone (#91). The loudspeaker button lights up while on; off, it shows
- * where the sound goes instead (phone, headphones, Bluetooth). The mute button turns red
+ * where the sound goes instead (phone, headphones, Bluetooth). With nowhere else to go (a
+ * tablet without an earpiece) it stays on and cannot be pressed. The mute button turns red
  * while our voice is not sent.
  */
 @Composable
@@ -414,7 +416,7 @@ private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute
     val personal = when (audio.personal) {
         AudioOutput.WIRED_HEADSET -> R.drawable.ic_headset to stringResource(R.string.output_headphones)
         AudioOutput.BLUETOOTH -> R.drawable.ic_bluetooth to stringResource(R.string.output_bluetooth)
-        AudioOutput.EARPIECE, AudioOutput.SPEAKER -> R.drawable.ic_hearing to stringResource(R.string.output_earpiece)
+        AudioOutput.EARPIECE, AudioOutput.SPEAKER, null -> R.drawable.ic_hearing to stringResource(R.string.output_earpiece)
     }
     val speaker = stringResource(R.string.speaker)
     // As in the phone app: mute on the left (over hang up), loudspeaker on the right.
@@ -439,6 +441,7 @@ private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute
             checkedColor = Color.White,
             checkedContent = Brand.Night,
             onChange = onSpeaker,
+            enabled = audio.personal != null,
         )
     }
 }
@@ -466,16 +469,20 @@ private fun ToggleButton(
     checkedColor: Color,
     checkedContent: Color,
     onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconToggleButton(
             checked = checked,
             onCheckedChange = onChange,
+            enabled = enabled,
             colors = IconButtonDefaults.filledIconToggleButtonColors(
                 containerColor = Color.White.copy(alpha = 0.18f),
                 contentColor = Color.White,
                 checkedContainerColor = checkedColor,
                 checkedContentColor = checkedContent,
+                disabledContainerColor = checkedColor.copy(alpha = 0.6f),
+                disabledContentColor = checkedContent,
             ),
             modifier = Modifier
                 .size(56.dp)
