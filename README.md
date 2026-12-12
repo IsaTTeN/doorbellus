@@ -1,15 +1,26 @@
-# DoorBellus
+<h1 align="center">
+  <img src="design/DoorBellus/logotipo/png/logotipo-horizontal-azul-noche-2x.png" alt="DoorBellus" width="320">
+</h1>
 
-A modern, minimal SIP client for video doorbells.
+<p align="center">A modern, minimal SIP client for video doorbells.</p>
 
 DoorBellus does one thing well: when someone rings your door, your phone shows
 the doorbell's live video **before you answer**, lets you talk to them and opens
 the door with one button. No group chats, no conferences, no hundred-option settings
 screens, just a doorbell.
 
+<p align="center">
+  <img src="design/DoorBellus/play/screenshots/en/02-ringing.png" alt="A call ringing, with the doorbell's video before answering" width="190">
+  <img src="design/DoorBellus/play/screenshots/en/03-answered.png" alt="An answered call, with the button to open the door" width="190">
+  <img src="design/DoorBellus/play/screenshots/en/01-home.png" alt="The home screen with two doorbells" width="190">
+  <img src="design/DoorBellus/play/screenshots/en/04-history.png" alt="The call history, with the caller's photo" width="190">
+</p>
+
 > **Status:** Phase 2 (usable app) is nearly complete and in daily use with a real
-> doorbell on two phones. No version is published yet. See
-> [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+> doorbell on two phones. Version 0.9.0 is on
+> [GitHub Releases](https://github.com/IsaTTeN/doorbellus/releases), and the Google
+> Play release is being prepared. See [CHANGELOG.md](CHANGELOG.md) and
+> [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What works today
 
