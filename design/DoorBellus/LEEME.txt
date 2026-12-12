@@ -2,6 +2,8 @@ DoorBellus – icono y logotipo (opción B: portero)
 
 android/res/      Copiar encima de app/src/main/res (icono normal, redondo y adaptativo, todas las densidades).
 icono/            play-store-512.png para Google Play + SVG del icono y de sus capas adaptativas.
+play/             Para la ficha de Google Play: icon-512.png (PNG de 32 bits) y
+                  feature-graphic-1024x500.png (gráfico de funciones, PNG de 24 bits sin transparencia).
 logotipo/svg/     Logotipos vectoriales (texto convertido a trazos, no necesitan fuente).
 logotipo/png/     Los mismos logotipos a 1x, 2x y 4x.
                   "transparente" = sin fondo, pensado para fondos azules u oscuros.

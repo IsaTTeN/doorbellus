@@ -26,12 +26,15 @@ Play Console. Checked against `main` on 2026-12-12 (version 0.9.0).
       backup and take a doorbell call. R8 only runs in release builds.
       Uninstall it afterwards: with the same SIP account, two installs register
       twice and the PBX may keep only one of them.
-- [ ] **Store listing assets** (see step 4): feature graphic, phone screenshots.
+- [x] **Store icon and feature graphic** in `design/DoorBellus/play/` (step 4).
+- [ ] **Phone screenshots** (step 4).
 - [ ] **Demo video** of the background service (step 6), on an unlisted YouTube link.
-- [ ] **A test SIP account for reviewers** (step 5).
-- [ ] Optional: encrypt the stored passwords with an Android Keystore key (the
-      `TODO(before release)` in `DoorbellSettings.kt`). Play does not require it;
-      today they sit in the app's private storage, with Android's cloud backup off.
+- [x] **A test SIP account for reviewers** (step 5): two accounts on a public SIP
+      provider, kept by the owner (never in the repository).
+- [ ] **Closed test, 12 testers for 14 days:** our account is a personal one created
+      in 2026, so the rule applies (step 1).
+- [ ] Encrypt the stored passwords with an Android Keystore key (the
+      `TODO(before release)` in `DoorbellSettings.kt`). Play does not require it.
 
 ## Signing
 
@@ -86,10 +89,14 @@ In English, with a Spanish (es-ES) translation:
   third-party brands in the listing; say "SIP video doorbells" and "your own PBX,
   such as Asterisk". (Asterisk is a free software project, not a doorbell brand;
   leave it out if in doubt.)
-- **App icon:** 512×512 PNG, `design/DoorBellus/icono/play-store-512.png`.
-- **Feature graphic:** 1024×500 PNG or JPEG, to make from `design/DoorBellus/logotipo`.
-- **Phone screenshots:** 2 to 8, 16:9 or 9:16, at least 1080 px on the short side
-  for the best placement. Suggested: home with doorbell cards, incoming call with
+- **App icon:** `design/DoorBellus/play/icon-512.png` (512×512, 32-bit PNG as Play
+  asks; same picture as `icono/play-store-512.png`).
+- **Feature graphic:** `design/DoorBellus/play/feature-graphic-1024x500.png`
+  (1024×500, 24-bit PNG without transparency).
+- **Phone screenshots:** 2 to 8, each side between 320 and 3840 px and the long side
+  at most twice the short one. A raw screenshot of a tall phone (1080×2354) is
+  longer than that: fit it on a 1080×1920 (9:16) canvas, also the size that gets
+  the best placement. Suggested: home with doorbell cards, incoming call with
   video, answered call with the door button, call history, Settings. Use example
   names, and no real faces, addresses or IPs in the pictures.
 - **Category:** *Communication*. **Contact email:** info@wadomo.com.
@@ -139,7 +146,7 @@ permission).
 
 ### 7. Data safety
 
-Proposed answers (the team decides):
+Decided: **no data collected or shared.**
 
 - **Does the app collect or share user data?** No. The app sends nothing to its
   developers or to any third party: only to servers the user sets up (their SIP
