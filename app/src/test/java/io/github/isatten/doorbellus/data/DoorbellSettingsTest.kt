@@ -186,6 +186,28 @@ class DoorbellSettingsTest {
         assertEquals(backup, runBlocking { settings.export() })
     }
 
+    @Test fun `the chosen language is kept, goes into a backup and comes back`() {
+        assertEquals(LANGUAGE_PHONE, runBlocking { settings.language.first() })
+        save(full)
+        runBlocking { settings.saveLanguage("en") }
+        save(full.copy(sipUser = "other")) // saving the settings leaves the language alone
+        val backup = runBlocking { settings.export() }
+        assertEquals("en", backupLanguage(backup))
+        runBlocking { settings.saveLanguage("es") }
+        runBlocking { settings.import(backup) }
+        assertEquals("en", runBlocking { settings.language.first() })
+    }
+
+    @Test fun `a backup from before the language was kept has none`() {
+        save(full)
+        assertEquals(null, backupLanguage(runBlocking { settings.export() }))
+    }
+
+    @Test fun `an unknown stored language follows the phone`() {
+        runBlocking { store.edit { it[stringPreferencesKey("language")] = "fi" } }
+        assertEquals(LANGUAGE_PHONE, runBlocking { settings.language.first() })
+    }
+
     @Test fun `a restored backup replaces what was there`() {
         save(full)
         val backup = runBlocking { settings.export() }

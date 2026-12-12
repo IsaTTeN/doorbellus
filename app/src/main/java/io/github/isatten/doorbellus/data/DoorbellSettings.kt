@@ -183,6 +183,9 @@ internal object Keys {
     val logServer = stringPreferencesKey("log_server")
     val haServer = stringPreferencesKey("ha_server")
     val haToken = stringPreferencesKey("ha_token")
+    // The app's language, as chosen (see AppLanguage.kt): Android applies it, this copy
+    // goes into backups.
+    val language = stringPreferencesKey("language")
 
     const val DOORBELL_PREFIX = "doorbell."
     fun doorbellKey(id: String, field: String) = stringPreferencesKey("$DOORBELL_PREFIX$id.$field")
@@ -195,6 +198,13 @@ class DoorbellSettings(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.dataStore)
 
     val config: Flow<DoorbellConfig> = store.data.map { it.toConfig() }
+
+    /** The app's language as last chosen, [LANGUAGE_PHONE] to follow the phone (see AppLanguage.kt). */
+    val language: Flow<String> = store.data.map { languageSetting(it[Keys.language]) }
+
+    suspend fun saveLanguage(tag: String) {
+        store.edit { it[Keys.language] = languageSetting(tag) }
+    }
 
     suspend fun save(config: DoorbellConfig) {
         store.edit { it.write(config) }
