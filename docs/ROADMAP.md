@@ -136,6 +136,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play
+Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
+- [x] Paquete de Play con todos los idiomas, porque el idioma se elige en Ajustes.
 - [x] Política de privacidad (`PRIVACY.md`, #94) y enlace en «Acerca de»; grabaciones
       dentro de la app por defecto y registros remotos que tapan más secretos (#85).
 - [ ] Ficha de Play y capturas.

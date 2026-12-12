@@ -154,6 +154,7 @@ project root; it is never committed.
 - [Doorbell notes: Dahua VTO](docs/DOORBELL-DAHUA.md)
 - [How we work (contributing)](CONTRIBUTING.md)
 - [Privacy policy](PRIVACY.md)
+- [Publishing on Google Play](docs/PLAY-RELEASE.md)
 
 ## License
 

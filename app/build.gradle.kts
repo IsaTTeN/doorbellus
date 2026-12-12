@@ -71,6 +71,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Every language in every install: the app's language can be chosen in Settings
+    // (#75), and Play would otherwise deliver only the phone's languages from the bundle.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 dependencies {
