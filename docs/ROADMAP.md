@@ -131,7 +131,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       en Descargas/DoorBellus, cifrada con una contraseña del usuario (AES-256-GCM,
       PBKDF2), para cambiar de móvil o reinstalar (#63). Rechaza ficheros enormes o
       manipulados (#87).
-- [ ] Guardar también el idioma de la app en la copia de seguridad.
+- [x] El idioma de la app va en la copia de seguridad; con «El del móvil», español si
+      el primer idioma del móvil es español y si no inglés (#98).
 - [ ] Diseño visual definitivo de las pantallas.
 
 ## Fase 3: publicación en Google Play
