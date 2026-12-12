@@ -1,7 +1,9 @@
 package io.github.isatten.doorbellus
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import io.github.isatten.doorbellus.sip.CallState
@@ -76,6 +78,7 @@ class CallActivity : ComponentActivity() {
                         if (id != null && code.isNotBlank()) app.engine.sendDtmf(id, code)
                     },
                     onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
+                    micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED,
                 )
             }
         }

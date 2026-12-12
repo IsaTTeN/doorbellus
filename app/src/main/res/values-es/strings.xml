@@ -46,6 +46,7 @@
     <string name="service_ready">Esperando al portero</string>
     <string name="ringing">Llama %1$s</string>
     <string name="in_call">En llamada con %1$s</string>
+    <string name="call_no_microphone">Sin permiso de micrófono: verás y oirás la puerta, pero nadie te oirá. Permite el micrófono en los ajustes de la app.</string>
     <string name="answer">Contestar</string>
     <string name="decline">Rechazar</string>
     <string name="view_call">Ver</string>

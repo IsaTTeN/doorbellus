@@ -70,7 +70,12 @@ class CallService : Service() {
         running = true
         val app = application as DoorBellusApp
         notifications = CallNotifications(this).apply { createChannels() }
-        setForeground(app.engine.registration.value, CallAlert.Quiet)
+        if (!setForeground(app.engine.registration.value, CallAlert.Quiet)) {
+            // Not in the foreground, Android would kill the app a few seconds from now.
+            Log.e(TAG, "Android refused every foreground service type: stopping the background service")
+            stopSelf()
+            return
+        }
         Log.i(TAG, "Background service started")
 
         scope.launch {
@@ -236,8 +241,9 @@ class CallService : Service() {
     /**
      * (Re)posts the service notification with the types for [alert]. If Android refuses them
      * (the microphone needs the app visible), it tries without the microphone, then waiting only.
+     * False if Android refused them all.
      */
-    private fun setForeground(registration: RegistrationState, alert: CallAlert) {
+    private fun setForeground(registration: RegistrationState, alert: CallAlert): Boolean {
         val micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         val notification = notifications.waiting(registration, alert)
@@ -251,11 +257,12 @@ class CallService : Service() {
                 ServiceCompat.startForeground(this, CallNotifications.ID_SERVICE, notification, wanted)
                 if (wanted != types) Log.i(TAG, "Foreground service types: $wanted")
                 types = wanted
-                return
+                return true
             } catch (e: Exception) {
                 Log.w(TAG, "Foreground service types $wanted refused", e)
             }
         }
+        return false
     }
 
     companion object {

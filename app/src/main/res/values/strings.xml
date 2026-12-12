@@ -47,6 +47,7 @@
     <string name="service_ready">Waiting for the doorbell</string>
     <string name="ringing">%1$s is ringing</string>
     <string name="in_call">In call with %1$s</string>
+    <string name="call_no_microphone">No microphone permission: you will see and hear the door, but nobody will hear you. Allow the microphone in the app\'s settings.</string>
     <string name="answer">Answer</string>
     <string name="decline">Decline</string>
     <string name="view_call">View</string>

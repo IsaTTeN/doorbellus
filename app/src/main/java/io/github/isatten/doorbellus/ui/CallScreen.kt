@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import io.github.isatten.doorbellus.R
@@ -112,6 +113,8 @@ fun CallScreen(
     onHangUp: () -> Unit,
     onOpenDoor: () -> Unit,
     onEndedShown: () -> Unit,
+    /** No microphone permission: the visitor won't hear the user, so the screen says so. */
+    micMissing: Boolean = false,
 ) {
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -148,6 +151,19 @@ fun CallScreen(
                 .statusBarsPadding()
                 .padding(16.dp),
         )
+
+        // Answering still shows and plays the door; only the way back is missing.
+        if (micMissing && (call is CallState.Incoming || call is CallState.Active)) {
+            Text(
+                stringResource(R.string.call_no_microphone),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            )
+        }
 
         if (call is CallState.Active && doorState != null) {
             DoorIndicator(doorState, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
