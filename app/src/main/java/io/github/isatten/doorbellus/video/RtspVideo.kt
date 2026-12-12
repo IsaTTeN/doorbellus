@@ -1,6 +1,9 @@
 package io.github.isatten.doorbellus.video
 
 import android.os.SystemClock
+import android.util.Log
+import android.view.LayoutInflater
+import io.github.isatten.doorbellus.R
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,11 +24,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.util.EventLogger
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
+import java.util.concurrent.ConcurrentHashMap
 
 /** What the RTSP view is doing, for the UI to show. */
 sealed interface RtspStatus {
@@ -58,6 +62,11 @@ fun RtspVideo(
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
+    var firstFrameShown by remember { mutableStateOf(false) }
+    var soundPlayed by remember { mutableStateOf(false) }
+    // The camera's sound never came (some Reolink cameras): the picture goes on without it.
+    // Remembered while the app runs, so the next time the picture doesn't wait for it again.
+    var soundStuck by remember(url) { mutableStateOf(url in noSound) }
 
     val player = remember(url, attempt) {
         ExoPlayer.Builder(context)
@@ -76,9 +85,17 @@ fun RtspVideo(
     DisposableEffect(player) {
         val startedAt = SystemClock.elapsedRealtime()
         failed = false
+        firstFrameShown = false
+        soundPlayed = false
         onStatus(RtspStatus.Connecting)
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+                soundPlayed = true
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
+                firstFrameShown = true
                 val format = player.videoFormat
                 onStatus(
                     RtspStatus.Playing(
@@ -112,10 +129,48 @@ fun RtspVideo(
     }
 
     // Audio track on/off without reconnecting.
-    LaunchedEffect(player, listen) {
+    LaunchedEffect(player, listen, soundStuck) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !listen)
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !listen || soundStuck)
             .build()
+    }
+
+    // The player keeps the picture in step with the sound: when the sound never comes, the
+    // picture stops at its first image. Then it plays without the sound. Only when a sound
+    // track is chosen and has never played: a picture held up by the network alone (a short
+    // rebuffer) must not cost a camera its sound.
+    LaunchedEffect(player, listen, firstFrameShown) {
+        if (!listen || !firstFrameShown || soundStuck) return@LaunchedEffect
+        val shownAt = player.currentPosition
+        delay(SOUND_WAIT_MS)
+        val soundChosen = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        if (soundChosen && !soundPlayed && player.currentPosition - shownAt < SOUND_WAIT_MS / 4) {
+            Log.w("DoorBellus", "RTSP sound never came; playing the picture without it")
+            soundStuck = true
+            noSound += url
+        }
+    }
+
+    // Stay live. A camera with sparse key frames shows its first picture seconds after the
+    // first data, and the player then stays that far behind for good. When what has arrived
+    // runs ahead of what is shown, play faster until caught up.
+    LaunchedEffect(player, firstFrameShown) {
+        if (!firstFrameShown) return@LaunchedEffect
+        var catchingUp = false
+        while (true) {
+            delay(CATCH_UP_CHECK_MS)
+            val behind = player.bufferedPosition - player.currentPosition
+            val wanted = when {
+                behind > CATCH_UP_START_MS -> true
+                behind < CATCH_UP_STOP_MS -> false
+                else -> catchingUp
+            }
+            if (wanted != catchingUp) {
+                catchingUp = wanted
+                player.setPlaybackSpeed(if (wanted) CATCH_UP_SPEED else 1f)
+                Log.i("DoorBellus", if (wanted) "RTSP ${behind} ms behind: catching up" else "RTSP live again")
+            }
+        }
     }
 
     // Retry 2 s after an error.
@@ -128,12 +183,26 @@ fun RtspVideo(
 
     AndroidView(
         modifier = modifier,
-        factory = {
-            PlayerView(it).apply {
-                useController = false
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
-            }
-        },
+        // From a layout: the surface type (TextureView) can only be chosen there.
+        factory = { LayoutInflater.from(it).inflate(R.layout.rtsp_player_view, null) as PlayerView },
         update = { it.player = player },
     )
 }
+
+/** Cameras whose sound never came, by address (in memory only: it holds the password). */
+private val noSound: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+/** How long the picture may wait for the camera's sound before it plays without it. */
+private const val SOUND_WAIT_MS = 3_000L
+
+/**
+ * Catching up with a live camera: past this much behind, faster; under the other, normal
+ * speed. A camera played live still has 0.5-1 s waiting in the player (measured on two
+ * Reolink and a Dahua): stopping under that would keep it fast for good, stuttering. The
+ * start stays under the load control's 2 s buffer, in case loading ever stops there (over
+ * RTSP/TCP it doesn't: 4-7 s behind were measured).
+ */
+private const val CATCH_UP_START_MS = 1_800L
+private const val CATCH_UP_STOP_MS = 1_200L
+private const val CATCH_UP_SPEED = 2f
+private const val CATCH_UP_CHECK_MS = 500L

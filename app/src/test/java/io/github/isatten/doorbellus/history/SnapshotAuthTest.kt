@@ -17,6 +17,14 @@ class SnapshotAuthTest {
         assertTrue(header.contains("""opaque="5ccc069c403ebaf9f0171e9517f40e41""""))
     }
 
+    /** Reolink refuses an answer with fields it didn't ask for (#81). */
+    @Test fun `the algorithm is named only when the challenge names it`() {
+        val plain = authorization("Digest realm=\"cam\", nonce=\"n\"", "u", "p", "rtsp://cam/x", method = "DESCRIBE")!!
+        assertFalse(plain, plain.contains("algorithm"))
+        val named = authorization("Digest realm=\"cam\", nonce=\"n\", algorithm=MD5", "u", "p", "/x")!!
+        assertTrue(named, named.contains("algorithm=MD5"))
+    }
+
     @Test fun `basic is answered too`() =
         assertEquals("Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==", authorization("Basic realm=\"cam\"", "Aladdin", "open sesame", "/"))
 
