@@ -4,6 +4,14 @@ android/res/      Copiar encima de app/src/main/res (icono normal, redondo y ada
 icono/            play-store-512.png para Google Play + SVG del icono y de sus capas adaptativas.
 play/             Para la ficha de Google Play: icon-512.png (PNG de 32 bits) y
                   feature-graphic-1024x500.png (gráfico de funciones, PNG de 24 bits sin transparencia).
+play/screenshots/en/
+                  Capturas del móvil en inglés, 1080x1920, también usadas en el README.
+                  La imagen de las cámaras son fotos de dominio público (CC0) de Wikimedia Commons,
+                  con efecto de cámara de portero añadido:
+                  - Main Door: "Walkway at dawn - York House Gardens, Twickenham - London, UK - DSC06958.jpg" (Daderot)
+                    https://commons.wikimedia.org/wiki/File:Walkway_at_dawn_-_York_House_Gardens,_Twickenham_-_London,_UK_-_DSC06958.jpg
+                  - Garage Door: "Path in York Museum Gardens Apr25.jpg" (Malcolmxl5)
+                    https://commons.wikimedia.org/wiki/File:Path_in_York_Museum_Gardens_Apr25.jpg
 logotipo/svg/     Logotipos vectoriales (texto convertido a trazos, no necesitan fuente).
 logotipo/png/     Los mismos logotipos a 1x, 2x y 4x.
                   "transparente" = sin fondo, pensado para fondos azules u oscuros.
