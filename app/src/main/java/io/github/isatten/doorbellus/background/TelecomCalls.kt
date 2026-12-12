@@ -102,7 +102,12 @@ internal class TelecomCalls(
                 // A mute from the system (a headset button, a watch, the system's call UI) is
                 // passed on as the system's, apart from our own mute. From the start, so one
                 // made while ringing or right on answering is kept before our voice is sent.
-                val mute = launch { isMuted.distinctUntilChanged().collect { engine.setSystemMuted(id, it) } }
+                val mute = launch {
+                    isMuted.distinctUntilChanged().collect {
+                        Log.i(TAG, "Telecom: ${if (it) "muted" else "not muted"}")
+                        engine.setSystemMuted(id, it)
+                    }
+                }
                 launch {
                     var last: CallState = live
                     var audio: Job? = null

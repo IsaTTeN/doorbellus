@@ -191,19 +191,37 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     override fun setSystemOutput(callId: Long, output: AudioOutput?, personal: AudioOutput?) = post {
-        if (isAnswered(callId)) audioControl.routed(callId, output, personal)
+        if (!isAnswered(callId)) return@post
+        val before = audioControl.state.value
+        audioControl.routed(callId, output, personal)
+        if (before.output != output || before.personal != personal) {
+            Log.i(TAG, "Call audio on $output (Telecom; loudspeaker off would be $personal)")
+        }
     }
 
     override fun setMicrophoneMuted(callId: Long, muted: Boolean) = post {
         if (!isAnswered(callId)) return@post
         audioControl.mute(callId, muted)
+        logMicrophone(if (muted) "muted here" else "unmuted here")
         microphoneChanged()
     }
 
     override fun setSystemMuted(callId: Long, muted: Boolean) = post {
         if (current?.id != callId) return@post
+        val before = audioControl.state.value
         audioControl.systemMute(callId, muted)
+        if (audioControl.state.value != before) logMicrophone(if (muted) "muted by the system" else "unmuted by the system")
         microphoneChanged()
+    }
+
+    private fun logMicrophone(why: String) {
+        val a = audioControl.state.value
+        Log.i(
+            TAG,
+            "Microphone $why: ${if (a.microphoneOff) "off" else "on"} (ours: ${a.muted}, system: ${a.systemMuted}, " +
+                "level ${if (a.gainOff) 0 else 1}${if (a.microphonePending) ", pending" else ""}" +
+                "${if (a.microphoneConnected) "" else ", not connected"})",
+        )
     }
 
     /**
