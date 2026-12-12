@@ -43,13 +43,17 @@ class CallHistory(
     /**
      * Adds [record], or replaces the one with its id, keeping its photo and recording if
      * [record] has none (they arrive apart from the call's states), and its Keep: the user
-     * may keep a call while it still rings or goes on (#83).
+     * may keep a call while it still rings or goes on (#83). A recording keeps its size and
+     * kind with it: an MP4 must not turn into audio only, nor its size go missing.
      */
     suspend fun put(record: CallRecord) = change { list ->
         val old = list.firstOrNull { it.id == record.id }
+        val recorded = if (record.recording == null && old?.recording != null) old else record
         val kept = record.copy(
             photo = record.photo ?: old?.photo,
-            recording = record.recording ?: old?.recording,
+            recording = recorded.recording,
+            recordingBytes = recorded.recordingBytes,
+            recordingVideo = recorded.recordingVideo,
             pinned = record.pinned || old?.pinned == true,
         )
         listOf(kept) + list.filter { it.id != record.id }
