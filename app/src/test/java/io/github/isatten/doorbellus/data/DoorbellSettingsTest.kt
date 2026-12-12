@@ -101,8 +101,14 @@ class DoorbellSettingsTest {
             scope = scope,
             migrations = listOf(DoorbellListMigration(defaultName = "Doorbell", newId = { "new" })),
         ) { file }
-        settings = DoorbellSettings(store)
+        settings = DoorbellSettings(store, cipher)
     }
+
+    /** The real encryption with a software key in place of the keystore's, kept across [reopen]. */
+    private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private val cipher = CachingSecretCipher(AesGcmSecretCipher { key }) // as the app has it
+
+    private fun storedValues() = runBlocking { store.data.first().asMap().mapKeys { it.key.name } }
 
     private fun reopen() {
         close()
@@ -206,6 +212,47 @@ class DoorbellSettingsTest {
     @Test fun `an unknown stored language follows the phone`() {
         runBlocking { store.edit { it[stringPreferencesKey("language")] = "fi" } }
         assertEquals(LANGUAGE_PHONE, runBlocking { settings.language.first() })
+    }
+
+    @Test fun `passwords, door codes and the token are stored encrypted and read in clear`() {
+        save(full)
+        val stored = storedValues()
+        for (name in listOf("sip_password", "ha_token", "doorbell.front.password", "doorbell.front.indoor_password", "doorbell.front.dtmf_code")) {
+            val value = stored[name] as String
+            assertTrue(name, value.startsWith(SEALED_PREFIX))
+        }
+        val clear = listOf(full.sipPassword, full.haToken, front.password, front.indoorPassword, front.dtmfCode)
+        assertFalse(stored.values.any { it in clear })
+        assertEquals("admin", stored["doorbell.front.username"]) // the rest stays as it was
+        reopen()
+        assertEquals(full, load())
+    }
+
+    @Test fun `passwords stored in clear by an older version are read, and encrypted at start`() {
+        runBlocking { DoorbellSettings(store).save(full) } // as before: no encryption
+        assertEquals(full.sipPassword, storedValues()["sip_password"])
+        assertEquals(full, load())
+        runBlocking { settings.sealStored() }
+        assertTrue((storedValues()["sip_password"] as String).startsWith(SEALED_PREFIX))
+        assertEquals(full, load())
+    }
+
+    @Test fun `an unchanged password keeps its stored value`() {
+        save(full)
+        val before = storedValues()["sip_password"]
+        save(full.copy(sipUser = "other"))
+        assertEquals(before, storedValues()["sip_password"])
+    }
+
+    @Test fun `a backup has the passwords in clear and they are encrypted again on restore`() {
+        save(full)
+        val backup = runBlocking { settings.export() }
+        assertEquals(full.sipPassword, backup["sip_password"])
+        assertEquals(front.dtmfCode, backup["doorbell.front.dtmf_code"])
+        runBlocking { store.edit { it.clear() } }
+        runBlocking { settings.import(backup) }
+        assertTrue((storedValues()["sip_password"] as String).startsWith(SEALED_PREFIX))
+        assertEquals(full.copy(recordingFolder = RECORDINGS_IN_APP), load())
     }
 
     @Test fun `a restored backup replaces what was there`() {
