@@ -208,25 +208,20 @@ fun CallScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (call) {
-                is CallState.Incoming -> Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    RoundButton(stringResource(R.string.decline), R.drawable.ic_call_end, Red, onHangUp)
-                    RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer)
-                }
+                is CallState.Incoming -> TwoSlots(
+                    { RoundButton(stringResource(R.string.decline), R.drawable.ic_call_end, Red, onHangUp) },
+                    { RoundButton(stringResource(R.string.answer), R.drawable.ic_call, Green, onAnswer) },
+                )
 
                 // Same places as while ringing, so nothing moves: hang up where "decline"
                 // was, open the door where "answer" was.
-                is CallState.Active -> {
-                    // Above them, so hang up and open stay where they were while ringing.
+                is CallState.Active -> DoorControls(
+                    callId = call.id,
+                    hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
+                    onHangUp = onHangUp,
+                    onOpenDoor = onOpenDoor,
+                ) {
                     if (audio.callId == call.id) AudioControls(audio, onSpeaker, onMute)
-                    DoorControls(
-                        callId = call.id,
-                        hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
-                        onHangUp = onHangUp,
-                        onOpenDoor = onOpenDoor,
-                    )
                 }
 
                 else -> Unit
@@ -243,12 +238,19 @@ fun CallScreen(
 }
 
 /**
- * Hang up and "Open door" (#32), plus a line above them for "Hold to open the door" and
- * "Door opened". The door button has to be held for [DOOR_HOLD_MS] while a ring fills up
- * around it: a tap by mistake must never open the front door.
+ * Hang up and "Open door" (#32), with [audioControls] right above them (#91) and, above
+ * those, a line for "Hold to open the door" and "Door opened". The door button has to be
+ * held for [DOOR_HOLD_MS] while a ring fills up around it: a tap by mistake must never open
+ * the front door.
  */
 @Composable
-private fun DoorControls(callId: Long, hasCode: Boolean, onHangUp: () -> Unit, onOpenDoor: () -> Unit) {
+private fun DoorControls(
+    callId: Long,
+    hasCode: Boolean,
+    onHangUp: () -> Unit,
+    onOpenDoor: () -> Unit,
+    audioControls: @Composable () -> Unit,
+) {
     val answeredAt = remember(callId) { SystemClock.elapsedRealtime() }
     var sentAt by remember(callId) { mutableStateOf<Long?>(null) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -281,19 +283,25 @@ private fun DoorControls(callId: Long, hasCode: Boolean, onHangUp: () -> Unit, o
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    // The audio buttons sit close above the call buttons, as one group.
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        audioControls()
         // Same places as while ringing, so nothing moves: hang up where "decline" was,
         // open the door where "answer" was.
-        RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp)
-        HoldToOpenButton(
-            phase = phase,
-            onHint = { hintShown = false; hints++ },
-            onOpen = {
-                val t = SystemClock.elapsedRealtime()
-                hintShown = false
-                sentAt = t
-                now = t
-                onOpenDoor()
+        TwoSlots(
+            { RoundButton(stringResource(R.string.hang_up), R.drawable.ic_call_end, Red, onHangUp) },
+            {
+                HoldToOpenButton(
+                    phase = phase,
+                    onHint = { hintShown = false; hints++ },
+                    onOpen = {
+                        val t = SystemClock.elapsedRealtime()
+                        hintShown = false
+                        sentAt = t
+                        now = t
+                        onOpenDoor()
+                    },
+                )
             },
         )
     }
@@ -390,20 +398,11 @@ private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute
     val personal = when (audio.personal) {
         AudioOutput.WIRED_HEADSET -> R.drawable.ic_headset to stringResource(R.string.output_headphones)
         AudioOutput.BLUETOOTH -> R.drawable.ic_bluetooth to stringResource(R.string.output_bluetooth)
-        AudioOutput.EARPIECE, AudioOutput.SPEAKER -> R.drawable.ic_call to stringResource(R.string.output_earpiece)
+        AudioOutput.EARPIECE, AudioOutput.SPEAKER -> R.drawable.ic_hearing to stringResource(R.string.output_earpiece)
     }
     val speaker = stringResource(R.string.speaker)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        ToggleButton(
-            label = if (audio.speaker) speaker else personal.second,
-            description = speaker,
-            offState = stringResource(R.string.speaker_off_state, personal.second),
-            icon = if (audio.speaker) R.drawable.ic_volume_up else personal.first,
-            checked = audio.speaker,
-            checkedColor = Color.White,
-            checkedContent = Brand.Night,
-            onChange = onSpeaker,
-        )
+    // As in the phone app: mute on the left (over hang up), loudspeaker on the right.
+    TwoSlots({
         ToggleButton(
             label = stringResource(R.string.mute),
             description = stringResource(R.string.mute_microphone),
@@ -414,6 +413,26 @@ private fun AudioControls(audio: CallAudio, onSpeaker: (Boolean) -> Unit, onMute
             checkedContent = Color.White,
             onChange = onMute,
         )
+    }) {
+        ToggleButton(
+            label = if (audio.speaker) speaker else personal.second,
+            description = speaker,
+            offState = stringResource(R.string.speaker_off_state, personal.second),
+            icon = if (audio.speaker) R.drawable.ic_volume_up else personal.first,
+            checked = audio.speaker,
+            checkedColor = Color.White,
+            checkedContent = Brand.Night,
+            onChange = onSpeaker,
+        )
+    }
+}
+
+/** Two buttons in two equal halves, so each row's buttons line up with the next row's. */
+@Composable
+private fun TwoSlots(left: @Composable () -> Unit, right: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { left() }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { right() }
     }
 }
 
