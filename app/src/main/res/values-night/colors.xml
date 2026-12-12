@@ -1,0 +1,5 @@
+<resources>
+    <!-- The name in the logo on the dark theme, as in the design. -->
+    <color name="logo_door">@color/brand_white</color>
+    <color name="logo_bellus">@color/brand_yellow</color>
+</resources>
