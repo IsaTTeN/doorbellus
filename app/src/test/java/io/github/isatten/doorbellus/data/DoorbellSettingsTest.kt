@@ -7,8 +7,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.CoroutineScope
+import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
-import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,7 +75,8 @@ class DoorbellSettingsTest {
         cameraLed = false,
         recordCalls = true,
         recordVideo = true,
-        recordingFolder = "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
+        recordingFolder =
+            "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
         recordingDays = 30,
         recordingMaxMb = 2000,
         remoteLogs = true,
@@ -119,8 +120,10 @@ class DoorbellSettingsTest {
     private fun save(c: DoorbellConfig) = runBlocking { settings.save(c) }
     private fun storedKeys() = runBlocking { store.data.first().asMap().keys.map { it.name } }
 
-    @Test fun `a new install has one empty doorbell`() =
-        assertEquals(DoorbellConfig(doorbells = listOf(Doorbell(id = "new", name = "Doorbell"))), load())
+    @Test fun `a new install has one empty doorbell`() = assertEquals(
+        DoorbellConfig(doorbells = listOf(Doorbell(id = "new", name = "Doorbell"))),
+        load(),
+    )
 
     @Test fun `switched off sip line is saved and read back`() {
         save(full.copy(sipEnabled = false))
@@ -157,7 +160,14 @@ class DoorbellSettingsTest {
         val read = load()
         assertEquals(
             full.copy(
-                doorbells = listOf(front.copy(indoorRtsp = "", indoorUser = "", indoorPassword = "", doorSensor = "")),
+                doorbells = listOf(
+                    front.copy(
+                        indoorRtsp = "",
+                        indoorUser = "",
+                        indoorPassword = "",
+                        doorSensor = "",
+                    ),
+                ),
                 haServer = "",
                 haToken = "",
             ),
@@ -168,13 +178,22 @@ class DoorbellSettingsTest {
 
     @Test fun `a doorbell stored before the home picture choice shows its camera`() {
         save(full)
-        runBlocking { store.edit { it.remove(stringPreferencesKey("doorbell.front.home_picture")) } }
+        runBlocking {
+            store.edit { it.remove(stringPreferencesKey("doorbell.front.home_picture")) }
+        }
         assertEquals(HomePicture.CAMERA, load().doorbells.single().homePicture)
     }
 
     @Test fun `settings stored before the interface switches show the leds and the view button`() {
         save(full)
-        runBlocking { store.edit { it.remove(booleanPreferencesKey("sip_led")); it.remove(booleanPreferencesKey("camera_led")); it.remove(booleanPreferencesKey("view_button")); it.remove(booleanPreferencesKey("video_info")) } }
+        runBlocking {
+            store.edit {
+                it.remove(booleanPreferencesKey("sip_led"))
+                it.remove(booleanPreferencesKey("camera_led"))
+                it.remove(booleanPreferencesKey("view_button"))
+                it.remove(booleanPreferencesKey("video_info"))
+            }
+        }
         val read = load()
         assertTrue(read.sipLed)
         assertTrue(read.cameraLed)
@@ -217,11 +236,23 @@ class DoorbellSettingsTest {
     @Test fun `passwords, door codes and the token are stored encrypted and read in clear`() {
         save(full)
         val stored = storedValues()
-        for (name in listOf("sip_password", "ha_token", "doorbell.front.password", "doorbell.front.indoor_password", "doorbell.front.dtmf_code")) {
+        for (name in listOf(
+            "sip_password",
+            "ha_token",
+            "doorbell.front.password",
+            "doorbell.front.indoor_password",
+            "doorbell.front.dtmf_code",
+        )) {
             val value = stored[name] as String
             assertTrue(name, value.startsWith(SEALED_PREFIX))
         }
-        val clear = listOf(full.sipPassword, full.haToken, front.password, front.indoorPassword, front.dtmfCode)
+        val clear = listOf(
+            full.sipPassword,
+            full.haToken,
+            front.password,
+            front.indoorPassword,
+            front.dtmfCode,
+        )
         assertFalse(stored.values.any { it in clear })
         assertEquals("admin", stored["doorbell.front.username"]) // the rest stays as it was
         reopen()
@@ -279,8 +310,11 @@ class DoorbellSettingsTest {
     @Test fun `warns when the Home Assistant token would go over plain HTTP`() {
         assertTrue(DoorbellConfig(haServer = "192.168.1.30", haToken = "t").isHaTokenInClear)
         assertTrue(DoorbellConfig(haServer = "http://ha.lan:8123", haToken = "t").isHaTokenInClear)
-        assertFalse(DoorbellConfig(haServer = "https://ha.example.com", haToken = "t").isHaTokenInClear)
-        assertFalse(DoorbellConfig(haServer = "192.168.1.30").isHaTokenInClear) // no token, nothing sent
+        assertFalse(
+            DoorbellConfig(haServer = "https://ha.example.com", haToken = "t").isHaTokenInClear,
+        )
+        // No token, nothing sent.
+        assertFalse(DoorbellConfig(haServer = "192.168.1.30").isHaTokenInClear)
         assertFalse(DoorbellConfig(haServer = "not an address", haToken = "t").isHaTokenInClear)
     }
 
@@ -352,14 +386,22 @@ class DoorbellSettingsTest {
     }
 
     @Test fun `passwords are saved exactly, spaces included`() {
-        save(full.copy(doorbells = listOf(front.copy(password = " cam pass ")), sipPassword = "\tsip pass "))
+        save(
+            full.copy(
+                doorbells = listOf(front.copy(password = " cam pass ")),
+                sipPassword = "\tsip pass ",
+            ),
+        )
         val loaded = load()
         assertEquals(" cam pass ", loaded.doorbell.password)
         assertEquals("\tsip pass ", loaded.sipPassword)
     }
 
     @Test fun `special and non ascii characters survive`() {
-        val odd = full.copy(doorbells = listOf(front.copy(password = "ñ€\"'\\<>&%;=\n", name = "Puerta ñ")), sipPassword = "😀 ü")
+        val odd = full.copy(
+            doorbells = listOf(front.copy(password = "ñ€\"'\\<>&%;=\n", name = "Puerta ñ")),
+            sipPassword = "😀 ü",
+        )
         save(odd)
         reopen()
         assertEquals(odd, load())
@@ -374,8 +416,11 @@ class DoorbellSettingsTest {
 
     @Test fun `update changes the stored config in one step`() {
         save(full)
-        runBlocking { settings.update { storable(it.copy(videoCallIcon = false, sipServer = "bad:port"), it) } }
-        assertEquals(full.copy(videoCallIcon = false), load()) // the invalid server kept the stored one
+        runBlocking {
+            settings.update { storable(it.copy(videoCallIcon = false, sipServer = "bad:port"), it) }
+        }
+        // The invalid server kept the stored one.
+        assertEquals(full.copy(videoCallIcon = false), load())
     }
 
     @Test fun `a running collector sees the new value after a save`() = runBlocking {
@@ -429,7 +474,8 @@ class DoorbellSettingsTest {
             DoorbellConfig(
                 doorbells = listOf(
                     Doorbell(
-                        id = "a", name = "n", sipCaller = "c", host = "h", username = "u", password = "p",
+                        id = "a", name = "n", sipCaller = "c",
+                        host = "h", username = "u", password = "p",
                         highQuality = true, listen = true, rtspPreset = RtspPreset.CUSTOM,
                         rtspMain = "m", rtspSub = "s", snapshotTemplate = "sn", dtmfCode = "d",
                     ),
@@ -437,7 +483,8 @@ class DoorbellSettingsTest {
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
                 videoCallIcon = true,
-                recordCalls = true, recordVideo = true, recordingFolder = "rf", recordingDays = 7, recordingMaxMb = 500,
+                recordCalls = true, recordVideo = true, recordingFolder = "rf",
+                recordingDays = 7, recordingMaxMb = 500,
                 historyDays = 30, remoteLogs = true, logServer = "ls",
             ),
             load(),
@@ -465,6 +512,9 @@ class DoorbellSettingsTest {
                 it[stringPreferencesKey("doorbell.a.rtsp_preset")] = "a preset from a newer version"
             }
         }
-        assertEquals(DoorbellConfig(doorbells = listOf(Doorbell(id = "a", host = "door.lan"))), load())
+        assertEquals(
+            DoorbellConfig(doorbells = listOf(Doorbell(id = "a", host = "door.lan"))),
+            load(),
+        )
     }
 }

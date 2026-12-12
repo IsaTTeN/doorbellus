@@ -13,10 +13,16 @@ import java.io.InputStream
  */
 
 /** The encrypted backup of everything [settings] holds, and the home photos. Takes about a second. */
-suspend fun makeBackup(context: Context, settings: DoorbellSettings, password: CharArray): ByteArray {
+suspend fun makeBackup(
+    context: Context,
+    settings: DoorbellSettings,
+    password: CharArray,
+): ByteArray {
     val stored = settings.export()
     return withContext(Dispatchers.Default) {
-        val ids = stored[Keys.doorbellIds.name].let { it as? String }.orEmpty().split(',').filter { it.isNotBlank() }
+        val ids = stored[Keys.doorbellIds.name].let {
+            it as? String
+        }.orEmpty().split(',').filter { it.isNotBlank() }
         val photos = ids.mapNotNull { id ->
             homePhotoFile(context, id).takeIf(File::exists)?.let { id to it.readBytes() }
         }.toMap()
@@ -30,7 +36,12 @@ suspend fun makeBackup(context: Context, settings: DoorbellSettings, password: C
  * backup's app language for the caller to apply ([chooseLanguage], which recreates the
  * screens), or null for a backup from before it was kept: the language stays as it is.
  */
-suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: ByteArray, password: CharArray): String? {
+suspend fun restoreBackup(
+    context: Context,
+    settings: DoorbellSettings,
+    file: ByteArray,
+    password: CharArray,
+): String? {
     val content = withContext(Dispatchers.Default) { decryptBackup(file, password) }
     // The settings first, in one write: if the photos then fail, only pictures are missing.
     settings.import(content.settings)
@@ -43,7 +54,9 @@ suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: By
         }
         content.homePhotos.forEach { (id, jpeg) ->
             // An id is a UUID; never let one reach outside the photos folder.
-            if (id.all { it.isLetterOrDigit() || it == '-' }) homePhotoFile(context, id).writeBytes(jpeg)
+            if (id.all { it.isLetterOrDigit() || it == '-' }) {
+                homePhotoFile(context, id).writeBytes(jpeg)
+            }
         }
     }
     return language

@@ -20,8 +20,11 @@ internal const val SETTINGS_TYPING_PAUSE_MS = 1_000L
  */
 internal fun storable(edited: DoorbellConfig, stored: DoorbellConfig): DoorbellConfig = edited.copy(
     doorbells = edited.doorbells.map { d ->
-        if (nameProblem(d, edited.doorbells) == null) d
-        else d.copy(name = stored.doorbells.firstOrNull { it.id == d.id }?.name ?: d.name)
+        if (nameProblem(d, edited.doorbells) == null) {
+            d
+        } else {
+            d.copy(name = stored.doorbells.firstOrNull { it.id == d.id }?.name ?: d.name)
+        }
     },
     sipServer = if (edited.isSipServerInvalid) stored.sipServer else edited.sipServer,
     logServer = if (edited.isLogServerInvalid) stored.logServer else edited.logServer,

@@ -1,0 +1,46 @@
+# Code style shared by Android Studio and ktlint, so that formatting in the IDE
+# (Reformat Code, or Reformat on save) and `./gradlew ktlintCheck` agree.
+# See CONTRIBUTING.md, "Code style".
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{kt,kts}]
+# Kotlin coding conventions, as Android Studio applies them by default.
+ktlint_code_style = android_studio
+max_line_length = 100
+ij_kotlin_code_style_defaults = KOTLIN_OFFICIAL
+# Trailing commas on declarations and calls (already the habit in this code).
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# Never wildcard imports: ktlint forbids them, so the IDE must not create them.
+ij_kotlin_name_count_to_use_star_import = 2147483647
+ij_kotlin_name_count_to_use_star_import_for_members = 2147483647
+ij_kotlin_packages_to_use_import_on_demand = unset
+ij_kotlin_imports_layout = *, java.**, javax.**, kotlin.**, ^
+# Composable functions are named like types (PascalCase).
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# Test names in backticks are sentences: they may be longer than a line.
+ktlint_ignore_back_ticked_identifier = true
+# ktlint would put a blank line between `when` branches when one spans several
+# lines; Android Studio does not, so the rule is off.
+ktlint_standard_blank-line-between-when-conditions = disabled
+# Blank lines: Android Studio keeps up to two by default, ktlint allows one.
+ij_kotlin_keep_blank_lines_in_code = 1
+ij_kotlin_keep_blank_lines_in_declarations = 1
+ij_kotlin_keep_blank_lines_before_right_brace = 0
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{bat,cmd}]
+end_of_line = crlf

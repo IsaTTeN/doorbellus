@@ -78,18 +78,29 @@ fun StatusLed(connected: Boolean, modifier: Modifier = Modifier) {
     val level by rememberInfiniteTransition(label = "led").animateFloat(
         initialValue = 0.25f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            tween(1400, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse,
+        ),
         label = "level",
     )
     Canvas(modifier.size(18.dp)) {
         val r = size.minDimension / 2
         drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = 0.55f * level), Color.Transparent), center, r),
+            Brush.radialGradient(
+                listOf(color.copy(alpha = 0.55f * level), Color.Transparent),
+                center,
+                r,
+            ),
             radius = r,
         )
         drawCircle(color.copy(alpha = 0.35f + 0.65f * level), radius = r * 0.42f)
         // A highlight, as on a real LED's dome.
-        drawCircle(Color.White.copy(alpha = 0.35f * level), radius = r * 0.13f, center = center + Offset(-r * 0.12f, -r * 0.12f))
+        drawCircle(
+            Color.White.copy(alpha = 0.35f * level),
+            radius = r * 0.13f,
+            center = center + Offset(-r * 0.12f, -r * 0.12f),
+        )
     }
 }
 
@@ -98,9 +109,18 @@ fun StatusLed(connected: Boolean, modifier: Modifier = Modifier) {
  * two side by side, more scroll sideways.
  */
 @Composable
-fun LiveCards(doorbells: List<Doorbell>, photoVersion: Int, cameraLed: Boolean, onWatch: (doorbellId: String) -> Unit) {
+fun LiveCards(
+    doorbells: List<Doorbell>,
+    photoVersion: Int,
+    cameraLed: Boolean,
+    onWatch: (doorbellId: String) -> Unit,
+) {
     if (doorbells.size <= 1) {
-        doorbells.firstOrNull()?.let { LiveCard(it, photoVersion, cameraLed, Modifier.fillMaxWidth().aspectRatio(16f / 9)) { onWatch(it.id) } }
+        doorbells.firstOrNull()?.let {
+            LiveCard(it, photoVersion, cameraLed, Modifier.fillMaxWidth().aspectRatio(16f / 9)) {
+                onWatch(it.id)
+            }
+        }
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -108,7 +128,11 @@ fun LiveCards(doorbells: List<Doorbell>, photoVersion: Int, cameraLed: Boolean, 
         val width = (maxWidth - gap) / 2
         LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
             // Taller than the camera's 16:9 when half as wide, so the name leaves room for the picture.
-            items(doorbells, key = { it.id }) { d -> LiveCard(d, photoVersion, cameraLed, Modifier.width(width).aspectRatio(4f / 3)) { onWatch(d.id) } }
+            items(doorbells, key = { it.id }) { d ->
+                LiveCard(d, photoVersion, cameraLed, Modifier.width(width).aspectRatio(4f / 3)) {
+                    onWatch(d.id)
+                }
+            }
         }
     }
 }
@@ -121,7 +145,13 @@ private sealed interface Still {
 }
 
 @Composable
-private fun LiveCard(doorbell: Doorbell, photoVersion: Int, cameraLed: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun LiveCard(
+    doorbell: Doorbell,
+    photoVersion: Int,
+    cameraLed: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val enabled = doorbell.isCameraComplete
     val still = when (doorbell.homePicture) {
         HomePicture.CAMERA -> cameraStill(doorbell)
@@ -130,28 +160,52 @@ private fun LiveCard(doorbell: Doorbell, photoVersion: Int, cameraLed: Boolean, 
     Box(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (still is Still.Failed) Color.Black else MaterialTheme.colorScheme.surfaceVariant)
+            .background(
+                if (still is Still.Failed) {
+                    Color.Black
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Crossfade(still, label = "still") { s ->
             when (s) {
-                is Still.Shown -> Image(s.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                is Still.Shown -> Image(
+                    s.image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 Still.Failed -> Box(Modifier.fillMaxSize().background(Color.Black))
-                Still.Loading -> Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_videocam), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Still.Loading -> Box(
+                    Modifier.fillMaxSize().padding(bottom = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_videocam),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
         // Whether the camera answers, top left: it may be down while its last picture still shows.
         if (enabled && cameraLed) {
-            cameraUp(doorbell)?.let { up -> StatusLed(up, Modifier.align(Alignment.TopStart).padding(8.dp)) }
+            cameraUp(doorbell)?.let { up ->
+                StatusLed(up, Modifier.align(Alignment.TopStart).padding(8.dp))
+            }
         }
         // The name on the picture, readable on any image thanks to a dark fade at the bottom.
         Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)),
+                    ),
+                )
                 .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 6.dp),
         ) {
             Text(
@@ -192,12 +246,19 @@ private fun LiveCard(doorbell: Doorbell, photoVersion: Int, cameraLed: Boolean, 
 private fun cameraStill(doorbell: Doorbell): Still {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val still by produceState(lastStills[doorbell.id]?.let(Still::Shown) ?: Still.Loading, doorbell) {
+    val still by produceState(
+        lastStills[doorbell.id]?.let(Still::Shown) ?: Still.Loading,
+        doorbell,
+    ) {
         // No camera, or no still address (a custom camera without one): the placeholder, not black.
         if (!doorbell.isCameraComplete || doorbell.snapshotUrl() == null) return@produceState
         val file = lastStillFile(context, doorbell.id)
         if (value is Still.Loading) {
-            withContext(Dispatchers.IO) { file.takeIf(File::exists)?.readBytes() }?.let { decode(it) }?.let { value = Still.Shown(it) }
+            withContext(Dispatchers.IO) {
+                file.takeIf(File::exists)?.readBytes()
+            }?.let { decode(it) }?.let {
+                value = Still.Shown(it)
+            }
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
@@ -262,7 +323,12 @@ private fun ownPhoto(doorbellId: String, version: Int): Still {
 
 /** A JPEG at half size: a card is at most the screen's width. */
 private suspend fun decode(jpeg: ByteArray): ImageBitmap? = withContext(Dispatchers.Default) {
-    BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
+    BitmapFactory.decodeByteArray(
+        jpeg,
+        0,
+        jpeg.size,
+        BitmapFactory.Options().apply { inSampleSize = 2 },
+    )?.asImageBitmap()
 }
 
 private const val STILL_EVERY_MS = 60_000L

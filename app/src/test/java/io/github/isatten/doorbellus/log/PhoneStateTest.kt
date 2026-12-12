@@ -13,10 +13,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkSnapshotTest {
-    private val wifi = NetworkSnapshot("wifi", validated = true, addresses = listOf("192.168.1.50"), wifiRssi = -60, wifiMhz = 5180, wifiLinkMbps = 864)
+    private val wifi = NetworkSnapshot(
+        "wifi",
+        validated = true,
+        addresses = listOf("192.168.1.50"),
+        wifiRssi = -60,
+        wifiMhz = 5180,
+        wifiLinkMbps = 864,
+    )
 
-    @Test fun `describes the network in one line`() =
-        assertEquals("wifi validated 192.168.1.50 wifi -60 dBm 5 GHz (5180 MHz) 864 Mbps", wifi.describe())
+    @Test fun `describes the network in one line`() = assertEquals(
+        "wifi validated 192.168.1.50 wifi -60 dBm 5 GHz (5180 MHz) 864 Mbps",
+        wifi.describe(),
+    )
 
     @Test fun `offline`() = assertEquals("none", NetworkSnapshot("none").describe())
 
@@ -58,12 +67,20 @@ class CallTagTest {
         val tag = "call-1"
         assertEquals(tag, nextCallTag(tag, ringing, ringing, 5))
         assertEquals(tag, nextCallTag(tag, ringing, CallState.Active("Door", 1), 5))
-        assertEquals(tag, nextCallTag(tag, CallState.Active("Door", 1), CallState.Ended(EndReason.HUNG_UP, 1), 5))
+        assertEquals(
+            tag,
+            nextCallTag(tag, CallState.Active("Door", 1), CallState.Ended(EndReason.HUNG_UP, 1), 5),
+        )
         assertNull(nextCallTag(tag, CallState.Ended(EndReason.HUNG_UP, 1), CallState.Idle, 5))
     }
 
     @Test fun `a call ringing right after another one ended gets its own tag`() {
-        val next = nextCallTag("call-1", CallState.Ended(EndReason.MISSED, 1), CallState.Incoming("Door", 2), 1796734556123)
+        val next = nextCallTag(
+            "call-1",
+            CallState.Ended(EndReason.MISSED, 1),
+            CallState.Incoming("Door", 2),
+            1796734556123,
+        )
         assertNotEquals("call-1", next)
     }
 }
@@ -75,8 +92,12 @@ class UploadPaceTest {
     }
 
     @Test fun `rarely while nobody looks`() {
-        assertFalse(uploadDue(10 * 60_000, active = false, fullBatchWaiting = false, lastFailed = false))
-        assertTrue(uploadDue(15 * 60_000, active = false, fullBatchWaiting = false, lastFailed = false))
+        assertFalse(
+            uploadDue(10 * 60_000, active = false, fullBatchWaiting = false, lastFailed = false),
+        )
+        assertTrue(
+            uploadDue(15 * 60_000, active = false, fullBatchWaiting = false, lastFailed = false),
+        )
     }
 
     @Test fun `a whole batch goes at once, but not to a server that just failed`() {
@@ -90,15 +111,30 @@ class UploadOutcomeTest {
         assertEquals(UploadOutcome.SENT, uploadOutcome(204))
         assertEquals(UploadOutcome.DROP, uploadOutcome(400))
         assertEquals(UploadOutcome.DROP, uploadOutcome(413))
-        for (s in listOf(301, 401, 403, 404, 429, 500, 503)) assertEquals("HTTP $s", UploadOutcome.RETRY, uploadOutcome(s))
+        for (s in listOf(
+            301,
+            401,
+            403,
+            404,
+            429,
+            500,
+            503,
+        )) {
+            assertEquals("HTTP $s", UploadOutcome.RETRY, uploadOutcome(s))
+        }
     }
 }
 
 class RemoteLogsConfigTest {
     @Test fun `passes every secret the logs must hide`() {
         val c = DoorbellConfig(
-            doorbells = listOf(Doorbell(password = "cam", indoorPassword = "hall", dtmfCode = "1,2,3")),
-            sipPassword = "sip", remoteLogs = true, logServer = "h", haToken = "token",
+            doorbells = listOf(
+                Doorbell(password = "cam", indoorPassword = "hall", dtmfCode = "1,2,3"),
+            ),
+            sipPassword = "sip",
+            remoteLogs = true,
+            logServer = "h",
+            haToken = "token",
         )
         val r = c.remoteLogsConfig()
         assertTrue(r.enabled)

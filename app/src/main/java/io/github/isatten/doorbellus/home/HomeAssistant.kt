@@ -34,7 +34,8 @@ fun haBaseUrl(input: String): String? {
     val hasScheme = input.contains("://")
     val text = input.trim().trimEnd('/')
     if (text.isEmpty() || text.any { it.isWhitespace() }) return null
-    val uri = runCatching { URI(if (hasScheme) text else "http://$text") }.getOrNull() ?: return null
+    val uri =
+        runCatching { URI(if (hasScheme) text else "http://$text") }.getOrNull() ?: return null
     val scheme = uri.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") return null
     val host = uri.host ?: return null
@@ -76,21 +77,22 @@ fun parseDoorState(json: String): DoorState =
     }
 
 /** One read of the sensor at [url]. Never logs the token. */
-private suspend fun readDoorState(url: String, token: String): DoorState = withContext(Dispatchers.IO) {
-    val conn = URL(url).openConnection() as HttpURLConnection
-    try {
-        conn.instanceFollowRedirects = false
-        conn.connectTimeout = 3_000
-        conn.readTimeout = 3_000
-        conn.setRequestProperty("Authorization", "Bearer $token")
-        conn.setRequestProperty("Accept", "application/json")
-        val code = conn.responseCode
-        if (code != HttpURLConnection.HTTP_OK) error("HTTP $code")
-        parseDoorState(conn.inputStream.bufferedReader().use { it.readText() })
-    } finally {
-        conn.disconnect()
+private suspend fun readDoorState(url: String, token: String): DoorState =
+    withContext(Dispatchers.IO) {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 3_000
+            conn.readTimeout = 3_000
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Accept", "application/json")
+            val code = conn.responseCode
+            if (code != HttpURLConnection.HTTP_OK) error("HTTP $code")
+            parseDoorState(conn.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            conn.disconnect()
+        }
     }
-}
 
 /**
  * The door state from Home Assistant, read every second while [active]. Null when there
@@ -98,9 +100,22 @@ private suspend fun readDoorState(url: String, token: String): DoorState = withC
  * cannot be reached the state is [DoorState.UNKNOWN]; the call itself is never affected.
  */
 @Composable
-fun rememberDoorState(server: String, token: String, entity: String, active: Boolean): State<DoorState?> {
+fun rememberDoorState(
+    server: String,
+    token: String,
+    entity: String,
+    active: Boolean,
+): State<DoorState?> {
     val url = if (active && token.isNotBlank()) haStateUrl(server, entity) else null
-    return produceState<DoorState?>(initialValue = if (url == null) null else DoorState.UNKNOWN, url, token) {
+    return produceState<DoorState?>(
+        initialValue = if (url == null) {
+            null
+        } else {
+            DoorState.UNKNOWN
+        },
+        url,
+        token,
+    ) {
         if (url == null) {
             value = null
             return@produceState

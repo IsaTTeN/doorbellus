@@ -24,17 +24,24 @@ data class NetworkSnapshot(
         if (validated) append(" validated")
         if (addresses.isNotEmpty()) append(' ').append(addresses.joinToString(","))
         if (wifiRssi != null) append(" wifi ").append(wifiRssi).append(" dBm")
-        if (wifiMhz != null) append(' ').append(bandName(wifiMhz)).append(" (").append(wifiMhz).append(" MHz)")
+        if (wifiMhz != null) {
+            append(' ').append(bandName(wifiMhz)).append(" (").append(wifiMhz).append(" MHz)")
+        }
         if (wifiLinkMbps != null) append(' ').append(wifiLinkMbps).append(" Mbps")
     }
 
     /** True when the change is worth a log line: anything but small Wi-Fi signal swings. */
     fun differsNotably(other: NetworkSnapshot?, rssiStepDb: Int = 6): Boolean {
         if (other == null) return true
-        if (copy(wifiRssi = null, wifiLinkMbps = null) != other.copy(wifiRssi = null, wifiLinkMbps = null)) return true
+        if (copy(wifiRssi = null, wifiLinkMbps = null) !=
+            other.copy(wifiRssi = null, wifiLinkMbps = null)
+        ) {
+            return true
+        }
         val a = wifiRssi
         val b = other.wifiRssi
-        return (a == null) != (b == null) || (a != null && b != null && kotlin.math.abs(a - b) >= rssiStepDb)
+        return (a == null) != (b == null) ||
+            (a != null && b != null && kotlin.math.abs(a - b) >= rssiStepDb)
     }
 }
 
@@ -70,8 +77,13 @@ data class DeviceSnapshot(
  * whenever a whole batch is waiting, unless the server just failed (then the normal
  * pace applies, so an unreachable server doesn't keep the radio busy).
  */
-internal fun uploadDue(msSinceLastUpload: Long, active: Boolean, fullBatchWaiting: Boolean, lastFailed: Boolean): Boolean =
-    (fullBatchWaiting && !lastFailed) || msSinceLastUpload >= if (active) ACTIVE_UPLOAD_MS else IDLE_UPLOAD_MS
+internal fun uploadDue(
+    msSinceLastUpload: Long,
+    active: Boolean,
+    fullBatchWaiting: Boolean,
+    lastFailed: Boolean,
+): Boolean = (fullBatchWaiting && !lastFailed) ||
+    msSinceLastUpload >= if (active) ACTIVE_UPLOAD_MS else IDLE_UPLOAD_MS
 
 internal const val ACTIVE_UPLOAD_MS = 30_000L
 internal const val IDLE_UPLOAD_MS = 15 * 60_000L
@@ -106,13 +118,21 @@ internal fun standbyBucketName(bucket: Int): String = when (bucket) {
  * can be followed from the first ring to the hang-up. A new tag when a call starts
  * ringing; kept while it rings, goes on and is shown as ended; cleared when idle.
  */
-internal fun nextCallTag(previousTag: String?, previousState: CallState, state: CallState, nowMs: Long): String? =
-    when (state) {
-        CallState.Idle -> null
-        is CallState.Incoming ->
-            if (previousTag == null || previousState !is CallState.Incoming) callTag(nowMs) else previousTag
-        else -> previousTag
-    }
+internal fun nextCallTag(
+    previousTag: String?,
+    previousState: CallState,
+    state: CallState,
+    nowMs: Long,
+): String? = when (state) {
+    CallState.Idle -> null
+    is CallState.Incoming ->
+        if (previousTag == null || previousState !is CallState.Incoming) {
+            callTag(nowMs)
+        } else {
+            previousTag
+        }
+    else -> previousTag
+}
 
 /** "call-20261208T125501123": the UTC time the call started ringing, to the millisecond. */
 internal fun callTag(nowMs: Long): String = "call-" + isoTime(nowMs).replace(Regex("[-:.Z]"), "")

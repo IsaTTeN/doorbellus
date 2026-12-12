@@ -6,9 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import io.github.isatten.doorbellus.data.withAppLanguage
-import io.github.isatten.doorbellus.sip.CallState
-import io.github.isatten.doorbellus.home.rememberDoorState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.isatten.doorbellus.background.callScreenDone
+import io.github.isatten.doorbellus.data.withAppLanguage
+import io.github.isatten.doorbellus.home.rememberDoorState
+import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
 import io.github.isatten.doorbellus.ui.CallScreen
@@ -35,7 +35,8 @@ class CallActivity : ComponentActivity() {
     /** Answer tapped on the notification: done in onResume, once this screen is visible. */
     private var pendingAnswer: Long? = null
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(withAppLanguage(newBase))
+    override fun attachBaseContext(newBase: Context) =
+        super.attachBaseContext(withAppLanguage(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +46,10 @@ class CallActivity : ComponentActivity() {
         if (savedInstanceState == null) handle(intent) // not again when recreated (rotation)
         // Close once the call is over, also when left in the background (the user went
         // elsewhere while it rang): the screen's own state only follows while it is visible.
-        lifecycleScope.launch { app.engine.call.first(::callScreenDone); finish() }
+        lifecycleScope.launch {
+            app.engine.call.first(::callScreenDone)
+            finish()
+        }
 
         setContent {
             DoorBellusTheme {
@@ -84,8 +88,11 @@ class CallActivity : ComponentActivity() {
                     onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
                     audio = audio,
                     onSpeaker = { on -> call.callId?.let { app.engine.setSpeaker(it, on) } },
-                    onMute = { muted -> call.callId?.let { app.engine.setMicrophoneMuted(it, muted) } },
-                    micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED,
+                    onMute = { muted ->
+                        call.callId?.let { app.engine.setMicrophoneMuted(it, muted) }
+                    },
+                    micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+                        PackageManager.PERMISSION_GRANTED,
                 )
             }
         }

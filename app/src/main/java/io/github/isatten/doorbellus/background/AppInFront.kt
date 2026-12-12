@@ -25,7 +25,11 @@ internal object AppInFront : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if (activity.isChangingConfigurations) restarting++ else started = (started - 1).coerceAtLeast(0)
+        if (activity.isChangingConfigurations) {
+            restarting++
+        } else {
+            started = (started - 1).coerceAtLeast(0)
+        }
         _inFront.value = started > 0
     }
 

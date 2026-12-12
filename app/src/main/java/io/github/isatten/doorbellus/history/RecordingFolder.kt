@@ -6,9 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
-import android.provider.DocumentsContract
 import java.io.File
 import java.io.OutputStream
 
@@ -35,20 +35,31 @@ fun copyToDownloads(resolver: ContentResolver, file: File, name: String, mime: S
  * it cannot; nothing is then left behind. Recordings (#49) and settings backups (#63).
  */
 @RequiresApi(Build.VERSION_CODES.Q)
-fun saveToDownloads(resolver: ContentResolver, name: String, mime: String, write: (OutputStream) -> Unit): Uri {
+fun saveToDownloads(
+    resolver: ContentResolver,
+    name: String,
+    mime: String,
+    write: (OutputStream) -> Unit,
+): Uri {
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, mime)
         put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/DoorBellus")
         put(MediaStore.MediaColumns.IS_PENDING, 1) // hidden from other apps until written
     }
-    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Could not create $name")
+    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        ?: error("Could not create $name")
     try {
         resolver.openOutputStream(uri, "w").use { out ->
             requireNotNull(out) { "Could not write $name" }
             write(out)
         }
-        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        resolver.update(
+            uri,
+            ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+            null,
+            null,
+        )
     } catch (e: Exception) {
         runCatching { resolver.delete(uri, null, null) }
         throw e
@@ -61,10 +72,14 @@ fun saveToDownloads(resolver: ContentResolver, name: String, mime: String, write
  * doesn't let an app choose the internal storage's root, and on some phones (Android 17 on
  * the OPPO) none of its folders either; without this the picker opens on a list of places.
  */
-val PICKER_START: Uri = DocumentsContract.buildDocumentUri("com.android.providers.downloads.documents", "downloads")
+val PICKER_START: Uri = DocumentsContract.buildDocumentUri(
+    "com.android.providers.downloads.documents",
+    "downloads",
+)
 
 /** The access the app keeps on a chosen folder: read to play, write to add and delete. */
-const val FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+const val FOLDER_ACCESS =
+    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 /** The MIME type of a recording: video when it has the picture, else audio only. */
 fun recordingMime(video: Boolean) = if (video) "video/mp4" else "audio/mp4"
@@ -73,9 +88,19 @@ fun recordingMime(video: Boolean) = if (video) "video/mp4" else "audio/mp4"
  * Copies [file] into the chosen folder [tree] as [name]; returns the new file's URI. Throws
  * if the folder is gone or the app lost its access; nothing is then left behind.
  */
-fun copyToFolder(resolver: ContentResolver, tree: Uri, file: File, name: String, mime: String): Uri {
-    val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-    val doc = DocumentsContract.createDocument(resolver, parent, mime, name) ?: error("Could not create $name")
+fun copyToFolder(
+    resolver: ContentResolver,
+    tree: Uri,
+    file: File,
+    name: String,
+    mime: String,
+): Uri {
+    val parent = DocumentsContract.buildDocumentUriUsingTree(
+        tree,
+        DocumentsContract.getTreeDocumentId(tree),
+    )
+    val doc = DocumentsContract.createDocument(resolver, parent, mime, name)
+        ?: error("Could not create $name")
     try {
         resolver.openOutputStream(doc, "w").use { out ->
             requireNotNull(out) { "Could not write $name" }
@@ -92,15 +117,28 @@ fun copyToFolder(resolver: ContentResolver, tree: Uri, file: File, name: String,
 fun deleteFromFolder(resolver: ContentResolver, uri: String) {
     val u = Uri.parse(uri)
     runCatching {
-        if (u.authority == MediaStore.AUTHORITY) resolver.delete(u, null, null) else DocumentsContract.deleteDocument(resolver, u)
+        if (u.authority == MediaStore.AUTHORITY) {
+            resolver.delete(u, null, null)
+        } else {
+            DocumentsContract.deleteDocument(resolver, u)
+        }
     }
 }
 
 /** The chosen folder's name as the phone shows it; null if it cannot be read. */
 fun folderName(resolver: ContentResolver, tree: String): String? = runCatching {
     val uri = Uri.parse(tree)
-    val doc = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
-    resolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+    val doc = DocumentsContract.buildDocumentUriUsingTree(
+        uri,
+        DocumentsContract.getTreeDocumentId(uri),
+    )
+    resolver.query(
+        doc,
+        arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+        null,
+        null,
+        null,
+    )?.use {
         if (it.moveToFirst()) it.getString(0) else null
     }
 }.getOrNull()

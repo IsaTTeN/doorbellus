@@ -1,6 +1,5 @@
 package io.github.isatten.doorbellus.data
 
-import javax.crypto.KeyGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -9,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import javax.crypto.KeyGenerator
 
 @RunWith(RobolectricTestRunner::class) // android.util.Log
 class StoredSecretsTest {
@@ -39,9 +39,23 @@ class StoredSecretsTest {
     }
 
     @Test fun `only passwords, door codes and the token are secrets`() {
-        listOf("sip_password", "ha_token", "doorbell.a1.password", "doorbell.a1.indoor_password", "doorbell.a1.dtmf_code")
+        listOf(
+            "sip_password",
+            "ha_token",
+            "doorbell.a1.password",
+            "doorbell.a1.indoor_password",
+            "doorbell.a1.dtmf_code",
+        )
             .forEach { assertTrue(it, isSecretKey(it)) }
-        listOf("sip_user", "sip_server", "ha_server", "doorbell.a1.username", "doorbell.a1.indoor_user", "doorbell.a1.name", "password")
+        listOf(
+            "sip_user",
+            "sip_server",
+            "ha_server",
+            "doorbell.a1.username",
+            "doorbell.a1.indoor_user",
+            "doorbell.a1.name",
+            "password",
+        )
             .forEach { assertFalse(it, isSecretKey(it)) }
     }
 }

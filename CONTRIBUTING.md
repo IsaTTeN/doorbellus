@@ -33,14 +33,16 @@ pull requests, commit messages, branch names, code comments and docs.
    `fix/bluetooth-audio` (types below).
 4. Work and commit on that branch, with
    [Conventional Commits](#commit-messages-conventional-commits) messages.
-   Before pushing, run the unit tests: `./gradlew testDebugUnitTest`. If you
-   change logic that can be tested without a phone, add or update a test in
+   Before pushing, check the format and run the unit tests:
+   `./gradlew ktlintCheck testDebugUnitTest` (see [Code style](#code-style)).
+   If you change logic that can be tested without a phone, add or update a test in
    `app/src/test`.
 5. **Push it** (*Publish branch*) and open a **pull request** to `main`
    (*Create Pull Request*). Give it a Conventional Commits title, and in the
    description write `Closes #<issue number>` plus how you tested it.
-6. GitHub runs the tests and builds it automatically. A red ✗ means a test
-   fails or it does not build: fix it first.
+6. GitHub checks the format, runs the tests and builds it automatically. A
+   red ✗ means the format is off, a test fails or it does not build: fix it
+   first.
 7. The other person reviews and tests it. The APK is in the pull request:
    *Checks → Build → Artifacts*.
 8. Merge it on GitHub (*Squash and merge*) and delete the branch. The issue
@@ -54,6 +56,34 @@ Tips:
   (*Branch → Update from main* in GitHub Desktop).
 - To fix the issue number or text of a pull request after creating it: on the
   web, *··· → Edit* on the description.
+
+## Code style
+
+The code follows the Kotlin coding conventions, as Android Studio formats them.
+The rules are in [`.editorconfig`](.editorconfig), which both Android Studio and
+[ktlint](https://pinterest.github.io/ktlint/) read, so they format the same way.
+Lines are at most 100 characters.
+
+Set up Android Studio once, so it formats a file when you save it
+(<kbd>Ctrl</kbd>+<kbd>S</kbd>):
+
+1. *Settings → Editor → Code Style*: leave *Enable EditorConfig support* on
+   (it is on by default).
+2. *Settings → Tools → Actions on Save*: tick **Reformat code** (choose
+   *Whole file*) and **Optimize imports**.
+
+To format by hand: *Code → Reformat Code* (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>)
+and *Code → Optimize Imports* (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd>).
+
+Android Studio does not do everything ktlint checks: it leaves lines longer than
+100 characters as they are, and does not add the comma after the last entry of
+an enum. So before pushing, run ktlint from the command line:
+```bash
+./gradlew ktlintFormat   # fixes what it can in the app's Kotlin code
+./gradlew ktlintCheck    # only checks it, as GitHub does on every pull request
+```
+What `ktlintFormat` cannot fix by itself, such as a line that is still too
+long, it reports with the file and line, to change by hand.
 
 ## Commit messages (Conventional Commits)
 

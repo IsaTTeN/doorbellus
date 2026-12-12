@@ -6,15 +6,21 @@ import org.junit.Test
 
 /** When "Open door" may send the door code (#32). */
 class DoorButtonRulesTest {
-    private fun phase(hasCode: Boolean = true, sinceAnswer: Long = 10_000, sinceSent: Long? = null) =
-        doorButtonPhase(hasCode, sinceAnswer, sinceSent)
+    private fun phase(
+        hasCode: Boolean = true,
+        sinceAnswer: Long = 10_000,
+        sinceSent: Long? = null,
+    ) = doorButtonPhase(hasCode, sinceAnswer, sinceSent)
 
     @Test fun `ready some time after answering`() = assertEquals(DoorButtonPhase.READY, phase())
 
-    @Test fun `no door code means disabled`() = assertEquals(DoorButtonPhase.NO_CODE, phase(hasCode = false))
+    @Test fun `no door code means disabled`() =
+        assertEquals(DoorButtonPhase.NO_CODE, phase(hasCode = false))
 
-    @Test fun `no door code wins over everything`() =
-        assertEquals(DoorButtonPhase.NO_CODE, phase(hasCode = false, sinceAnswer = 0, sinceSent = 0))
+    @Test fun `no door code wins over everything`() = assertEquals(
+        DoorButtonPhase.NO_CODE,
+        phase(hasCode = false, sinceAnswer = 0, sinceSent = 0),
+    )
 
     @Test fun `touches are ignored right after answering`() {
         assertEquals(DoorButtonPhase.ANSWER_GUARD, phase(sinceAnswer = 0))
@@ -29,7 +35,8 @@ class DoorButtonRulesTest {
         assertEquals(DoorButtonPhase.SENT, phase(sinceSent = DOOR_SENT_REST_MS - 1))
     }
 
-    @Test fun `ready again after resting`() = assertEquals(DoorButtonPhase.READY, phase(sinceSent = DOOR_SENT_REST_MS))
+    @Test fun `ready again after resting`() =
+        assertEquals(DoorButtonPhase.READY, phase(sinceSent = DOOR_SENT_REST_MS))
 
     @Test fun `the hold is long enough to be deliberate`() = assertTrue(DOOR_HOLD_MS >= 1_500)
 

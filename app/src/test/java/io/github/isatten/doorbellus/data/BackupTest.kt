@@ -28,7 +28,8 @@ class BackupTest {
     )
 
     // Few iterations: the tests check the format, not the cost of guessing.
-    private fun encrypt(password: String = "correct horse") = encryptBackup(content, password.toCharArray(), iterations = 1_000)
+    private fun encrypt(password: String = "correct horse") =
+        encryptBackup(content, password.toCharArray(), iterations = 1_000)
 
     @Test fun `a backup opens with its password and gives everything back`() =
         assertEquals(content, decryptBackup(encrypt(), "correct horse".toCharArray()))
@@ -42,7 +43,9 @@ class BackupTest {
         assertFalse(encrypt().contentEquals(encrypt())) // random salt and IV
 
     @Test fun `a wrong password is told apart`() {
-        val e = assertThrows(BackupException::class.java) { decryptBackup(encrypt(), "wrong horse".toCharArray()) }
+        val e = assertThrows(BackupException::class.java) {
+            decryptBackup(encrypt(), "wrong horse".toCharArray())
+        }
         assertEquals(BackupException.Reason.WRONG_PASSWORD, e.reason)
     }
 
@@ -51,30 +54,40 @@ class BackupTest {
         val data = json.getString("data")
         val flipped = (if (data[10] == 'A') 'B' else 'A').toString()
         json.put("data", data.substring(0, 10) + flipped + data.substring(11))
-        val e = assertThrows(BackupException::class.java) { decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray()) }
+        val e = assertThrows(BackupException::class.java) {
+            decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray())
+        }
         assertEquals(BackupException.Reason.WRONG_PASSWORD, e.reason)
     }
 
     @Test fun `another file is not a backup`() {
         listOf("hello", "{}", """{"app":"Other"}""").forEach { text ->
-            val e = assertThrows(BackupException::class.java) { decryptBackup(text.toByteArray(), "x".toCharArray()) }
+            val e = assertThrows(BackupException::class.java) {
+                decryptBackup(text.toByteArray(), "x".toCharArray())
+            }
             assertEquals(BackupException.Reason.NOT_A_BACKUP, e.reason)
         }
     }
 
     @Test fun `a backup from a newer app asks for an update`() {
         val json = JSONObject(String(encrypt(), Charsets.UTF_8)).put("format", 2)
-        val e = assertThrows(BackupException::class.java) { decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray()) }
+        val e = assertThrows(BackupException::class.java) {
+            decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray())
+        }
         assertEquals(BackupException.Reason.TOO_NEW, e.reason)
     }
 
-    @Test fun `the file name carries the date`() =
-        assertEquals("DoorBellus-backup-2026-12-10_20-30.doorbellus", backupFileName("2026-12-10_20-30"))
+    @Test fun `the file name carries the date`() = assertEquals(
+        "DoorBellus-backup-2026-12-10_20-30.doorbellus",
+        backupFileName("2026-12-10_20-30"),
+    )
 
     @Test fun `a file asking for endless key rounds is turned down at once`() {
         for (rounds in listOf(0, -1, BACKUP_ITERATIONS_MAX + 1, Int.MAX_VALUE)) {
             val json = JSONObject(String(encrypt(), Charsets.UTF_8)).put("iterations", rounds)
-            val e = assertThrows(BackupException::class.java) { decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray()) }
+            val e = assertThrows(BackupException::class.java) {
+                decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray())
+            }
             assertEquals(BackupException.Reason.NOT_A_BACKUP, e.reason)
         }
     }

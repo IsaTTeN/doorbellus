@@ -2,53 +2,23 @@ package io.github.isatten.doorbellus
 
 import android.Manifest
 import android.app.NotificationManager
-import android.content.pm.PackageManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import io.github.isatten.doorbellus.home.rememberDoorState
-import android.content.ActivityNotFoundException
-import android.widget.Toast
-import java.util.Locale
-import java.util.Date
-import java.text.SimpleDateFormat
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import io.github.isatten.doorbellus.ui.RestorePasswordDialog
-import io.github.isatten.doorbellus.ui.BackupPasswordDialog
-import io.github.isatten.doorbellus.history.downloadsAvailable
-import io.github.isatten.doorbellus.history.saveToDownloads
-import io.github.isatten.doorbellus.data.readBackupFile
-import io.github.isatten.doorbellus.data.restoreBackup
-import io.github.isatten.doorbellus.data.chooseLanguage
-import io.github.isatten.doorbellus.data.withAppLanguage
-import io.github.isatten.doorbellus.data.makeBackup
-import io.github.isatten.doorbellus.data.backupFileName
-import io.github.isatten.doorbellus.data.BackupException
-import io.github.isatten.doorbellus.data.deleteHomePhoto
-import io.github.isatten.doorbellus.data.homePhotoFile
-import io.github.isatten.doorbellus.data.saveHomePhoto
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.core.content.FileProvider
-import io.github.isatten.doorbellus.history.CallRecord
-import io.github.isatten.doorbellus.history.FOLDER_ACCESS
-import io.github.isatten.doorbellus.history.PICKER_START
-import io.github.isatten.doorbellus.history.documentExists
-import io.github.isatten.doorbellus.history.folderName
-import io.github.isatten.doorbellus.history.isDocument
-import io.github.isatten.doorbellus.history.recordingMime
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -56,12 +26,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -71,21 +44,48 @@ import io.github.isatten.doorbellus.background.CallNotifications
 import io.github.isatten.doorbellus.background.CallService
 import io.github.isatten.doorbellus.background.backgroundIssues
 import io.github.isatten.doorbellus.background.shouldRunService
-import io.github.isatten.doorbellus.sip.CallState
-import io.github.isatten.doorbellus.ui.HomeScreen
-import io.github.isatten.doorbellus.ui.LiveScreen
-import io.github.isatten.doorbellus.ui.SettingsScreen
-import io.github.isatten.doorbellus.ui.DoorbellScreen
-import io.github.isatten.doorbellus.ui.CallsScreen
-import androidx.compose.runtime.rememberCoroutineScope
+import io.github.isatten.doorbellus.data.BackupException
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.backupFileName
+import io.github.isatten.doorbellus.data.chooseLanguage
+import io.github.isatten.doorbellus.data.deleteHomePhoto
+import io.github.isatten.doorbellus.data.homePhotoFile
+import io.github.isatten.doorbellus.data.makeBackup
 import io.github.isatten.doorbellus.data.newDoorbellId
+import io.github.isatten.doorbellus.data.readBackupFile
+import io.github.isatten.doorbellus.data.restoreBackup
+import io.github.isatten.doorbellus.data.saveHomePhoto
 import io.github.isatten.doorbellus.data.uniqueDoorbellName
+import io.github.isatten.doorbellus.data.withAppLanguage
+import io.github.isatten.doorbellus.history.CallRecord
+import io.github.isatten.doorbellus.history.FOLDER_ACCESS
+import io.github.isatten.doorbellus.history.PICKER_START
+import io.github.isatten.doorbellus.history.documentExists
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.folderName
+import io.github.isatten.doorbellus.history.isDocument
+import io.github.isatten.doorbellus.history.recordingMime
+import io.github.isatten.doorbellus.history.saveToDownloads
+import io.github.isatten.doorbellus.home.rememberDoorState
+import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.ui.BackupPasswordDialog
+import io.github.isatten.doorbellus.ui.CallsScreen
+import io.github.isatten.doorbellus.ui.DoorbellScreen
+import io.github.isatten.doorbellus.ui.HomeScreen
+import io.github.isatten.doorbellus.ui.LiveScreen
+import io.github.isatten.doorbellus.ui.RestorePasswordDialog
+import io.github.isatten.doorbellus.ui.SettingsScreen
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class Screen { Home, Settings, Doorbell, Live, Calls }
 
@@ -101,12 +101,18 @@ class MainActivity : ComponentActivity() {
     private var localNetworkGranted: Boolean? = null
 
     /** The "Allow" button of the local network card: ask again, or settings once Android won't. */
-    private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted && !shouldShowRequestPermissionRationale(LOCAL_NETWORK)) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    private val localNetwork =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted && !shouldShowRequestPermissionRationale(LOCAL_NETWORK)) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null),
+                    ),
+                )
+            }
+            updateIssues()
         }
-        updateIssues()
-    }
 
     override fun onStart() {
         super.onStart()
@@ -124,7 +130,8 @@ class MainActivity : ComponentActivity() {
         updateIssues() // the user may come back from the system settings
     }
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(withAppLanguage(newBase))
+    override fun attachBaseContext(newBase: Context) =
+        super.attachBaseContext(withAppLanguage(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -177,7 +184,11 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { permissions.launch(runtimePermissions()) }
 
                 // The call screen takes over: close the live view (it holds its own RTSP stream).
-                LaunchedEffect(call) { if (call != CallState.Idle && screen == Screen.Live) screen = Screen.Home }
+                LaunchedEffect(call) {
+                    if (call != CallState.Idle && screen == Screen.Live) {
+                        screen = Screen.Home
+                    }
+                }
 
                 val cfg = config ?: return@DoorBellusTheme
                 when (screen) {
@@ -190,8 +201,13 @@ class MainActivity : ComponentActivity() {
                             entity = watched?.doorSensor.orEmpty(),
                             active = watched != null,
                         )
-                        if (watched != null) LiveScreen(watched, doorState, cfg.videoInfo, onClose = { screen = Screen.Home })
-                        else LaunchedEffect(Unit) { screen = Screen.Home } // deleted meanwhile
+                        if (watched != null) {
+                            LiveScreen(watched, doorState, cfg.videoInfo, onClose = {
+                                screen = Screen.Home
+                            })
+                        } else {
+                            LaunchedEffect(Unit) { screen = Screen.Home } // deleted meanwhile
+                        }
                     }
 
                     else -> Scaffold(Modifier.fillMaxSize()) { padding ->
@@ -202,24 +218,44 @@ class MainActivity : ComponentActivity() {
                             DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
                             val scope = rememberCoroutineScope()
                             // The home card's own photo: Android's photo picker, no permission needed.
-                            val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                            val pickPhoto = rememberLauncherForActivityResult(
+                                ActivityResultContracts.PickVisualMedia(),
+                            ) { uri ->
                                 if (uri == null) return@rememberLauncherForActivityResult
                                 scope.launch {
-                                    if (saveHomePhoto(this@MainActivity, uri, doorbell.id)) photoVersion++
-                                    else Toast.makeText(this@MainActivity, R.string.home_photo_failed, Toast.LENGTH_LONG).show()
+                                    if (saveHomePhoto(this@MainActivity, uri, doorbell.id)) {
+                                        photoVersion++
+                                    } else {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            R.string.home_photo_failed,
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
                                 }
                             }
-                            val hasPhoto = remember(doorbell.id, photoVersion) { homePhotoFile(this@MainActivity, doorbell.id).exists() }
+                            val hasPhoto = remember(doorbell.id, photoVersion) {
+                                homePhotoFile(this@MainActivity, doorbell.id).exists()
+                            }
                             DoorbellScreen(
                                 config = e,
                                 doorbell = doorbell,
                                 onChange = ::edit,
                                 hasHomePhoto = hasPhoto,
                                 onPickHomePhoto = {
-                                    pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    pickPhoto.launch(
+                                        PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                        ),
+                                    )
                                 },
                                 onDelete = {
-                                    edit(e.copy(doorbells = e.doorbells.filter { it.id != doorbell.id }), immediate = true)
+                                    edit(
+                                        e.copy(
+                                            doorbells = e.doorbells.filter { it.id != doorbell.id },
+                                        ),
+                                        immediate = true,
+                                    )
                                     deleteHomePhoto(this@MainActivity, doorbell.id)
                                     screen = Screen.Settings
                                 },
@@ -236,7 +272,9 @@ class MainActivity : ComponentActivity() {
                                 onPlay = ::play,
                                 onShare = ::share,
                                 onDelete = { id -> scope.launch { app.history.delete(id) } },
-                                onPin = { id, pinned -> scope.launch { app.history.setPinned(id, pinned) } },
+                                onPin = { id, pinned ->
+                                    scope.launch { app.history.setPinned(id, pinned) }
+                                },
                                 onClear = { scope.launch { app.history.clear() } },
                                 onBack = { screen = Screen.Home },
                                 modifier = Modifier.padding(padding),
@@ -250,19 +288,38 @@ class MainActivity : ComponentActivity() {
                             // Whatever is still waiting is stored on leaving, however that happens.
                             DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
                             // The recordings' folder (#49): Android's picker, and access kept across restarts.
-                            val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                            val pickFolder = rememberLauncherForActivityResult(
+                                ActivityResultContracts.OpenDocumentTree(),
+                            ) { uri ->
                                 if (uri == null) return@rememberLauncherForActivityResult
                                 try {
                                     contentResolver.takePersistableUriPermission(uri, FOLDER_ACCESS)
-                                    editing?.let { edit(it.copy(recordingFolder = uri.toString()), immediate = true) }
+                                    editing?.let {
+                                        edit(
+                                            it.copy(recordingFolder = uri.toString()),
+                                            immediate = true,
+                                        )
+                                    }
                                 } catch (ex: SecurityException) {
-                                    Log.e("DoorBellus", "No lasting access to the chosen folder", ex)
-                                    Toast.makeText(this, R.string.folder_not_usable, Toast.LENGTH_LONG).show()
+                                    Log.e(
+                                        "DoorBellus",
+                                        "No lasting access to the chosen folder",
+                                        ex,
+                                    )
+                                    Toast.makeText(
+                                        this,
+                                        R.string.folder_not_usable,
+                                        Toast.LENGTH_LONG,
+                                    ).show()
                                 }
                             }
                             val records by app.history.records.collectAsStateWithLifecycle()
                             val folder = e.recordingFolder
-                            val folderName = remember(folder) { folder.takeIf { it.isNotBlank() }?.let { folderName(contentResolver, it) } }
+                            val folderName = remember(folder) {
+                                folder.takeIf {
+                                    it.isNotBlank()
+                                }?.let { folderName(contentResolver, it) }
+                            }
                             // Settings backup (#63): the password, then the file (and back for a restore).
                             val scope = rememberCoroutineScope()
                             var backupAsking by remember { mutableStateOf(false) }
@@ -276,20 +333,38 @@ class MainActivity : ComponentActivity() {
                             ) { uri ->
                                 val bytes = pendingBackup
                                 pendingBackup = null
-                                if (uri == null || bytes == null) return@rememberLauncherForActivityResult
+                                if (uri == null || bytes == null) {
+                                    return@rememberLauncherForActivityResult
+                                }
                                 scope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        runCatching { contentResolver.openOutputStream(uri, "w")!!.use { it.write(bytes) } }.isSuccess
+                                        runCatching {
+                                            contentResolver.openOutputStream(uri, "w")!!.use {
+                                                it.write(bytes)
+                                            }
+                                        }.isSuccess
                                     }
-                                    toast(if (saved) R.string.backup_saved_there else R.string.backup_failed)
+                                    toast(
+                                        if (saved) {
+                                            R.string.backup_saved_there
+                                        } else {
+                                            R.string.backup_failed
+                                        },
+                                    )
                                 }
                             }
-                            val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                            val openBackup = rememberLauncherForActivityResult(
+                                ActivityResultContracts.OpenDocument(),
+                            ) { uri ->
                                 if (uri == null) return@rememberLauncherForActivityResult
                                 scope.launch {
                                     restoreError = null
                                     restoreFile = withContext(Dispatchers.IO) {
-                                        runCatching { contentResolver.openInputStream(uri)!!.use(::readBackupFile) }.getOrNull()
+                                        runCatching {
+                                            contentResolver.openInputStream(
+                                                uri,
+                                            )!!.use(::readBackupFile)
+                                        }.getOrNull()
                                     }
                                     if (restoreFile == null) toast(R.string.restore_unreadable)
                                 }
@@ -301,20 +376,51 @@ class MainActivity : ComponentActivity() {
                                         backupWorking = true
                                         scope.launch {
                                             app.settingsSaver.settle() // the last edits go in too
-                                            val made = runCatching { makeBackup(this@MainActivity, app.settings, password.toCharArray()) }
+                                            val made = runCatching {
+                                                makeBackup(
+                                                    this@MainActivity,
+                                                    app.settings,
+                                                    password.toCharArray(),
+                                                )
+                                            }
                                             val bytes = made.getOrNull()
-                                            val name = backupFileName(SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date()))
+                                            val name = backupFileName(
+                                                SimpleDateFormat(
+                                                    "yyyy-MM-dd_HH-mm",
+                                                    Locale.US,
+                                                ).format(Date()),
+                                            )
                                             when {
                                                 bytes == null -> {
-                                                    Log.e("DoorBellus", "Backup failed", made.exceptionOrNull())
+                                                    Log.e(
+                                                        "DoorBellus",
+                                                        "Backup failed",
+                                                        made.exceptionOrNull(),
+                                                    )
                                                     toast(R.string.backup_failed)
                                                 }
                                                 downloadsAvailable -> {
                                                     val saved = withContext(Dispatchers.IO) {
-                                                        runCatching { saveToDownloads(contentResolver, name, BACKUP_MIME) { it.write(bytes) } }
+                                                        runCatching {
+                                                            saveToDownloads(
+                                                                contentResolver,
+                                                                name,
+                                                                BACKUP_MIME,
+                                                            ) {
+                                                                it.write(bytes)
+                                                            }
+                                                        }
                                                     }
-                                                    saved.exceptionOrNull()?.let { Log.e("DoorBellus", "Backup not saved", it) }
-                                                    toast(if (saved.isSuccess) R.string.backup_saved else R.string.backup_failed)
+                                                    saved.exceptionOrNull()?.let {
+                                                        Log.e("DoorBellus", "Backup not saved", it)
+                                                    }
+                                                    toast(
+                                                        if (saved.isSuccess) {
+                                                            R.string.backup_saved
+                                                        } else {
+                                                            R.string.backup_failed
+                                                        },
+                                                    )
                                                 }
                                                 else -> {
                                                     pendingBackup = bytes
@@ -336,26 +442,38 @@ class MainActivity : ComponentActivity() {
                                         val file = restoreFile ?: return@RestorePasswordDialog
                                         backupWorking = true
                                         scope.launch {
-                                            app.settingsSaver.discard() // the backup replaces everything
+                                            // The backup replaces everything.
+                                            app.settingsSaver.discard()
                                             try {
-                                                val language = restoreBackup(this@MainActivity, app.settings, file, password.toCharArray())
+                                                val language = restoreBackup(
+                                                    this@MainActivity,
+                                                    app.settings,
+                                                    file,
+                                                    password.toCharArray(),
+                                                )
                                                 editing = app.settings.config.first()
                                                 photoVersion++
                                                 restoreFile = null
                                                 toast(R.string.restored)
                                                 // Last: a new language recreates this screen.
-                                                language?.let { chooseLanguage(this@MainActivity, it) }
+                                                language?.let {
+                                                    chooseLanguage(this@MainActivity, it)
+                                                }
                                             } catch (ex: BackupException) {
                                                 restoreError = getString(
                                                     when (ex.reason) {
-                                                        BackupException.Reason.WRONG_PASSWORD -> R.string.restore_wrong_password
-                                                        BackupException.Reason.TOO_NEW -> R.string.restore_too_new
-                                                        BackupException.Reason.NOT_A_BACKUP -> R.string.restore_not_a_backup
+                                                        BackupException.Reason.WRONG_PASSWORD ->
+                                                            R.string.restore_wrong_password
+                                                        BackupException.Reason.TOO_NEW ->
+                                                            R.string.restore_too_new
+                                                        BackupException.Reason.NOT_A_BACKUP ->
+                                                            R.string.restore_not_a_backup
                                                     },
                                                 )
                                             } catch (ex: Exception) {
                                                 Log.e("DoorBellus", "Restore failed", ex)
-                                                restoreError = getString(R.string.restore_not_a_backup)
+                                                restoreError =
+                                                    getString(R.string.restore_not_a_backup)
                                             }
                                             backupWorking = false
                                         }
@@ -371,7 +489,11 @@ class MainActivity : ComponentActivity() {
                                 recordingsBytes = remember(records) {
                                     records.partition { !it.pinned }.let { (counted, kept) ->
                                         fun List<CallRecord>.bytes() = sumOf { r ->
-                                            r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { app.history.recordingFile(it).length() } ?: 0L
+                                            r.recordingBytes
+                                                ?: r.recording?.takeUnless(::isDocument)?.let {
+                                                    app.history.recordingFile(it).length()
+                                                }
+                                                ?: 0L
                                         }
                                         counted.bytes() to kept.bytes()
                                     }
@@ -383,7 +505,10 @@ class MainActivity : ComponentActivity() {
                                     screen = Screen.Doorbell
                                 },
                                 onAddDoorbell = {
-                                    val name = uniqueDoorbellName(getString(R.string.default_doorbell_name), e.doorbells)
+                                    val name = uniqueDoorbellName(
+                                        getString(R.string.default_doorbell_name),
+                                        e.doorbells,
+                                    )
                                     val added = Doorbell(id = newDoorbellId(), name = name)
                                     edit(e.withDoorbell(added), immediate = true)
                                     doorbellId = added.id
@@ -458,7 +583,13 @@ class MainActivity : ComponentActivity() {
      */
     private fun recordingUri(record: CallRecord): Uri? {
         val name = record.recording ?: return null
-        if (!isDocument(name)) return FileProvider.getUriForFile(this, "$packageName.files", app.history.recordingFile(name))
+        if (!isDocument(name)) {
+            return FileProvider.getUriForFile(
+                this,
+                "$packageName.files",
+                app.history.recordingFile(name),
+            )
+        }
         if (documentExists(contentResolver, name)) return Uri.parse(name)
         Toast.makeText(this, R.string.recording_missing, Toast.LENGTH_LONG).show()
         return null
@@ -467,7 +598,9 @@ class MainActivity : ComponentActivity() {
     private fun runtimePermissions(): Array<String> = buildList {
         if (Build.VERSION.SDK_INT >= ANDROID_17) add(LOCAL_NETWORK)
         add(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }.toTypedArray()
 
     /**
@@ -476,20 +609,24 @@ class MainActivity : ComponentActivity() {
      */
     private fun updateIssues() {
         val granted = Build.VERSION.SDK_INT < ANDROID_17 ||
-            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
         if (localNetworkGranted == false && granted) app.engine.refresh(networkChanged = true)
         localNetworkGranted = granted
         issues = currentIssues(granted)
     }
 
-    private fun currentIssues(localNetworkAllowed: Boolean): List<BackgroundIssue> = backgroundIssues(
-        localNetworkAllowed = localNetworkAllowed,
-        notificationsAllowed = NotificationManagerCompat.from(this).areNotificationsEnabled() &&
-            !CallNotifications(this).callsChannelBlocked(),
-        fullScreenAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-            getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
-        batteryUnrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
-    )
+    private fun currentIssues(localNetworkAllowed: Boolean): List<BackgroundIssue> =
+        backgroundIssues(
+            localNetworkAllowed = localNetworkAllowed,
+            notificationsAllowed = NotificationManagerCompat.from(this).areNotificationsEnabled() &&
+                !CallNotifications(this).callsChannelBlocked(),
+            fullScreenAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
+            batteryUnrestricted = getSystemService(
+                PowerManager::class.java,
+            ).isIgnoringBatteryOptimizations(packageName),
+        )
 
     /** Opens the system screen that fixes [issue]. */
     private fun fix(issue: BackgroundIssue) {
@@ -503,15 +640,21 @@ class MainActivity : ComponentActivity() {
             BackgroundIssue.NOTIFICATIONS_OFF -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
 
-            BackgroundIssue.FULL_SCREEN_OFF -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            BackgroundIssue.FULL_SCREEN_OFF -> if (Build.VERSION.SDK_INT >=
+                Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ) {
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
             } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri) // never needed below 14
+                // Never needed below 14.
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
             }
 
             // Allowed on Google Play for apps that keep their own connection for calls
             // because push (FCM) cannot reach them, as here (Asterisk on the home network).
-            BackgroundIssue.BATTERY_OPTIMIZED -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+            BackgroundIssue.BATTERY_OPTIMIZED -> Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                packageUri,
+            )
         }
         try {
             startActivity(intent)

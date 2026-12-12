@@ -84,7 +84,11 @@ fun mergeTracks(inputs: List<Pair<File, Long>>, out: File) {
                 info.offset = 0
                 info.presentationTimeUs = mergedTime(ex.sampleTime, offsets[ex] ?: 0L, first)
                 first = false
-                info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                    MediaCodec.BUFFER_FLAG_KEY_FRAME
+                } else {
+                    0
+                }
                 muxer.writeSampleData(target, buffer, info)
                 ex.advance()
             }

@@ -16,7 +16,12 @@ import java.nio.ByteOrder
  */
 
 /** Where a WAV's 16-bit PCM samples are, and their format. */
-internal data class WavInfo(val sampleRate: Int, val channels: Int, val dataOffset: Long, val dataSize: Long)
+internal data class WavInfo(
+    val sampleRate: Int,
+    val channels: Int,
+    val dataOffset: Long,
+    val dataSize: Long,
+)
 
 /**
  * Reads a WAV header: walks the RIFF chunks for `fmt ` and `data`. Only 16-bit PCM, as PJSIP
@@ -25,7 +30,9 @@ internal data class WavInfo(val sampleRate: Int, val channels: Int, val dataOffs
  */
 internal fun parseWav(header: ByteArray, fileSize: Long): WavInfo? {
     val b = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
-    if (header.size < 12 || String(header, 0, 4) != "RIFF" || String(header, 8, 4) != "WAVE") return null
+    if (header.size < 12 || String(header, 0, 4) != "RIFF" || String(header, 8, 4) != "WAVE") {
+        return null
+    }
     var pos = 12
     var rate = 0
     var channels = 0
@@ -66,7 +73,11 @@ fun wavToM4a(wav: File, out: File) {
         val info = parseWav(header, input.length()) ?: error("Not a 16-bit PCM WAV")
         input.seek(info.dataOffset)
 
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, info.sampleRate, info.channels).apply {
+        val format = MediaFormat.createAudioFormat(
+            MediaFormat.MIMETYPE_AUDIO_AAC,
+            info.sampleRate,
+            info.channels,
+        ).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 48_000 * info.channels)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, CHUNK)
@@ -88,11 +99,20 @@ fun wavToM4a(wav: File, out: File) {
                     val i = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (i >= 0) {
                         val buffer = codec.getInputBuffer(i)!!
-                        val want = minOf(remaining, minOf(buffer.capacity(), CHUNK).toLong()).toInt() / bytesPerFrame * bytesPerFrame
+                        val want =
+                            minOf(remaining, minOf(buffer.capacity(), CHUNK).toLong()).toInt() /
+                                bytesPerFrame *
+                                bytesPerFrame
                         val n = if (want > 0) input.read(chunk, 0, want).coerceAtLeast(0) else 0
                         val pts = framesIn * 1_000_000L / info.sampleRate
                         if (n <= 0) {
-                            codec.queueInputBuffer(i, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            codec.queueInputBuffer(
+                                i,
+                                0,
+                                0,
+                                pts,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+                            )
                             inputDone = true
                         } else {
                             buffer.clear()
@@ -112,7 +132,9 @@ fun wavToM4a(wav: File, out: File) {
                     o >= 0 -> {
                         val data = codec.getOutputBuffer(o)!!
                         val config = outInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                        if (!config && outInfo.size > 0 && track >= 0) muxer.writeSampleData(track, data, outInfo)
+                        if (!config && outInfo.size > 0 && track >= 0) {
+                            muxer.writeSampleData(track, data, outInfo)
+                        }
                         codec.releaseOutputBuffer(o, false)
                         if (outInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                     }

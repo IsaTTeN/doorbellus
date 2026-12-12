@@ -1,9 +1,9 @@
 package io.github.isatten.doorbellus.log
 
 import java.time.Instant
-import java.util.Locale
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** One log entry of this app's process, as logcat shows it. [message] may span lines. */
 data class LogRecord(
@@ -17,7 +17,8 @@ data class LogRecord(
     val micros: Int = 0,
 )
 
-private val LOGCAT_LINE = Regex("""^\s*(\d+)\.(\d{1,9})\s+(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*: ?(.*)$""")
+private val LOGCAT_LINE =
+    Regex("""^\s*(\d+)\.(\d{1,9})\s+(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*: ?(.*)$""")
 
 /**
  * Parses one line of `logcat -v epoch -v usec`:
@@ -29,7 +30,18 @@ internal fun parseLogcatLine(line: String): LogRecord? {
     val m = LOGCAT_LINE.matchEntire(line) ?: return null
     val (sec, frac, pid, tid, level, tag, msg) = m.destructured
     val us = frac.padEnd(6, '0').take(6).toLong()
-    return LogRecord(sec.toLong() * 1000 + us / 1000, pid.toInt(), tid.toInt(), level[0], tag, msg, (us % 1000).toInt())
+    return LogRecord(
+        sec.toLong() * 1000 + us / 1000,
+        pid.toInt(),
+        tid.toInt(),
+        level[0],
+        tag,
+        msg,
+        (
+            us %
+                1000
+            ).toInt(),
+    )
 }
 
 /**
@@ -43,7 +55,10 @@ internal class LineMerger {
     /** Adds a parsed line; returns the record it completes, if any. */
     fun add(line: LogRecord): LogRecord? {
         val p = pending
-        if (p != null && p.timeMs == line.timeMs && p.micros == line.micros && p.tid == line.tid && p.level == line.level && p.tag == line.tag) {
+        if (p != null && p.timeMs == line.timeMs && p.micros == line.micros && p.tid == line.tid &&
+            p.level == line.level &&
+            p.tag == line.tag
+        ) {
             pending = p.copy(message = p.message + "\n" + line.message)
             return null
         }
@@ -64,7 +79,8 @@ internal class LineMerger {
  */
 class Redactor(secrets: Collection<String> = emptyList()) {
     // Short values would blank out ordinary numbers; the rules below cover those.
-    private val secrets = secrets.filter { it.length >= MIN_SECRET_LENGTH }.distinct().sortedByDescending { it.length }
+    private val secrets = secrets.filter { it.length >= MIN_SECRET_LENGTH }
+        .distinct().sortedByDescending { it.length }
 
     fun redact(text: String): String {
         var out = text
@@ -79,7 +95,8 @@ class Redactor(secrets: Collection<String> = emptyList()) {
         private val RULES = listOf(
             // SIP: "Authorization: Digest username=..., response=..." (and Proxy-),
             // with any folded continuation lines.
-            Regex("""(?im)^([ \t]*(?:Proxy-)?Authorization[ \t]*:)[^\n]*(?:\n[ \t][^\n]*)*""") to "$1 $REDACTED",
+            Regex("""(?im)^([ \t]*(?:Proxy-)?Authorization[ \t]*:)[^\n]*(?:\n[ \t][^\n]*)*""") to
+                "$1 $REDACTED",
             // rtsp://user:pass@host, http://user:pass@host
             Regex("""(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s:]+:[^/@\s]*@""") to "$1$REDACTED@",
             // sip:user:pass@host
@@ -88,12 +105,14 @@ class Redactor(secrets: Collection<String> = emptyList()) {
             Regex("""(?im)^(a=ice-pwd:).*$""") to "$1$REDACTED",
             Regex("""(?i)(inline:)[^\s|]+""") to "$1$REDACTED",
             // SIP INFO with a DTMF body (application/dtmf, application/dtmf-relay): drop the body
-            Regex("""(?is)(Content-Type:[ \t]*application/dtmf[^\n]*\n.*?\n\r?\n).*""") to "$1$REDACTED",
+            Regex("""(?is)(Content-Type:[ \t]*application/dtmf[^\n]*\n.*?\n\r?\n).*""") to
+                "$1$REDACTED",
             // password=..., pwd=... in query strings and key=value logs
             Regex("""(?i)\b(pass(?:word)?|passwd|pwd)=[^&\s;,]+""") to "$1=$REDACTED",
             // "Call 0 dialing DTMF 1,2,3", "DTMF end passthrough '5'"
             // (the digits are a word of their own a little after "DTMF")
-            Regex("""((?i:dtmf)\D{0,40}?[\s'"])[0-9*#A-Da-d][0-9*#A-Da-d,]*(?=['"]|\s|$)""") to "$1$REDACTED",
+            Regex("""((?i:dtmf)\D{0,40}?[\s'"])[0-9*#A-Da-d][0-9*#A-Da-d,]*(?=['"]|\s|$)""") to
+                "$1$REDACTED",
             // "digits=1234", "digit: 5"
             Regex("""(?i)\b(digits?[ \t]*[=:][ \t]*)[0-9*#A-D,]+""") to "$1$REDACTED",
             // SIP INFO DTMF body: "Signal=5"
@@ -111,7 +130,9 @@ data class LogContext(
     val network: NetworkSnapshot? = null,
 )
 
-private val ISO_MS: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
+private val ISO_MS: DateTimeFormatter = DateTimeFormatter.ofPattern(
+    "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+).withZone(ZoneOffset.UTC)
 
 internal fun isoTime(ms: Long): String = ISO_MS.format(Instant.ofEpochMilli(ms))
 
@@ -188,7 +209,10 @@ internal fun jsonString(s: String): String = buildString(s.length + 2) {
 internal fun ingestUrl(input: String): String? {
     var text = input.trim().trimEnd('/')
     if (text.isEmpty()) return null
-    val scheme = Regex("""^(https?)://""", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.lowercase()
+    val scheme = Regex(
+        """^(https?)://""",
+        RegexOption.IGNORE_CASE,
+    ).find(text)?.groupValues?.get(1)?.lowercase()
     if (scheme != null) text = text.substring(scheme.length + 3)
     val slash = text.indexOf('/')
     var path = if (slash < 0) "" else text.substring(slash)
@@ -199,7 +223,17 @@ internal fun ingestUrl(input: String): String? {
     }
     path = path.trimEnd('/')
     if (authority.isEmpty() || authority.any { it.isWhitespace() } || '@' in authority) return null
-    val portStart = if (authority.startsWith("[")) authority.indexOf("]:").let { if (it < 0) -1 else it + 1 } else authority.indexOf(':')
+    val portStart = if (authority.startsWith("[")) {
+        authority.indexOf("]:").let {
+            if (it < 0) {
+                -1
+            } else {
+                it + 1
+            }
+        }
+    } else {
+        authority.indexOf(':')
+    }
     if (portStart >= 0) {
         val host = authority.substring(0, portStart)
         val port = authority.substring(portStart + 1).toIntOrNull()

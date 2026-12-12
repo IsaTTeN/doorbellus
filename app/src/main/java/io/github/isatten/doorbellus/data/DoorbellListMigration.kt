@@ -19,7 +19,8 @@ internal class DoorbellListMigration(
     private val newId: () -> String = ::newDoorbellId,
 ) : DataMigration<Preferences> {
 
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean = Keys.doorbellIds !in currentData
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        Keys.doorbellIds !in currentData
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         val prefs = currentData.toMutablePreferences()

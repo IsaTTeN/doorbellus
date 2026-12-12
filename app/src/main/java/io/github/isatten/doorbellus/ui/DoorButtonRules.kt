@@ -36,10 +36,13 @@ internal enum class DoorButtonPhase {
  * @param sinceAnswerMs time since the call was answered.
  * @param sinceSentMs time since the code was last sent in this call; null if never.
  */
-internal fun doorButtonPhase(hasCode: Boolean, sinceAnswerMs: Long, sinceSentMs: Long?): DoorButtonPhase = when {
+internal fun doorButtonPhase(
+    hasCode: Boolean,
+    sinceAnswerMs: Long,
+    sinceSentMs: Long?,
+): DoorButtonPhase = when {
     !hasCode -> DoorButtonPhase.NO_CODE
     sinceSentMs != null && sinceSentMs < DOOR_SENT_REST_MS -> DoorButtonPhase.SENT
     sinceAnswerMs < DOOR_ANSWER_GUARD_MS -> DoorButtonPhase.ANSWER_GUARD
     else -> DoorButtonPhase.READY
 }
-

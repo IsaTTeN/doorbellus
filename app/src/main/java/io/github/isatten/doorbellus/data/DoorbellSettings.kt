@@ -6,18 +6,18 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.home.haBaseUrl
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
 import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
+import io.github.isatten.doorbellus.home.haBaseUrl
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
 import kotlinx.coroutines.flow.Flow
@@ -88,7 +88,8 @@ data class DoorbellConfig(
     )
 
     /** True when the SIP server field has text that is not a valid address (shown in Settings). */
-    val isSipServerInvalid: Boolean get() = sipServer.isNotBlank() && parseSipServer(sipServer) == null
+    val isSipServerInvalid: Boolean get() = sipServer.isNotBlank() &&
+        parseSipServer(sipServer) == null
 
     /** True when the log server field has text that is not a valid address (shown in Settings). */
     val isLogServerInvalid: Boolean get() = logServer.isNotBlank() && ingestUrl(logServer) == null
@@ -97,13 +98,19 @@ data class DoorbellConfig(
     val isHaServerInvalid: Boolean get() = haServer.isNotBlank() && haBaseUrl(haServer) == null
 
     /** True when the Home Assistant token would travel unencrypted (plain HTTP); Settings warns. */
-    val isHaTokenInClear: Boolean get() = haToken.isNotBlank() && haBaseUrl(haServer)?.startsWith("http://") == true
+    val isHaTokenInClear: Boolean get() = haToken.isNotBlank() &&
+        haBaseUrl(haServer)?.startsWith("http://") == true
 
     /** The account to register with; null when the line is switched off or incomplete. */
     fun sipAccount(): SipAccount? {
         if (!sipEnabled || sipUser.isBlank()) return null
         val (server, port) = parseSipServer(sipServer) ?: return null
-        return SipAccount(server = server, port = port, username = sipUser.trim(), password = sipPassword)
+        return SipAccount(
+            server = server,
+            port = port,
+            username = sipUser.trim(),
+            password = sipPassword,
+        )
     }
 }
 
@@ -144,14 +151,24 @@ internal fun parseSipServer(input: String): Pair<String, Int>? {
     }
     if (host.isEmpty() || host.any { it.isWhitespace() }) return null
     val trimmedPort = portText?.trim()
-    val port = if (trimmedPort.isNullOrEmpty()) 5060 else trimmedPort.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+    val port = if (trimmedPort.isNullOrEmpty()) {
+        5060
+    } else {
+        trimmedPort.toIntOrNull()?.takeIf {
+            it in
+                1..65535
+        }
+            ?: return null
+    }
     return host to port
 }
 
 private val Context.dataStore by preferencesDataStore(
     name = "doorbell",
     produceMigrations = { context ->
-        listOf(DoorbellListMigration(defaultName = context.getString(R.string.default_doorbell_name)))
+        listOf(
+            DoorbellListMigration(defaultName = context.getString(R.string.default_doorbell_name)),
+        )
     },
 )
 
@@ -165,6 +182,7 @@ internal object Keys {
     val sipServer = stringPreferencesKey("sip_server")
     val sipUser = stringPreferencesKey("sip_user")
     val sipPassword = stringPreferencesKey("sip_password")
+
     // Button colours of the call notification, removed (#43): Android ignores them.
     val oldAnswerColor = stringPreferencesKey("answer_color")
     val oldDeclineColor = stringPreferencesKey("decline_color")
@@ -183,13 +201,15 @@ internal object Keys {
     val logServer = stringPreferencesKey("log_server")
     val haServer = stringPreferencesKey("ha_server")
     val haToken = stringPreferencesKey("ha_token")
+
     // The app's language, as chosen (see AppLanguage.kt): Android applies it, this copy
     // goes into backups.
     val language = stringPreferencesKey("language")
 
     const val DOORBELL_PREFIX = "doorbell."
     fun doorbellKey(id: String, field: String) = stringPreferencesKey("$DOORBELL_PREFIX$id.$field")
-    fun doorbellFlag(id: String, field: String) = booleanPreferencesKey("$DOORBELL_PREFIX$id.$field")
+    fun doorbellFlag(id: String, field: String) =
+        booleanPreferencesKey("$DOORBELL_PREFIX$id.$field")
 }
 
 /**
@@ -200,7 +220,9 @@ class DoorbellSettings(
     private val store: DataStore<Preferences>,
     private val cipher: SecretCipher = NoSecretCipher,
 ) {
-    constructor(context: Context) : this(context.dataStore, CachingSecretCipher(AesGcmSecretCipher(::keystoreSecretKey)))
+    constructor(
+        context: Context,
+    ) : this(context.dataStore, CachingSecretCipher(AesGcmSecretCipher(::keystoreSecretKey)))
 
     val config: Flow<DoorbellConfig> = store.data.map { it.revealed(cipher).toConfig() }
 
@@ -235,7 +257,9 @@ class DoorbellSettings(
      * Every stored setting by its key name, secrets in clear, for a backup (#63): the
      * backup has its own password, and this phone's key can't decrypt anything elsewhere.
      */
-    suspend fun export(): Map<String, Any> = store.data.first().revealed(cipher).asMap().mapKeys { it.key.name }
+    suspend fun export(): Map<String, Any> = store.data.first().revealed(cipher).asMap().mapKeys {
+        it.key.name
+    }
 
     /** Replaces every stored setting with a backup's [settings] (see [restorable]). */
     suspend fun import(settings: Map<String, Any>) {
@@ -254,7 +278,11 @@ class DoorbellSettings(
  */
 internal fun restorable(settings: Map<String, Any>): Map<String, Any> =
     settings.mapValues { (name, value) ->
-        if (name == Keys.recordingFolder.name && value is String && value.startsWith("content:")) RECORDINGS_IN_APP else value
+        if (name == Keys.recordingFolder.name && value is String && value.startsWith("content:")) {
+            RECORDINGS_IN_APP
+        } else {
+            value
+        }
     }
 
 @Suppress("UNCHECKED_CAST")
@@ -300,11 +328,16 @@ internal fun MutablePreferences.writeDoorbells(doorbells: List<Doorbell>) {
     val list = doorbells.map { if (it.id.isBlank()) it.copy(id = newDoorbellId()) else it }
     val ids = list.map { it.id }.toSet()
     asMap().keys
-        .filter { it.name.startsWith(Keys.DOORBELL_PREFIX) && it.name.split('.').getOrNull(1) !in ids }
+        .filter {
+            it.name.startsWith(Keys.DOORBELL_PREFIX) &&
+                it.name.split('.').getOrNull(1) !in ids
+        }
         .forEach { remove(it) }
     this[Keys.doorbellIds] = list.joinToString(",") { it.id }
     list.forEach { d ->
-        fun text(field: String, value: String) { this[Keys.doorbellKey(d.id, field)] = value }
+        fun text(field: String, value: String) {
+            this[Keys.doorbellKey(d.id, field)] = value
+        }
         text("name", d.name.trim().take(DOORBELL_NAME_MAX))
         text("sip_caller", d.sipCaller.trim())
         text("host", d.host.trim())
@@ -326,7 +359,9 @@ internal fun MutablePreferences.writeDoorbells(doorbells: List<Doorbell>) {
 }
 
 internal fun Preferences.toConfig() = DoorbellConfig(
-    doorbells = this[Keys.doorbellIds].orEmpty().split(',').filter { it.isNotBlank() }.map(::doorbell),
+    doorbells = this[Keys.doorbellIds].orEmpty().split(',').filter {
+        it.isNotBlank()
+    }.map(::doorbell),
     sipEnabled = this[Keys.sipEnabled] ?: true, // on for installs from before #24
     sipServer = this[Keys.sipServer].orEmpty(),
     sipUser = this[Keys.sipUser].orEmpty(),

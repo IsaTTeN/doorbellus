@@ -9,14 +9,18 @@ import org.junit.Test
 
 /** Pure parts of [DoorbellConfig]: no Android classes needed. */
 class DoorbellConfigTest {
-    private val sip = DoorbellConfig(sipServer = "pbx.example", sipUser = "9002", sipPassword = "secret")
+    private val sip =
+        DoorbellConfig(sipServer = "pbx.example", sipUser = "9002", sipPassword = "secret")
 
     // ---- SIP line switch (#24) ----------------------------------------------
 
-    @Test fun `switched off line means no account`() = assertNull(sip.copy(sipEnabled = false).sipAccount())
+    @Test fun `switched off line means no account`() =
+        assertNull(sip.copy(sipEnabled = false).sipAccount())
 
-    @Test fun `switching the line back on gives the same account`() =
-        assertEquals(sip.sipAccount(), sip.copy(sipEnabled = false).copy(sipEnabled = true).sipAccount())
+    @Test fun `switching the line back on gives the same account`() = assertEquals(
+        sip.sipAccount(),
+        sip.copy(sipEnabled = false).copy(sipEnabled = true).sipAccount(),
+    )
 
     @Test fun `switched off line keeps its settings`() {
         val off = sip.copy(sipEnabled = false)
@@ -44,8 +48,9 @@ class DoorbellConfigTest {
     @Test fun `camera needs host and user`() =
         assertTrue(Doorbell(host = "192.0.2.10", username = "admin").isCameraComplete)
 
-    @Test fun `camera password may be empty`() =
-        assertTrue(Doorbell(host = "192.0.2.10", username = "admin", password = "").isCameraComplete)
+    @Test fun `camera password may be empty`() = assertTrue(
+        Doorbell(host = "192.0.2.10", username = "admin", password = "").isCameraComplete,
+    )
 
     @Test fun `camera without host is incomplete`() =
         assertFalse(Doorbell(username = "admin", password = "x").isCameraComplete)
@@ -59,13 +64,16 @@ class DoorbellConfigTest {
     @Test fun `blank user counts as missing`() =
         assertFalse(Doorbell(host = "192.0.2.10", username = "\t ").isCameraComplete)
 
-    @Test fun `camera does not depend on sip settings`() =
-        assertFalse(sip.doorbell.isCameraComplete)
+    @Test fun `camera does not depend on sip settings`() = assertFalse(
+        sip.doorbell.isCameraComplete,
+    )
 
     // ---- sipAccount ----------------------------------------------------------
 
-    @Test fun `server without port uses 5060`() =
-        assertEquals(SipAccount(server = "pbx.example", port = 5060, username = "9002", password = "secret"), sip.sipAccount())
+    @Test fun `server without port uses 5060`() = assertEquals(
+        SipAccount(server = "pbx.example", port = 5060, username = "9002", password = "secret"),
+        sip.sipAccount(),
+    )
 
     @Test fun `explicit port is used`() =
         assertEquals(5070, sip.copy(sipServer = "pbx.example:5070").sipAccount()!!.port)
@@ -77,13 +85,18 @@ class DoorbellConfigTest {
         assertNull(sip.copy(sipServer = "pbx.example:sip").sipAccount())
 
     // #12
-    @Test fun `port without host means no account`() = assertNull(sip.copy(sipServer = ":5070").sipAccount())
+    @Test fun `port without host means no account`() =
+        assertNull(sip.copy(sipServer = ":5070").sipAccount())
 
-    @Test fun `port 0 means no account`() = assertNull(sip.copy(sipServer = "pbx.example:0").sipAccount())
+    @Test fun `port 0 means no account`() = assertNull(
+        sip.copy(sipServer = "pbx.example:0").sipAccount(),
+    )
 
-    @Test fun `port above 65535 means no account`() = assertNull(sip.copy(sipServer = "pbx.example:65536").sipAccount())
+    @Test fun `port above 65535 means no account`() =
+        assertNull(sip.copy(sipServer = "pbx.example:65536").sipAccount())
 
-    @Test fun `negative port means no account`() = assertNull(sip.copy(sipServer = "pbx.example:-5").sipAccount())
+    @Test fun `negative port means no account`() =
+        assertNull(sip.copy(sipServer = "pbx.example:-5").sipAccount())
 
     @Test fun `lowest and highest ports are valid`() {
         assertEquals(1, sip.copy(sipServer = "pbx.example:1").sipAccount()!!.port)
@@ -96,7 +109,8 @@ class DoorbellConfigTest {
         assertEquals(5070, acc.port)
     }
 
-    @Test fun `space inside the host means no account`() = assertNull(sip.copy(sipServer = "pbx example").sipAccount())
+    @Test fun `space inside the host means no account`() =
+        assertNull(sip.copy(sipServer = "pbx example").sipAccount())
 
     @Test fun `ipv6 in brackets with port`() {
         val acc = sip.copy(sipServer = "[2001:db8::1]:5070").sipAccount()!!
@@ -116,9 +130,11 @@ class DoorbellConfigTest {
         assertEquals(5060, acc.port)
     }
 
-    @Test fun `unclosed bracket means no account`() = assertNull(sip.copy(sipServer = "[2001:db8::1:5070").sipAccount())
+    @Test fun `unclosed bracket means no account`() =
+        assertNull(sip.copy(sipServer = "[2001:db8::1:5070").sipAccount())
 
-    @Test fun `empty brackets mean no account`() = assertNull(sip.copy(sipServer = "[]:5070").sipAccount())
+    @Test fun `empty brackets mean no account`() =
+        assertNull(sip.copy(sipServer = "[]:5070").sipAccount())
 
     @Test fun `text after the bracket that is not a port means no account`() =
         assertNull(sip.copy(sipServer = "[2001:db8::1]5070").sipAccount())
@@ -126,7 +142,8 @@ class DoorbellConfigTest {
     @Test fun `invalid server is flagged for the settings screen`() {
         assertTrue(sip.copy(sipServer = ":5070").isSipServerInvalid)
         assertFalse(sip.copy(sipServer = "pbx.example:5070").isSipServerInvalid)
-        assertFalse(sip.copy(sipServer = "").isSipServerInvalid) // empty is "not configured", not an error
+        // Empty is "not configured", not an error.
+        assertFalse(sip.copy(sipServer = "").isSipServerInvalid)
     }
 
     @Test fun `empty port falls back to 5060`() {
@@ -152,12 +169,18 @@ class DoorbellConfigTest {
 
     @Test fun `no server means no account`() = assertNull(sip.copy(sipServer = "").sipAccount())
 
-    @Test fun `blank server means no account`() = assertNull(sip.copy(sipServer = "  ").sipAccount())
+    @Test fun `blank server means no account`() = assertNull(
+        sip.copy(sipServer = "  ").sipAccount(),
+    )
 
     @Test fun `no user means no account`() = assertNull(sip.copy(sipUser = "").sipAccount())
 
     @Test fun `blank user means no account`() = assertNull(sip.copy(sipUser = " ").sipAccount())
 
-    @Test fun `sip account does not depend on camera settings`() =
-        assertEquals(sip.sipAccount(), sip.withDoorbell(Doorbell(host = "192.0.2.10", username = "admin", password = "x")).sipAccount())
+    @Test fun `sip account does not depend on camera settings`() = assertEquals(
+        sip.sipAccount(),
+        sip.withDoorbell(
+            Doorbell(host = "192.0.2.10", username = "admin", password = "x"),
+        ).sipAccount(),
+    )
 }

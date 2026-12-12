@@ -25,6 +25,7 @@ internal class TelecomRoute<E>(
     private var wanted: Boolean? = null
     private var seq = 0
     private var started = false
+
     /** The target and the endpoints listed when last asked; the endpoint in use then. */
     private var tried: Pair<Any?, List<Any?>>? = null
     private var currentWhenTried: Any? = null
