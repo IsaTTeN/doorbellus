@@ -64,7 +64,8 @@ fun DoorbellScreen(
         ScreenHeader(d.name.ifBlank { stringResource(R.string.default_doorbell_name) }, onBack)
 
         Field(
-            stringResource(R.string.doorbell_name), d.name,
+            stringResource(R.string.doorbell_name),
+            d.name,
             error = when (nameProblem(d, config.doorbells)) {
                 NameProblem.EMPTY -> stringResource(R.string.doorbell_name_required)
                 NameProblem.TAKEN -> stringResource(R.string.doorbell_name_taken)
@@ -73,14 +74,20 @@ fun DoorbellScreen(
             supporting = "${d.name.length}/$DOORBELL_NAME_MAX",
         ) { type(d.copy(name = it.take(DOORBELL_NAME_MAX))) }
         Help(stringResource(R.string.doorbell_name_help))
-        Field(stringResource(R.string.doorbell_caller), d.sipCaller) { type(d.copy(sipCaller = it)) }
+        Field(stringResource(R.string.doorbell_caller), d.sipCaller) {
+            type(d.copy(sipCaller = it))
+        }
         Help(stringResource(R.string.doorbell_caller_help))
 
         Section(stringResource(R.string.section_camera))
         Help(stringResource(R.string.camera_help))
-        Field(stringResource(R.string.doorbell_address), d.host, KeyboardType.Uri) { type(d.copy(host = it)) }
+        Field(stringResource(R.string.doorbell_address), d.host, KeyboardType.Uri) {
+            type(d.copy(host = it))
+        }
         Field(stringResource(R.string.doorbell_user), d.username) { type(d.copy(username = it)) }
-        Field(stringResource(R.string.doorbell_password), d.password, password = true) { type(d.copy(password = it)) }
+        Field(stringResource(R.string.doorbell_password), d.password, password = true) {
+            type(d.copy(password = it))
+        }
 
         Text(stringResource(R.string.rtsp_address))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,46 +103,92 @@ fun DoorbellScreen(
             )
         }
         if (d.rtspPreset == RtspPreset.CUSTOM) {
-            Field(stringResource(R.string.rtsp_main), d.rtspMain, KeyboardType.Uri) { type(d.copy(rtspMain = it)) }
-            Field(stringResource(R.string.rtsp_sub), d.rtspSub, KeyboardType.Uri) { type(d.copy(rtspSub = it)) }
+            Field(stringResource(R.string.rtsp_main), d.rtspMain, KeyboardType.Uri) {
+                type(d.copy(rtspMain = it))
+            }
+            Field(stringResource(R.string.rtsp_sub), d.rtspSub, KeyboardType.Uri) {
+                type(d.copy(rtspSub = it))
+            }
             Help(stringResource(R.string.rtsp_custom_help))
-            Field(stringResource(R.string.snapshot_address), d.snapshotTemplate, KeyboardType.Uri) { type(d.copy(snapshotTemplate = it)) }
+            Field(stringResource(R.string.snapshot_address), d.snapshotTemplate, KeyboardType.Uri) {
+                type(d.copy(snapshotTemplate = it))
+            }
             Help(stringResource(R.string.snapshot_address_help))
         }
-        SwitchRow(stringResource(R.string.high_quality), d.highQuality) { pick(d.copy(highQuality = it)) }
-        SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) { pick(d.copy(listen = it)) }
+        SwitchRow(stringResource(R.string.high_quality), d.highQuality) {
+            pick(d.copy(highQuality = it))
+        }
+        SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) {
+            pick(d.copy(listen = it))
+        }
 
         // What its card on the home screen shows: the camera, or a photo for privacy.
         Section(stringResource(R.string.section_home_picture))
         Chips(HomePicture.entries, d.homePicture, { pick(d.copy(homePicture = it)) }) {
-            stringResource(if (it == HomePicture.CAMERA) R.string.home_picture_camera else R.string.home_picture_photo)
+            stringResource(
+                if (it == HomePicture.CAMERA) {
+                    R.string.home_picture_camera
+                } else {
+                    R.string.home_picture_photo
+                },
+            )
         }
         if (d.homePicture == HomePicture.PHOTO) {
             OutlinedButton(onClick = onPickHomePhoto, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (hasHomePhoto) R.string.change_photo else R.string.choose_photo))
+                Text(
+                    stringResource(
+                        if (hasHomePhoto) R.string.change_photo else R.string.choose_photo,
+                    ),
+                )
             }
         }
-        Help(stringResource(if (d.homePicture == HomePicture.CAMERA) R.string.home_picture_camera_help else R.string.home_picture_photo_help))
+        Help(
+            stringResource(
+                if (d.homePicture == HomePicture.CAMERA) {
+                    R.string.home_picture_camera_help
+                } else {
+                    R.string.home_picture_photo_help
+                },
+            ),
+        )
 
         Section(stringResource(R.string.section_indoor_camera))
         Help(stringResource(R.string.indoor_camera_help))
-        Field(stringResource(R.string.indoor_rtsp), d.indoorRtsp, KeyboardType.Uri) { type(d.copy(indoorRtsp = it)) }
+        Field(stringResource(R.string.indoor_rtsp), d.indoorRtsp, KeyboardType.Uri) {
+            type(d.copy(indoorRtsp = it))
+        }
         Field(stringResource(R.string.indoor_user), d.indoorUser) { type(d.copy(indoorUser = it)) }
-        Field(stringResource(R.string.indoor_password), d.indoorPassword, password = true) { type(d.copy(indoorPassword = it)) }
+        Field(stringResource(R.string.indoor_password), d.indoorPassword, password = true) {
+            type(d.copy(indoorPassword = it))
+        }
 
         Section(stringResource(R.string.section_door))
         Field(stringResource(R.string.dtmf_code), d.dtmfCode, KeyboardType.Phone, password = true) {
-            type(d.copy(dtmfCode = it.filter { ch -> ch.isDigit() || ch == '*' || ch == '#' || ch == ',' }))
+            type(
+                d.copy(
+                    dtmfCode = it.filter { ch ->
+                        ch.isDigit() || ch == '*' || ch == '#' || ch == ','
+                    },
+                ),
+            )
         }
         Field(
-            stringResource(R.string.door_sensor), d.doorSensor, KeyboardType.Uri,
-            error = if (d.doorSensor.isNotBlank() && !isEntityId(d.doorSensor)) stringResource(R.string.door_sensor_invalid) else null,
+            stringResource(R.string.door_sensor),
+            d.doorSensor,
+            KeyboardType.Uri,
+            error = if (d.doorSensor.isNotBlank() && !isEntityId(d.doorSensor)) {
+                stringResource(R.string.door_sensor_invalid)
+            } else {
+                null
+            },
         ) { type(d.copy(doorSensor = it)) }
         Help(stringResource(R.string.door_sensor_help))
 
         OutlinedButton(
             onClick = { confirmDelete = true },
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
             modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
         ) {
             Text(stringResource(R.string.delete_doorbell))
@@ -148,10 +201,15 @@ fun DoorbellScreen(
             onDismissRequest = { confirmDelete = false },
             text = { Text(stringResource(R.string.delete_doorbell_confirm, name)) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(stringResource(R.string.delete)) }
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = {
+                    confirmDelete = false
+                }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

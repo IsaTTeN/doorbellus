@@ -40,6 +40,9 @@ internal fun LanguageChoice() {
             settings.saveLanguage(tag) // stored first: the new language recreates the screens
             chooseLanguage(context, tag)
         }
-    }) { tag -> LANGUAGES.first { it.first == tag }.second ?: stringResource(R.string.language_system) }
+    }) { tag ->
+        LANGUAGES.first { it.first == tag }.second
+            ?: stringResource(R.string.language_system)
+    }
     Help(stringResource(R.string.language_help))
 }

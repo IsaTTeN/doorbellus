@@ -162,36 +162,51 @@ private class TeeEncoder(
     val eglSurface: EGLSurface
 
     init {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+        val format = MediaFormat.createVideoFormat(
+            MediaFormat.MIMETYPE_VIDEO_AVC,
+            width,
+            height,
+        ).apply {
+            setInteger(
+                MediaFormat.KEY_COLOR_FORMAT,
+                MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+            )
             setInteger(MediaFormat.KEY_BIT_RATE, VIDEO_BIT_RATE)
             setInteger(MediaFormat.KEY_FRAME_RATE, 25)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
         }
-        codec.setCallback(object : MediaCodec.Callback() {
-            override fun onInputBufferAvailable(codec: MediaCodec, index: Int) = Unit // surface input
+        codec.setCallback(
+            object : MediaCodec.Callback() {
+                override fun onInputBufferAvailable(codec: MediaCodec, index: Int) =
+                    Unit // surface input
 
-            override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
-                track = muxer.addTrack(format)
-                muxer.start()
-            }
-
-            override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
-                val data = codec.getOutputBuffer(index)
-                val config = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                if (data != null && !config && info.size > 0 && track >= 0) {
-                    muxer.writeSampleData(track, data, info)
-                    samples++
+                override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
+                    track = muxer.addTrack(format)
+                    muxer.start()
                 }
-                codec.releaseOutputBuffer(index, false)
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) ended.countDown()
-            }
 
-            override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-                Log.e("DoorBellus", "Video encoder error", e)
-                ended.countDown()
-            }
-        }, Handler(drain.looper))
+                override fun onOutputBufferAvailable(
+                    codec: MediaCodec,
+                    index: Int,
+                    info: MediaCodec.BufferInfo,
+                ) {
+                    val data = codec.getOutputBuffer(index)
+                    val config = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+                    if (data != null && !config && info.size > 0 && track >= 0) {
+                        muxer.writeSampleData(track, data, info)
+                        samples++
+                    }
+                    codec.releaseOutputBuffer(index, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) ended.countDown()
+                }
+
+                override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
+                    Log.e("DoorBellus", "Video encoder error", e)
+                    ended.countDown()
+                }
+            },
+            Handler(drain.looper),
+        )
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         codecInput = codec.createInputSurface()
         eglSurface = egl.windowSurface(codecInput)
@@ -203,7 +218,8 @@ private class TeeEncoder(
      * then, a few ms apart: keeping at most one frame every [MIN_FRAME_NANOS] (the door sends
      * 25 a second) leaves out those copies, and the near-equal times they would get.
      */
-    fun wants(timeNanos: Long): Boolean = lastNanos < 0 || timeNanos - originNanos - lastNanos >= MIN_FRAME_NANOS
+    fun wants(timeNanos: Long): Boolean =
+        lastNanos < 0 || timeNanos - originNanos - lastNanos >= MIN_FRAME_NANOS
 
     /** The frame about to be swapped in: its time, from the recording's origin. */
     fun frame(timeNanos: Long) {
@@ -262,13 +278,25 @@ private class Egl {
         )
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
-        check(EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0) { "eglChooseConfig" }
+        check(
+            EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0,
+        ) {
+            "eglChooseConfig"
+        }
         config = configs[0]!!
         context = EGL14.eglCreateContext(
-            display, config, EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0,
+            display,
+            config,
+            EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE),
+            0,
         )
-        idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        idle = EGL14.eglCreatePbufferSurface(
+            display,
+            config,
+            intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE),
+            0,
+        )
         makeCurrent(idle)
     }
 
@@ -320,10 +348,26 @@ private class OesProgram {
     fun newTexture(): Int {
         val id = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, id)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(
+            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
+            GLES20.GL_TEXTURE_MIN_FILTER,
+            GLES20.GL_LINEAR,
+        )
+        GLES20.glTexParameteri(
+            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
+            GLES20.GL_TEXTURE_MAG_FILTER,
+            GLES20.GL_LINEAR,
+        )
+        GLES20.glTexParameteri(
+            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
+            GLES20.GL_TEXTURE_WRAP_S,
+            GLES20.GL_CLAMP_TO_EDGE,
+        )
+        GLES20.glTexParameteri(
+            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
+            GLES20.GL_TEXTURE_WRAP_T,
+            GLES20.GL_CLAMP_TO_EDGE,
+        )
         return id
     }
 
@@ -365,10 +409,11 @@ private class OesProgram {
             }
         """
 
-        fun floats(vararg values: Float): FloatBuffer =
-            ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                put(values)
-                position(0)
-            }
+        fun floats(vararg values: Float): FloatBuffer = ByteBuffer.allocateDirect(
+            values.size * 4,
+        ).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+            put(values)
+            position(0)
+        }
     }
 }

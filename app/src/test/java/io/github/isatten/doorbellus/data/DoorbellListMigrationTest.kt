@@ -62,30 +62,54 @@ class DoorbellListMigrationTest {
     @Test fun `the doorbell becomes doorbell one, the rest stays as it was`() = assertEquals(
         DoorbellConfig(
             doorbells = listOf(migratedDoorbell),
-            sipEnabled = false, sipServer = "pbx.example", sipUser = "9002", sipPassword = "s3cr3t",
-            videoCallIcon = true, remoteLogs = true, logServer = "logs.lan",
+            sipEnabled = false,
+            sipServer = "pbx.example",
+            sipUser = "9002",
+            sipPassword = "s3cr3t",
+            videoCallIcon = true,
+            remoteLogs = true,
+            logServer = "logs.lan",
         ),
         migrate(before()).toConfig(),
     )
 
     @Test fun `the old doorbell keys are gone`() {
-        val keys = migrate(before(stringPreferencesKey("doorbell_name") to "Gate")).asMap().keys.map { it.name }
-        listOf("host", "username", "password", "high_quality", "listen", "dtmf_code", "doorbell_name")
+        val keys = migrate(
+            before(stringPreferencesKey("doorbell_name") to "Gate"),
+        ).asMap().keys.map { it.name }
+        listOf(
+            "host",
+            "username",
+            "password",
+            "high_quality",
+            "listen",
+            "dtmf_code",
+            "doorbell_name",
+        )
             .forEach { assertFalse(it, it in keys) }
         assertTrue("sip_password" in keys)
     }
 
-    @Test fun `the name shown on the call notification is kept`() =
-        assertEquals("Gate", migrate(before(stringPreferencesKey("doorbell_name") to " Gate ")).toConfig().doorbell.name)
+    @Test fun `the name shown on the call notification is kept`() = assertEquals(
+        "Gate",
+        migrate(
+            before(stringPreferencesKey("doorbell_name") to " Gate "),
+        ).toConfig().doorbell.name,
+    )
 
     @Test fun `a long name is cut`() = assertEquals(
         "B".repeat(DOORBELL_NAME_MAX),
-        migrate(before(stringPreferencesKey("doorbell_name") to "B".repeat(30))).toConfig().doorbell.name,
+        migrate(
+            before(stringPreferencesKey("doorbell_name") to "B".repeat(30)),
+        ).toConfig().doorbell.name,
     )
 
     @Test fun `without a name it gets the default one`() {
         assertEquals("Doorbell", migrate(before()).toConfig().doorbell.name)
-        assertEquals("Doorbell", migrate(before(stringPreferencesKey("doorbell_name") to "  ")).toConfig().doorbell.name)
+        assertEquals(
+            "Doorbell",
+            migrate(before(stringPreferencesKey("doorbell_name") to "  ")).toConfig().doorbell.name,
+        )
     }
 
     @Test fun `a new install gets one empty doorbell`() = assertEquals(
@@ -98,7 +122,11 @@ class DoorbellListMigrationTest {
         assertTrue(migration.shouldMigrate(mutablePreferencesOf().toPreferences()))
         assertFalse(migration.shouldMigrate(migrate(before())))
         // Every doorbell removed by the user: not migrated again into a new empty one.
-        assertFalse(migration.shouldMigrate(mutablePreferencesOf(stringPreferencesKey("doorbell_ids") to "").toPreferences()))
+        assertFalse(
+            migration.shouldMigrate(
+                mutablePreferencesOf(stringPreferencesKey("doorbell_ids") to "").toPreferences(),
+            ),
+        )
     }
 
     @Test fun `a settings file from before is read as doorbell one, and stays so`() = runBlocking {
@@ -109,13 +137,17 @@ class DoorbellListMigrationTest {
         scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
 
         var ids = 0
-        repeat(2) { // updated app, then restarted
+        repeat(2) {
+            // updated app, then restarted
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             val store = PreferenceDataStoreFactory.create(
                 scope = scope,
                 migrations = listOf(DoorbellListMigration("Doorbell") { "id${++ids}" }),
             ) { file }
-            assertEquals(migratedDoorbell.copy(id = "id1"), DoorbellSettings(store).config.first().doorbell)
+            assertEquals(
+                migratedDoorbell.copy(id = "id1"),
+                DoorbellSettings(store).config.first().doorbell,
+            )
             scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
         }
         assertEquals(1, ids) // migrated once

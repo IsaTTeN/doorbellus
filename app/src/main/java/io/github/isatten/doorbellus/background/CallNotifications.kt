@@ -42,13 +42,21 @@ internal class CallNotifications(private val context: Context) {
 
     fun createChannels() {
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_SERVICE, context.getString(R.string.channel_service), NotificationManager.IMPORTANCE_MIN).apply {
+            NotificationChannel(
+                CHANNEL_SERVICE,
+                context.getString(R.string.channel_service),
+                NotificationManager.IMPORTANCE_MIN,
+            ).apply {
                 description = context.getString(R.string.channel_service_help)
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(
+                CHANNEL_CALLS,
+                context.getString(R.string.channel_calls),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
                 setSound(
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
                     AudioAttributes.Builder()
@@ -65,7 +73,11 @@ internal class CallNotifications(private val context: Context) {
         // over that screen. Same sound and vibration as the calls channel as the user left it.
         val calls = manager.getNotificationChannel(CHANNEL_CALLS)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_CALLS_ON_SCREEN, context.getString(R.string.channel_calls_on_screen), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(
+                CHANNEL_CALLS_ON_SCREEN,
+                context.getString(R.string.channel_calls_on_screen),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
                 setSound(
                     calls?.sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
                     AudioAttributes.Builder()
@@ -80,7 +92,11 @@ internal class CallNotifications(private val context: Context) {
         )
         // Answered calls: a channel of their own that never rings nor pops up again.
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(
+                CHANNEL_ONGOING,
+                context.getString(R.string.channel_ongoing),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -90,7 +106,8 @@ internal class CallNotifications(private val context: Context) {
 
     /** Whether the user turned the doorbell calls channel off (the app's switch is checked apart). */
     fun callsChannelBlocked(): Boolean =
-        manager.getNotificationChannel(CHANNEL_CALLS)?.importance == NotificationManager.IMPORTANCE_NONE
+        manager.getNotificationChannel(CHANNEL_CALLS)?.importance ==
+            NotificationManager.IMPORTANCE_NONE
 
     /**
      * The foreground service's own notification: whether the doorbell can reach us, or the
@@ -100,7 +117,10 @@ internal class CallNotifications(private val context: Context) {
         if (alert is CallAlert.InCall) return ongoing(alert)
         val text = when (registration) {
             RegistrationState.Registered -> context.getString(R.string.service_ready)
-            is RegistrationState.Failed -> context.getString(R.string.reg_failed, registration.reason)
+            is RegistrationState.Failed -> context.getString(
+                R.string.reg_failed,
+                registration.reason,
+            )
             else -> context.getString(R.string.reg_progress)
         }
         return NotificationCompat.Builder(context, CHANNEL_SERVICE)
@@ -120,7 +140,10 @@ internal class CallNotifications(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.in_call, alert.from))
             .setStyle(
-                NotificationCompat.CallStyle.forOngoingCall(caller(alert.from), hangUp(alert.callId)),
+                NotificationCompat.CallStyle.forOngoingCall(
+                    caller(alert.from),
+                    hangUp(alert.callId),
+                ),
             )
             .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
             .setOngoing(true)
@@ -143,14 +166,28 @@ internal class CallNotifications(private val context: Context) {
     fun showIncoming(from: String, callId: Long, onScreen: Boolean = false) {
         if (onScreen) {
             try {
-                manager.notify(ID_INCOMING, incoming(CHANNEL_CALLS_ON_SCREEN, from, callId).withFullScreen(callId).build().ringing())
+                manager.notify(
+                    ID_INCOMING,
+                    incoming(
+                        CHANNEL_CALLS_ON_SCREEN,
+                        from,
+                        callId,
+                    ).withFullScreen(callId).build().ringing(),
+                )
                 return
             } catch (e: Exception) {
                 // Better a heads-up over the call screen than no ringing notification.
                 Log.w(TAG, "Could not move the ringing call off heads-up", e)
             }
         }
-        manager.notify(ID_INCOMING, incoming(CHANNEL_CALLS, from, callId).withFullScreen(callId).setPriority(NotificationCompat.PRIORITY_MAX).build().ringing())
+        manager.notify(
+            ID_INCOMING,
+            incoming(
+                CHANNEL_CALLS,
+                from,
+                callId,
+            ).withFullScreen(callId).setPriority(NotificationCompat.PRIORITY_MAX).build().ringing(),
+        )
     }
 
     /**
@@ -178,7 +215,8 @@ internal class CallNotifications(private val context: Context) {
                     caller(from),
                     hangUp(callId),
                     callScreen(callId, REQUEST_ANSWER, answer = true),
-                ).also { style -> // not apply {}: Style has a method of its own called apply
+                ).also { style ->
+                    // not apply {}: Style has a method of its own called apply
                     style.setIsVideo(look.video)
                 },
             )
@@ -187,7 +225,15 @@ internal class CallNotifications(private val context: Context) {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-        if (look.view) builder.addAction(NotificationCompat.Action.Builder(null, context.getString(R.string.view_call), show).build())
+        if (look.view) {
+            builder.addAction(
+                NotificationCompat.Action.Builder(
+                    null,
+                    context.getString(R.string.view_call),
+                    show,
+                ).build(),
+            )
+        }
         return builder
     }
 
@@ -202,13 +248,15 @@ internal class CallNotifications(private val context: Context) {
      */
     private fun callScreen(callId: Long, request: Int, answer: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
-            context, request,
+            context,
+            request,
             CallActivity.intent(context, callId, answer),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
     private fun hangUp(callId: Long): PendingIntent = PendingIntent.getBroadcast(
-        context, REQUEST_HANG_UP,
+        context,
+        REQUEST_HANG_UP,
         Intent(context, HangUpReceiver::class.java)
             .setData(Uri.parse("doorbellus://call/$callId/hangup"))
             .putExtra(HangUpReceiver.EXTRA_CALL_ID, callId),
@@ -216,7 +264,8 @@ internal class CallNotifications(private val context: Context) {
     )
 
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        context, REQUEST_OPEN,
+        context,
+        REQUEST_OPEN,
         Intent(context, MainActivity::class.java),
         PendingIntent.FLAG_IMMUTABLE,
     )

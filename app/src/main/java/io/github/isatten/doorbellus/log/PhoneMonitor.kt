@@ -29,6 +29,7 @@ import java.net.Inet4Address
 class PhoneMonitor(private val context: Context, private val onNetworkChange: () -> Unit) {
     @Volatile var network: NetworkSnapshot? = null
         private set
+
     @Volatile var screenOn: Boolean = true
         private set
 
@@ -82,7 +83,12 @@ class PhoneMonitor(private val context: Context, private val onNetworkChange: ()
     fun start() {
         cm.registerDefaultNetworkCallback(defaultCallback)
         wifiCallback?.let {
-            cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), it)
+            cm.registerNetworkCallback(
+                NetworkRequest.Builder().addTransportType(
+                    NetworkCapabilities.TRANSPORT_WIFI,
+                ).build(),
+                it,
+            )
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -92,7 +98,12 @@ class PhoneMonitor(private val context: Context, private val onNetworkChange: ()
             addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
             addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         logDevice("start")
     }
 
@@ -114,7 +125,10 @@ class PhoneMonitor(private val context: Context, private val onNetworkChange: ()
         val snapshot = if (caps == null) {
             NetworkSnapshot("none")
         } else {
-            val w = wifi.takeIf { caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+            val w = wifi.takeIf {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            }
             NetworkSnapshot(
                 transports = transportNames(caps),
                 vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
@@ -132,8 +146,14 @@ class PhoneMonitor(private val context: Context, private val onNetworkChange: ()
         val before = logged
         if (snapshot.differsNotably(before)) {
             logged = snapshot
-            Log.i(TAG, "Network: ${snapshot.describe()}" + (before?.let { " (was ${it.describe()})" } ?: ""))
-            if (before != null && (before.transports != snapshot.transports || before.addresses != snapshot.addresses)) {
+            Log.i(
+                TAG,
+                "Network: ${snapshot.describe()}" +
+                    (before?.let { " (was ${it.describe()})" } ?: ""),
+            )
+            if (before != null &&
+                (before.transports != snapshot.transports || before.addresses != snapshot.addresses)
+            ) {
                 onNetworkChange()
             }
         }

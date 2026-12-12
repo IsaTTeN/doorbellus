@@ -39,12 +39,19 @@ internal fun BackupSettings(working: Boolean, onBackup: () -> Unit, onRestore: (
 
 /** Asks for the new backup's password, twice; [onConfirm] gets it once both match and are long enough. */
 @Composable
-internal fun BackupPasswordDialog(working: Boolean, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun BackupPasswordDialog(
+    working: Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var tried by remember { mutableStateOf(false) }
     val problem = when {
-        password.length < BACKUP_PASSWORD_MIN -> stringResource(R.string.backup_password_short, BACKUP_PASSWORD_MIN)
+        password.length < BACKUP_PASSWORD_MIN -> stringResource(
+            R.string.backup_password_short,
+            BACKUP_PASSWORD_MIN,
+        )
         password != again -> stringResource(R.string.backup_password_mismatch)
         else -> null
     }
@@ -54,8 +61,12 @@ internal fun BackupPasswordDialog(working: Boolean, onConfirm: (String) -> Unit,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.backup_password_help))
-                Field(stringResource(R.string.backup_password), password, password = true) { password = it }
-                Field(stringResource(R.string.backup_password_again), again, password = true) { again = it }
+                Field(stringResource(R.string.backup_password), password, password = true) {
+                    password = it
+                }
+                Field(stringResource(R.string.backup_password_again), again, password = true) {
+                    again = it
+                }
                 if (tried && problem != null) Text(problem, color = MaterialTheme.colorScheme.error)
                 if (working) Text(stringResource(R.string.backup_working))
             }
@@ -66,13 +77,22 @@ internal fun BackupPasswordDialog(working: Boolean, onConfirm: (String) -> Unit,
                 if (problem == null) onConfirm(password)
             }) { Text(stringResource(R.string.backup_save)) }
         },
-        dismissButton = { TextButton(enabled = !working, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            TextButton(enabled = !working, onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
     )
 }
 
 /** Asks for a chosen backup's password, warning that it replaces every setting; [error] after a failed try. */
 @Composable
-internal fun RestorePasswordDialog(working: Boolean, error: String?, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun RestorePasswordDialog(
+    working: Boolean,
+    error: String?,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
@@ -80,16 +100,24 @@ internal fun RestorePasswordDialog(working: Boolean, error: String?, onConfirm: 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.restore_warning))
-                Field(stringResource(R.string.backup_password), password, password = true) { password = it }
+                Field(stringResource(R.string.backup_password), password, password = true) {
+                    password = it
+                }
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
                 if (working) Text(stringResource(R.string.restore_working))
             }
         },
         confirmButton = {
-            TextButton(enabled = !working && password.isNotEmpty(), onClick = { onConfirm(password) }) {
+            TextButton(enabled = !working && password.isNotEmpty(), onClick = {
+                onConfirm(password)
+            }) {
                 Text(stringResource(R.string.restore))
             }
         },
-        dismissButton = { TextButton(enabled = !working, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            TextButton(enabled = !working, onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
     )
 }

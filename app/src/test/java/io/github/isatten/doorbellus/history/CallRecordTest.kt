@@ -13,11 +13,21 @@ class CallRecordTest {
     private val doorbells = listOf(front)
 
     private fun run(vararg steps: Pair<CallState, Long>): CallRecord? =
-        steps.fold<Pair<CallState, Long>, CallRecord?>(null) { r, (s, t) -> followCall(r, s, t, doorbells) ?: r }
+        steps.fold<Pair<CallState, Long>, CallRecord?>(null) { r, (s, t) ->
+            followCall(r, s, t, doorbells)
+                ?: r
+        }
 
     @Test fun `a call answered here`() = assertEquals(
-        CallRecord(7, startedAt = 100, doorbellId = "f", doorbellName = "Front door",
-            result = CallResult.ANSWERED, answeredAt = 900, endedAt = 5_000),
+        CallRecord(
+            7,
+            startedAt = 100,
+            doorbellId = "f",
+            doorbellName = "Front door",
+            result = CallResult.ANSWERED,
+            answeredAt = 900,
+            endedAt = 5_000,
+        ),
         run(
             CallState.Incoming("Door", 7, "9010") to 100,
             CallState.Active("Door", 7, "9010") to 900,
@@ -25,12 +35,29 @@ class CallRecordTest {
         ),
     )
 
-    @Test fun `a call nobody answered is missed`() =
-        assertEquals(CallResult.MISSED, run(CallState.Incoming("Door", 7, "9010") to 1, CallState.Ended(EndReason.MISSED, 7) to 9)?.result)
+    @Test fun `a call nobody answered is missed`() = assertEquals(
+        CallResult.MISSED,
+        run(
+            CallState.Incoming("Door", 7, "9010") to 1,
+            CallState.Ended(EndReason.MISSED, 7) to 9,
+        )?.result,
+    )
 
     @Test fun `declined and answered elsewhere are told apart`() {
-        assertEquals(CallResult.DECLINED, run(CallState.Incoming("D", 7, "9010") to 1, CallState.Ended(EndReason.DECLINED, 7) to 2)?.result)
-        assertEquals(CallResult.ANSWERED_ELSEWHERE, run(CallState.Incoming("D", 7, "9010") to 1, CallState.Ended(EndReason.ANSWERED_ELSEWHERE, 7) to 2)?.result)
+        assertEquals(
+            CallResult.DECLINED,
+            run(
+                CallState.Incoming("D", 7, "9010") to 1,
+                CallState.Ended(EndReason.DECLINED, 7) to 2,
+            )?.result,
+        )
+        assertEquals(
+            CallResult.ANSWERED_ELSEWHERE,
+            run(
+                CallState.Incoming("D", 7, "9010") to 1,
+                CallState.Ended(EndReason.ANSWERED_ELSEWHERE, 7) to 2,
+            )?.result,
+        )
     }
 
     @Test fun `an unknown caller keeps the PBX's name and no doorbell`() {
@@ -41,8 +68,14 @@ class CallRecordTest {
 
     @Test fun `repeated states change nothing`() {
         val ringing = run(CallState.Incoming("D", 7, "9010") to 1)
-        assertEquals(ringing, followCall(ringing, CallState.Incoming("D", 7, "9010"), 50, doorbells))
-        val ended = run(CallState.Incoming("D", 7, "9010") to 1, CallState.Ended(EndReason.MISSED, 7) to 9)
+        assertEquals(
+            ringing,
+            followCall(ringing, CallState.Incoming("D", 7, "9010"), 50, doorbells),
+        )
+        val ended = run(
+            CallState.Incoming("D", 7, "9010") to 1,
+            CallState.Ended(EndReason.MISSED, 7) to 9,
+        )
         assertEquals(ended, followCall(ended, CallState.Ended(EndReason.MISSED, 7), 99, doorbells))
     }
 
@@ -68,7 +101,10 @@ class CallRecordTest {
         val recent = CallRecord(2, startedAt = now - 29 * day)
         val today = CallRecord(3, startedAt = now - 1)
         assertEquals(listOf(today, recent), kept(listOf(old, today, recent), now, 30))
-        assertEquals(listOf(today, recent, old), kept(listOf(old, today, recent), now, KEEP_FOREVER))
+        assertEquals(
+            listOf(today, recent, old),
+            kept(listOf(old, today, recent), now, KEEP_FOREVER),
+        )
     }
 
     @Test fun `a kept call stays however old (#83)`() {
@@ -88,38 +124,97 @@ class CallRecordTest {
     private fun rec(id: Long, startedAt: Long, bytes: Long? = 100, recording: String? = "$id.m4a") =
         CallRecord(id, startedAt, recording = recording, recordingBytes = bytes)
 
-    @Test fun `no limits drop no recording`() =
-        assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 0), rec(2, day)), now = 100 * day, days = KEEP_FOREVER, maxBytes = 0))
+    @Test fun `no limits drop no recording`() = assertEquals(
+        emptySet<Long>(),
+        recordingsToDrop(
+            listOf(rec(1, 0), rec(2, day)),
+            now = 100 * day,
+            days = KEEP_FOREVER,
+            maxBytes = 0,
+        ),
+    )
 
-    @Test fun `recordings older than the kept days go`() =
-        assertEquals(setOf(1L), recordingsToDrop(listOf(rec(1, 0), rec(2, 90 * day)), now = 100 * day, days = 30, maxBytes = 0))
+    @Test fun `recordings older than the kept days go`() = assertEquals(
+        setOf(1L),
+        recordingsToDrop(
+            listOf(rec(1, 0), rec(2, 90 * day)),
+            now = 100 * day,
+            days = 30,
+            maxBytes = 0,
+        ),
+    )
 
     @Test fun `over the space limit the oldest go first`() {
         val records = listOf(rec(1, 1), rec(2, 2), rec(3, 3), rec(4, 4))
-        assertEquals(setOf(1L, 2L), recordingsToDrop(records, now = 5, days = KEEP_FOREVER, maxBytes = 250))
+        assertEquals(
+            setOf(1L, 2L),
+            recordingsToDrop(records, now = 5, days = KEEP_FOREVER, maxBytes = 250),
+        )
     }
 
-    @Test fun `the newest recording stays even alone over the limit`() =
-        assertEquals(setOf(1L), recordingsToDrop(listOf(rec(1, 1, 50), rec(2, 2, 900)), now = 3, days = KEEP_FOREVER, maxBytes = 100))
+    @Test fun `the newest recording stays even alone over the limit`() = assertEquals(
+        setOf(1L),
+        recordingsToDrop(
+            listOf(rec(1, 1, 50), rec(2, 2, 900)),
+            now = 3,
+            days = KEEP_FOREVER,
+            maxBytes = 100,
+        ),
+    )
 
-    @Test fun `a kept call's recording never goes, however old`() =
-        assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 0).copy(pinned = true), rec(2, 90 * day)), now = 100 * day, days = 30, maxBytes = 0))
+    @Test fun `a kept call's recording never goes, however old`() = assertEquals(
+        emptySet<Long>(),
+        recordingsToDrop(
+            listOf(
+                rec(1, 0).copy(pinned = true),
+                rec(
+                    2,
+                    90 * day,
+                ),
+            ),
+            now = 100 * day,
+            days = 30,
+            maxBytes = 0,
+        ),
+    )
 
     /** Else a few kept videos could fill the space and push every other recording out. */
     @Test fun `kept recordings don't count towards the space limit`() {
         val records = listOf(rec(1, 1, 900).copy(pinned = true), rec(2, 2), rec(3, 3))
-        assertEquals(emptySet<Long>(), recordingsToDrop(records, now = 4, days = KEEP_FOREVER, maxBytes = 250))
-        assertEquals(setOf(2L), recordingsToDrop(records + rec(4, 4), now = 5, days = KEEP_FOREVER, maxBytes = 250))
+        assertEquals(
+            emptySet<Long>(),
+            recordingsToDrop(records, now = 4, days = KEEP_FOREVER, maxBytes = 250),
+        )
+        assertEquals(
+            setOf(2L),
+            recordingsToDrop(records + rec(4, 4), now = 5, days = KEEP_FOREVER, maxBytes = 250),
+        )
     }
 
-    @Test fun `calls without a recording are not counted`() =
-        assertEquals(emptySet<Long>(), recordingsToDrop(listOf(rec(1, 1, null, null), rec(2, 2)), now = 3, days = 1, maxBytes = 100))
+    @Test fun `calls without a recording are not counted`() = assertEquals(
+        emptySet<Long>(),
+        recordingsToDrop(
+            listOf(rec(1, 1, null, null), rec(2, 2)),
+            now = 3,
+            days = 1,
+            maxBytes = 100,
+        ),
+    )
 
     @Test fun `a recording's file name has its time and doorbell`() {
         val utc = java.time.ZoneOffset.UTC
         // 2027-01-15 18:42:07 UTC
-        assertEquals("2027-01-15_18-42-07_Street-gate.mp4", recordingFileName(1_800_038_527_000, "Street gate", "mp4", utc))
-        assertEquals("2027-01-15_18-42-07_Puerta-ñ-2.m4a", recordingFileName(1_800_038_527_000, " Puerta / ñ: 2 ", "m4a", utc))
-        assertEquals("2027-01-15_18-42-07.m4a", recordingFileName(1_800_038_527_000, "  ", "m4a", utc))
+        assertEquals(
+            "2027-01-15_18-42-07_Street-gate.mp4",
+            recordingFileName(1_800_038_527_000, "Street gate", "mp4", utc),
+        )
+        assertEquals(
+            "2027-01-15_18-42-07_Puerta-ñ-2.m4a",
+            recordingFileName(1_800_038_527_000, " Puerta / ñ: 2 ", "m4a", utc),
+        )
+        assertEquals(
+            "2027-01-15_18-42-07.m4a",
+            recordingFileName(1_800_038_527_000, "  ", "m4a", utc),
+        )
     }
 }

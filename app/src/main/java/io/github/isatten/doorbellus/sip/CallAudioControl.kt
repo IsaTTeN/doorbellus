@@ -87,7 +87,9 @@ class CallAudioControl(private val gain: MicrophoneGain, private val platform: P
     /** Loudspeaker button on a call through Telecom: asked for, shown once Telecom confirms it. */
     fun requestSpeaker(callId: Long, on: Boolean) {
         if (_state.value.callId != callId) return
-        _state.update { it.copy(speakerRequest = SpeakerRequest(on, (it.speakerRequest?.seq ?: 0) + 1)) }
+        _state.update {
+            it.copy(speakerRequest = SpeakerRequest(on, (it.speakerRequest?.seq ?: 0) + 1))
+        }
     }
 
     /** The output confirmed by the system, and where the audio would go with the loudspeaker off. */

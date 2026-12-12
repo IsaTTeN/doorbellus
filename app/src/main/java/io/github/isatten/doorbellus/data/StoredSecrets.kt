@@ -39,7 +39,10 @@ object NoSecretCipher : SecretCipher {
 class AesGcmSecretCipher(private val key: () -> SecretKey) : SecretCipher {
     override fun encrypt(clear: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        return SEALED_PREFIX + Base64.getEncoder().encodeToString(cipher.iv + cipher.doFinal(clear.toByteArray(Charsets.UTF_8)))
+        return SEALED_PREFIX +
+            Base64.getEncoder().encodeToString(
+                cipher.iv + cipher.doFinal(clear.toByteArray(Charsets.UTF_8)),
+            )
     }
 
     override fun decrypt(sealed: String): String? = runCatching {
@@ -94,7 +97,10 @@ fun keystoreSecretKey(): SecretKey {
     (keystore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
     return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
         init(
-            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -113,7 +119,10 @@ private val SECRET_DOORBELL_FIELDS = setOf("password", "indoor_password", "dtmf_
 /** True for the stored settings kept encrypted: passwords, door codes and the token. */
 internal fun isSecretKey(name: String): Boolean =
     name == Keys.sipPassword.name || name == Keys.haToken.name ||
-        (name.startsWith(Keys.DOORBELL_PREFIX) && name.substringAfterLast('.') in SECRET_DOORBELL_FIELDS)
+        (
+            name.startsWith(Keys.DOORBELL_PREFIX) &&
+                name.substringAfterLast('.') in SECRET_DOORBELL_FIELDS
+            )
 
 /** These settings with their secrets in clear. One that can't be decrypted reads as empty. */
 internal fun Preferences.revealed(cipher: SecretCipher): Preferences {
@@ -134,11 +143,17 @@ internal fun MutablePreferences.seal(cipher: SecretCipher) {
         .forEach { (key, value) ->
             runCatching { cipher.encrypt(value) }
                 .onSuccess { this[key] = it }
-                .onFailure { Log.e("DoorBellus", "A secret could not be encrypted: stored in clear", it) }
+                .onFailure {
+                    Log.e("DoorBellus", "A secret could not be encrypted: stored in clear", it)
+                }
         }
 }
 
 private fun Preferences.secretEntries(): List<Pair<Preferences.Key<String>, String>> =
     asMap().mapNotNull { (key, value) ->
-        if (value is String && isSecretKey(key.name)) Pair(stringPreferencesKey(key.name), value) else null
+        if (value is String && isSecretKey(key.name)) {
+            Pair(stringPreferencesKey(key.name), value)
+        } else {
+            null
+        }
     }

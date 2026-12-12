@@ -3,32 +3,32 @@ package io.github.isatten.doorbellus
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
-import io.github.isatten.doorbellus.background.AppInFront
 import android.os.Build
 import android.util.Log
+import io.github.isatten.doorbellus.background.AppInFront
 import io.github.isatten.doorbellus.data.DoorbellConfig
-import io.github.isatten.doorbellus.data.chosenLanguage
 import io.github.isatten.doorbellus.data.DoorbellSettings
 import io.github.isatten.doorbellus.data.SettingsSaver
+import io.github.isatten.doorbellus.data.chosenLanguage
 import io.github.isatten.doorbellus.data.storable
 import io.github.isatten.doorbellus.history.CallHistory
 import io.github.isatten.doorbellus.history.CallVideoRecorder
 import io.github.isatten.doorbellus.history.deleteFromFolder
-import io.github.isatten.doorbellus.video.FrameTee
-import java.io.File
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
+import io.github.isatten.doorbellus.video.FrameTee
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * Owns the app-wide pieces: settings and the SIP engine, which (re)registers
@@ -40,16 +40,19 @@ import kotlinx.coroutines.launch
 class DoorBellusApp : Application() {
     lateinit var settings: DoorbellSettings
         private set
+
     /** Stores Settings as it is edited; on the main thread, outliving the screen (#37). */
     lateinit var settingsSaver: SettingsSaver
         private set
     lateinit var engine: SipEngine
         private set
+
     /** Shows the SIP video and feeds the video recording (#49). */
     lateinit var videoTee: FrameTee
         private set
     lateinit var videoRecorder: CallVideoRecorder
         private set
+
     /** The call history (#25), written by the background service. */
     lateinit var history: CallHistory
         private set
@@ -62,9 +65,17 @@ class DoorBellusApp : Application() {
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         // Passwords stored in clear by versions before 0.10 get encrypted now.
-        scope.launch { runCatching { settings.sealStored() }.onFailure { Log.e("DoorBellus", "Could not encrypt the stored passwords", it) } }
-        settingsSaver = SettingsSaver(MainScope()) { edited -> settings.update { stored -> storable(edited, stored) } }
-        history = CallHistory(File(filesDir, "history"), scope) { deleteFromFolder(contentResolver, it) }
+        scope.launch {
+            runCatching {
+                settings.sealStored()
+            }.onFailure { Log.e("DoorBellus", "Could not encrypt the stored passwords", it) }
+        }
+        settingsSaver = SettingsSaver(MainScope()) { edited ->
+            settings.update { stored -> storable(edited, stored) }
+        }
+        history = CallHistory(File(filesDir, "history"), scope) {
+            deleteFromFolder(contentResolver, it)
+        }
         // Recordings (#49): the engine writes each answered call's WAV here while it lasts;
         // the service turns it into an M4A in the history. A WAV left here is from a call the
         // app never saw end (killed): useless, gone at start.
@@ -81,15 +92,26 @@ class DoorBellusApp : Application() {
         // Old calls and recordings go at start and whenever their limits change; the service
         // prunes after calls.
         scope.launch {
-            settings.config.map { it.historyDays }.distinctUntilChanged().collect { history.prune(System.currentTimeMillis(), it) }
+            settings.config
+                .map { it.historyDays }
+                .distinctUntilChanged()
+                .collect { history.prune(System.currentTimeMillis(), it) }
         }
         scope.launch {
-            settings.config.map { it.recordingDays to it.recordingMaxBytes }.distinctUntilChanged().collect { (days, bytes) ->
-                history.pruneRecordings(System.currentTimeMillis(), days, bytes)
-            }
+            settings.config
+                .map { it.recordingDays to it.recordingMaxBytes }
+                .distinctUntilChanged()
+                .collect { (days, bytes) ->
+                    history.pruneRecordings(System.currentTimeMillis(), days, bytes)
+                }
         }
         remoteLogs = RemoteLogs(this)
-        scope.launch { settings.config.map { it.remoteLogsConfig() }.distinctUntilChanged().collect(remoteLogs::apply) }
+        scope.launch {
+            settings.config
+                .map { it.remoteLogsConfig() }
+                .distinctUntilChanged()
+                .collect(remoteLogs::apply)
+        }
         engine = PjsipEngine(this)
         // PJSIP always draws the SIP video into the tee, which shows it on the call screen
         // and records it while the call is recorded, also with the call screen away.
@@ -126,7 +148,9 @@ internal fun DoorbellConfig.remoteLogsConfig() = RemoteLogsConfig(
     server = logServer,
     secrets = (
         listOf(sipPassword, haToken) +
-            doorbells.flatMap { listOf(it.password, it.indoorPassword, it.dtmfCode, it.dtmfCode.replace(",", "")) }
+            doorbells.flatMap {
+                listOf(it.password, it.indoorPassword, it.dtmfCode, it.dtmfCode.replace(",", ""))
+            }
         )
         .filter { it.isNotBlank() },
 )

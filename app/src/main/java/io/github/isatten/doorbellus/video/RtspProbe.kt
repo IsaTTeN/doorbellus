@@ -21,21 +21,28 @@ import java.net.URI
  * optional and percent-encoded) describes the stream; false on any failure. Logs why it
  * failed, never the address: it holds the password.
  */
-suspend fun probeRtsp(url: String, timeoutMs: Int = PROBE_TIMEOUT_MS): Boolean = withContext(Dispatchers.IO) {
-    val why = try {
-        describe(url, timeoutMs)
-    } catch (e: Exception) {
-        e.javaClass.simpleName
+suspend fun probeRtsp(url: String, timeoutMs: Int = PROBE_TIMEOUT_MS): Boolean =
+    withContext(Dispatchers.IO) {
+        val why = try {
+            describe(url, timeoutMs)
+        } catch (e: Exception) {
+            e.javaClass.simpleName
+        }
+        if (why != null) Log.d(TAG, "Camera check failed: $why")
+        why == null
     }
-    if (why != null) Log.d(TAG, "Camera check failed: $why")
-    why == null
-}
 
 /** Null when the camera describes the stream; otherwise why not. */
 private fun describe(url: String, timeoutMs: Int): String? {
     val uri = URI(url)
-    if (!uri.scheme.equals("rtsp", ignoreCase = true) || uri.host == null) return "not an rtsp address"
-    val (user, password) = uri.userInfo?.split(':', limit = 2)?.let { it[0] to it.getOrElse(1) { "" } } ?: ("" to "")
+    if (!uri.scheme.equals("rtsp", ignoreCase = true) || uri.host == null) {
+        return "not an rtsp address"
+    }
+    val (user, password) = uri.userInfo?.split(':', limit = 2)?.let {
+        it[0] to
+            it.getOrElse(1) { "" }
+    }
+        ?: ("" to "")
     // The address as requested: without the credentials, which go in Authorization.
     val target = buildString {
         append("rtsp://").append(uri.rawAuthority.substringAfterLast('@'))
@@ -50,7 +57,8 @@ private fun describe(url: String, timeoutMs: Int): String? {
         if (user.isEmpty()) return "status 401, no user"
         // Cameras may offer several schemes (Reolink: Basic and Digest): Digest first.
         val challenges = response.headers("www-authenticate")
-        val challenge = challenges.firstOrNull { it.trim().startsWith("digest", ignoreCase = true) } ?: challenges.firstOrNull()
+        val challenge = challenges.firstOrNull { it.trim().startsWith("digest", ignoreCase = true) }
+            ?: challenges.firstOrNull()
             ?: return "status 401 without a challenge"
         val header = authorization(challenge, user, password, target, method = "DESCRIBE")
             ?: return "unsupported authentication"
@@ -61,7 +69,9 @@ private fun describe(url: String, timeoutMs: Int): String? {
             first.waitAtMost(RETRY_TIMEOUT_MS)
             first.send(describeRequest(target, 2, header))
         }.getOrNull()
-            ?: RtspConnection(address, timeoutMs).use { it.send(describeRequest(target, 1, header)) }
+            ?: RtspConnection(address, timeoutMs).use {
+                it.send(describeRequest(target, 1, header))
+            }
             ?: return "no answer after authenticating"
         if (answer.status == 200) return null
         // What the camera asked and answered, by shape only: no realm, nonce nor password.
@@ -110,14 +120,15 @@ private class RtspConnection(address: InetSocketAddress, timeoutMs: Int) : AutoC
     override fun close() = socket.close()
 }
 
-internal fun describeRequest(target: String, cseq: Int, authorization: String?): String = buildString {
-    append("DESCRIBE $target RTSP/1.0\r\n")
-    append("CSeq: $cseq\r\n")
-    append("Accept: application/sdp\r\n")
-    append("User-Agent: DoorBellus\r\n")
-    authorization?.let { append("Authorization: $it\r\n") }
-    append("\r\n")
-}
+internal fun describeRequest(target: String, cseq: Int, authorization: String?): String =
+    buildString {
+        append("DESCRIBE $target RTSP/1.0\r\n")
+        append("CSeq: $cseq\r\n")
+        append("Accept: application/sdp\r\n")
+        append("User-Agent: DoorBellus\r\n")
+        authorization?.let { append("Authorization: $it\r\n") }
+        append("\r\n")
+    }
 
 /** An answer's status and headers, names in lower case; a header may come more than once. */
 internal class RtspResponse(val status: Int, private val all: List<Pair<String, String>>) {
@@ -128,9 +139,12 @@ internal class RtspResponse(val status: Int, private val all: List<Pair<String, 
 
 /** The status and headers (names in lower case) of the next RTSP answer; null if it isn't one. */
 internal fun readResponse(input: InputStream): RtspResponse? {
-    val lines = generateSequence { readLine(input) }.takeWhile { it.isNotEmpty() }.take(MAX_HEADERS).toList()
-    val status = lines.firstOrNull()?.split(' ')?.takeIf { it.size >= 2 && it[0].startsWith("RTSP/") }
-        ?.get(1)?.toIntOrNull() ?: return null
+    val lines = generateSequence {
+        readLine(input)
+    }.takeWhile { it.isNotEmpty() }.take(MAX_HEADERS).toList()
+    val status =
+        lines.firstOrNull()?.split(' ')?.takeIf { it.size >= 2 && it[0].startsWith("RTSP/") }
+            ?.get(1)?.toIntOrNull() ?: return null
     val headers = lines.drop(1).filter { ':' in it }
         .map { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
     return RtspResponse(status, headers)

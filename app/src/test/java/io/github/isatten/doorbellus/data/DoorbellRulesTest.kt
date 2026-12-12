@@ -47,8 +47,10 @@ class DoorbellRulesTest {
         assertNull(nameProblem(front, listOf(front, gate)))
     }
 
-    @Test fun `two doorbells cannot share a name, case ignored`() =
-        assertEquals(NameProblem.TAKEN, nameProblem(gate.copy(name = "front DOOR "), listOf(front, gate)))
+    @Test fun `two doorbells cannot share a name, case ignored`() = assertEquals(
+        NameProblem.TAKEN,
+        nameProblem(gate.copy(name = "front DOOR "), listOf(front, gate)),
+    )
 
     @Test fun `a new doorbell gets the first free name`() {
         assertEquals("Doorbell", uniqueDoorbellName("Doorbell", listOf(front)))

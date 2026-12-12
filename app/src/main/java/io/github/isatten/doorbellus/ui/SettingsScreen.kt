@@ -14,11 +14,10 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -26,6 +25,7 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,10 +54,10 @@ import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
 import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import io.github.isatten.doorbellus.history.RECORDING_DAYS_CHOICES
+import io.github.isatten.doorbellus.history.RECORDING_SPACE_CHOICES_MB
 import io.github.isatten.doorbellus.history.RecordingPlace
 import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.recordingPlace
-import io.github.isatten.doorbellus.history.RECORDING_SPACE_CHOICES_MB
 
 /**
  * Settings, stored as they are edited (#37): [onChange] gets the whole config after every
@@ -102,49 +102,88 @@ fun SettingsScreen(
         }
 
         Section(stringResource(R.string.section_sip))
-        SwitchRow(stringResource(R.string.sip_enabled), c.sipEnabled, stringResource(R.string.sip_enabled_help)) {
+        SwitchRow(
+            stringResource(R.string.sip_enabled),
+            c.sipEnabled,
+            stringResource(R.string.sip_enabled_help),
+        ) {
             onChange(c.copy(sipEnabled = it), true)
         }
         Field(
-            stringResource(R.string.sip_server), c.sipServer, KeyboardType.Uri,
+            stringResource(R.string.sip_server),
+            c.sipServer,
+            KeyboardType.Uri,
             error = if (c.isSipServerInvalid) stringResource(R.string.sip_server_invalid) else null,
         ) { onChange(c.copy(sipServer = it), false) }
         Help(stringResource(R.string.sip_server_help))
-        Field(stringResource(R.string.sip_user), c.sipUser) { onChange(c.copy(sipUser = it), false) }
-        Field(stringResource(R.string.password), c.sipPassword, password = true) { onChange(c.copy(sipPassword = it), false) }
+        Field(stringResource(R.string.sip_user), c.sipUser) {
+            onChange(c.copy(sipUser = it), false)
+        }
+        Field(stringResource(R.string.password), c.sipPassword, password = true) {
+            onChange(c.copy(sipPassword = it), false)
+        }
 
         // Home Assistant (door sensors): one server for every doorbell, each picks its sensor.
         Section(stringResource(R.string.section_home_assistant))
         Help(stringResource(R.string.home_assistant_help))
         Field(
-            stringResource(R.string.ha_server), c.haServer, KeyboardType.Uri,
+            stringResource(R.string.ha_server),
+            c.haServer,
+            KeyboardType.Uri,
             error = if (c.isHaServerInvalid) stringResource(R.string.ha_server_invalid) else null,
         ) { onChange(c.copy(haServer = it), false) }
-        Field(stringResource(R.string.ha_token), c.haToken, password = true) { onChange(c.copy(haToken = it), false) }
+        Field(stringResource(R.string.ha_token), c.haToken, password = true) {
+            onChange(c.copy(haToken = it), false)
+        }
         if (c.isHaTokenInClear) Help(stringResource(R.string.ha_token_in_clear))
         // How long the call history keeps calls (#25), and recording them (#49).
         Section(stringResource(R.string.section_history))
         Text(stringResource(R.string.history_days))
-        Chips(HISTORY_DAYS_CHOICES, c.historyDays, { onChange(c.copy(historyDays = it), true) }) { days ->
-            if (days == KEEP_FOREVER) stringResource(R.string.history_forever)
-            else pluralStringResource(R.plurals.history_n_days, days, days)
+        Chips(HISTORY_DAYS_CHOICES, c.historyDays, {
+            onChange(c.copy(historyDays = it), true)
+        }) { days ->
+            if (days == KEEP_FOREVER) {
+                stringResource(R.string.history_forever)
+            } else {
+                pluralStringResource(R.plurals.history_n_days, days, days)
+            }
         }
         RecordingSettings(c, recordingsBytes, folderName, onPickFolder, onChange)
 
         Section(stringResource(R.string.section_interface))
-        SwitchRow(stringResource(R.string.view_button), c.viewButton, stringResource(R.string.view_button_help)) {
+        SwitchRow(
+            stringResource(R.string.view_button),
+            c.viewButton,
+            stringResource(R.string.view_button_help),
+        ) {
             onChange(c.copy(viewButton = it), true)
         }
-        SwitchRow(stringResource(R.string.video_call_icon), c.videoCallIcon, stringResource(R.string.video_call_icon_help)) {
+        SwitchRow(
+            stringResource(R.string.video_call_icon),
+            c.videoCallIcon,
+            stringResource(R.string.video_call_icon_help),
+        ) {
             onChange(c.copy(videoCallIcon = it), true)
         }
-        SwitchRow(stringResource(R.string.sip_led), c.sipLed, stringResource(R.string.sip_led_help)) {
+        SwitchRow(
+            stringResource(R.string.sip_led),
+            c.sipLed,
+            stringResource(R.string.sip_led_help),
+        ) {
             onChange(c.copy(sipLed = it), true)
         }
-        SwitchRow(stringResource(R.string.camera_led), c.cameraLed, stringResource(R.string.camera_led_help)) {
+        SwitchRow(
+            stringResource(R.string.camera_led),
+            c.cameraLed,
+            stringResource(R.string.camera_led_help),
+        ) {
             onChange(c.copy(cameraLed = it), true)
         }
-        SwitchRow(stringResource(R.string.video_info), c.videoInfo, stringResource(R.string.video_info_help)) {
+        SwitchRow(
+            stringResource(R.string.video_info),
+            c.videoInfo,
+            stringResource(R.string.video_info_help),
+        ) {
             onChange(c.copy(videoInfo = it), true)
         }
         LanguageChoice()
@@ -152,13 +191,23 @@ fun SettingsScreen(
         BackupSettings(backupWorking, onBackup, onRestore)
 
         Section(stringResource(R.string.section_logs))
-        SwitchRow(stringResource(R.string.remote_logs), c.remoteLogs, stringResource(R.string.remote_logs_help)) {
+        SwitchRow(
+            stringResource(R.string.remote_logs),
+            c.remoteLogs,
+            stringResource(R.string.remote_logs_help),
+        ) {
             onChange(c.copy(remoteLogs = it), true)
         }
         if (c.remoteLogs) {
             Field(
-                stringResource(R.string.log_server), c.logServer, KeyboardType.Uri,
-                error = if (c.isLogServerInvalid) stringResource(R.string.log_server_invalid) else null,
+                stringResource(R.string.log_server),
+                c.logServer,
+                KeyboardType.Uri,
+                error = if (c.isLogServerInvalid) {
+                    stringResource(R.string.log_server_invalid)
+                } else {
+                    null
+                },
             ) { onChange(c.copy(logServer = it), false) }
         }
 
@@ -177,9 +226,13 @@ private fun About() {
     Help(stringResource(R.string.about_license))
     // The links together, without the settings' gap between them.
     Column(Modifier.offset(x = (-12).dp)) {
-        TextButton(onClick = { uri.openUri(SOURCE_URL) }) { Text(stringResource(R.string.about_source)) }
+        TextButton(onClick = {
+            uri.openUri(SOURCE_URL)
+        }) { Text(stringResource(R.string.about_source)) }
         // Google Play asks for the privacy policy inside the app too, not only on the listing.
-        TextButton(onClick = { uri.openUri(PRIVACY_URL) }) { Text(stringResource(R.string.about_privacy)) }
+        TextButton(onClick = {
+            uri.openUri(PRIVACY_URL)
+        }) { Text(stringResource(R.string.about_privacy)) }
         TextButton(onClick = { uri.openUri("mailto:$CONTACT_EMAIL") }) {
             Text(stringResource(R.string.about_contact, CONTACT_EMAIL))
         }
@@ -194,12 +247,23 @@ private const val CONTACT_EMAIL = "info@wadomo.com"
 @Composable
 private fun DoorbellRow(doorbell: Doorbell, onClick: () -> Unit) {
     OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
-                Text(doorbell.name.ifBlank { stringResource(R.string.default_doorbell_name) }, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    doorbell.name.ifBlank {
+                        stringResource(R.string.default_doorbell_name)
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 Help(
-                    if (doorbell.sipCaller.isBlank()) stringResource(R.string.doorbell_caller_any)
-                    else stringResource(R.string.doorbell_caller_summary, doorbell.sipCaller),
+                    if (doorbell.sipCaller.isBlank()) {
+                        stringResource(R.string.doorbell_caller_any)
+                    } else {
+                        stringResource(R.string.doorbell_caller_summary, doorbell.sipCaller)
+                    },
                 )
             }
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
@@ -212,7 +276,10 @@ private fun DoorbellRow(doorbell: Doorbell, onClick: () -> Unit) {
 internal fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = (-12).dp)) {
         IconButton(onClick = onBack) {
-            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+            Icon(
+                painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.back),
+            )
         }
         Text(title, style = MaterialTheme.typography.titleLarge)
     }
@@ -280,12 +347,20 @@ private fun SecretField(
     OutlinedSecureTextField(
         state = state,
         label = { Text(label) },
-        textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        textObfuscationMode = if (revealed) {
+            TextObfuscationMode.Visible
+        } else {
+            TextObfuscationMode.RevealLastTyped
+        },
         trailingIcon = {
             IconButton(onClick = { revealed = !revealed }) {
                 Icon(
-                    painterResource(if (revealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                    contentDescription = stringResource(if (revealed) R.string.hide_hidden else R.string.show_hidden),
+                    painterResource(
+                        if (revealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
+                    ),
+                    contentDescription = stringResource(
+                        if (revealed) R.string.hide_hidden else R.string.show_hidden,
+                    ),
                 )
             }
         },
@@ -298,7 +373,11 @@ private fun SecretField(
         // as Android's own password fields do; the field stays marked as a password.
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { if (!revealed) editableText = AnnotatedString(MASK.repeat(state.text.length)) },
+            .semantics {
+                if (!revealed) {
+                    editableText = AnnotatedString(MASK.repeat(state.text.length))
+                }
+            },
     )
 }
 
@@ -323,7 +402,10 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label)
             if (help != null) Help(help)
@@ -348,11 +430,24 @@ private fun RecordingSettings(
     fun turnOn(next: DoorbellConfig) = if (c.recordsAudio) onChange(next, true) else confirm = next
 
     // The video records the voices too: the voices' switch then shows on, and greyed.
-    SwitchRow(stringResource(R.string.record_calls), c.recordsAudio, stringResource(R.string.record_calls_help), enabled = !c.recordVideo) {
+    SwitchRow(
+        stringResource(R.string.record_calls),
+        c.recordsAudio,
+        stringResource(R.string.record_calls_help),
+        enabled = !c.recordVideo,
+    ) {
         if (it) turnOn(c.copy(recordCalls = true)) else onChange(c.copy(recordCalls = false), true)
     }
-    SwitchRow(stringResource(R.string.record_video), c.recordVideo, stringResource(R.string.record_video_help)) {
-        if (it) turnOn(c.copy(recordVideo = true, recordCalls = true)) else onChange(c.copy(recordVideo = false), true)
+    SwitchRow(
+        stringResource(R.string.record_video),
+        c.recordVideo,
+        stringResource(R.string.record_video_help),
+    ) {
+        if (it) {
+            turnOn(c.copy(recordVideo = true, recordCalls = true))
+        } else {
+            onChange(c.copy(recordVideo = false), true)
+        }
     }
     confirm?.let { next ->
         AlertDialog(
@@ -365,7 +460,9 @@ private fun RecordingSettings(
                     onChange(next, true)
                 }) { Text(stringResource(R.string.record_calls_turn_on)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
     if (!c.recordsAudio) return
@@ -373,7 +470,14 @@ private fun RecordingSettings(
     // Where: the app (the default), Downloads, or a folder from Android's picker.
     Text(stringResource(R.string.recording_folder))
     val place = recordingPlace(c.recordingFolder, downloadsAvailable)
-    val places = if (downloadsAvailable) RecordingPlace.entries else listOf(RecordingPlace.APP, RecordingPlace.FOLDER)
+    val places = if (downloadsAvailable) {
+        RecordingPlace.entries
+    } else {
+        listOf(
+            RecordingPlace.APP,
+            RecordingPlace.FOLDER,
+        )
+    }
     Chips(places, place, { chosen ->
         when (chosen) {
             RecordingPlace.DOWNLOADS -> onChange(c.copy(recordingFolder = ""), true)
@@ -384,28 +488,41 @@ private fun RecordingSettings(
         when (it) {
             RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads)
             RecordingPlace.APP -> stringResource(R.string.recording_place_app)
-            RecordingPlace.FOLDER -> if (place == RecordingPlace.FOLDER && folderName != null) folderName
-            else stringResource(R.string.recording_place_folder)
+            RecordingPlace.FOLDER -> if (place == RecordingPlace.FOLDER && folderName != null) {
+                folderName
+            } else {
+                stringResource(R.string.recording_place_folder)
+            }
         }
     }
     Help(
         when (place) {
             RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads_help)
             RecordingPlace.APP -> stringResource(R.string.recording_folder_app)
-            RecordingPlace.FOLDER -> if (folderName == null) stringResource(R.string.recording_folder_unavailable)
-            else stringResource(R.string.recording_place_folder_help)
+            RecordingPlace.FOLDER -> if (folderName == null) {
+                stringResource(R.string.recording_folder_unavailable)
+            } else {
+                stringResource(R.string.recording_place_folder_help)
+            }
         } + " " + stringResource(R.string.recording_folder_help),
     )
 
     Text(stringResource(R.string.recording_days))
-    Chips(RECORDING_DAYS_CHOICES, c.recordingDays, { onChange(c.copy(recordingDays = it), true) }) { days ->
-        if (days == KEEP_FOREVER) stringResource(R.string.recording_days_never)
-        else pluralStringResource(R.plurals.history_n_days, days, days)
+    Chips(RECORDING_DAYS_CHOICES, c.recordingDays, {
+        onChange(c.copy(recordingDays = it), true)
+    }) { days ->
+        if (days == KEEP_FOREVER) {
+            stringResource(R.string.recording_days_never)
+        } else {
+            pluralStringResource(R.plurals.history_n_days, days, days)
+        }
     }
     Help(stringResource(R.string.recording_days_help))
 
     Text(stringResource(R.string.recording_space))
-    Chips(RECORDING_SPACE_CHOICES_MB, c.recordingMaxMb, { onChange(c.copy(recordingMaxMb = it), true) }) { mb ->
+    Chips(RECORDING_SPACE_CHOICES_MB, c.recordingMaxMb, {
+        onChange(c.copy(recordingMaxMb = it), true)
+    }) { mb ->
         when {
             mb == 0 -> stringResource(R.string.recording_space_unlimited)
             mb >= 1000 -> "${mb / 1000} GB"
@@ -416,19 +533,36 @@ private fun RecordingSettings(
     val (counted, kept) = recordingsBytes
     Help(
         if (kept > 0) {
-            stringResource(R.string.recording_space_help_kept, Formatter.formatShortFileSize(context, counted), Formatter.formatShortFileSize(context, kept))
+            stringResource(
+                R.string.recording_space_help_kept,
+                Formatter.formatShortFileSize(context, counted),
+                Formatter.formatShortFileSize(context, kept),
+            )
         } else {
-            stringResource(R.string.recording_space_help, Formatter.formatShortFileSize(context, counted))
+            stringResource(
+                R.string.recording_space_help,
+                Formatter.formatShortFileSize(context, counted),
+            )
         },
     )
 }
 
 /** One choice among [choices], as a row of chips that scrolls sideways if needed. */
 @Composable
-internal fun <T> Chips(choices: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun <T> Chips(
+    choices: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         choices.forEach { choice ->
-            FilterChip(selected = choice == selected, onClick = { onSelect(choice) }, label = { Text(label(choice)) })
+            FilterChip(selected = choice == selected, onClick = {
+                onSelect(choice)
+            }, label = { Text(label(choice)) })
         }
     }
 }

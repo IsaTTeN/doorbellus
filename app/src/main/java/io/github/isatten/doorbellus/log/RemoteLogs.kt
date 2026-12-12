@@ -43,22 +43,32 @@ data class RemoteLogsConfig(
 class RemoteLogs(private val context: Context) {
     private val buffer = LogBuffer(File(context.filesDir, "remote-logs"))
     private val monitor = PhoneMonitor(context) { scheduleUpload(NETWORK_SETTLE_S) }
-    private val executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "remote-logs").apply { isDaemon = true } }
+    private val executor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "remote-logs").apply { isDaemon = true }
+    }
     private val baseContext = LogContext(
         app = context.packageName,
         device = "${Build.MANUFACTURER} ${Build.MODEL}",
-        version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?",
+        version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()
+            ?: "?",
     )
 
     @Volatile private var config = RemoteLogsConfig(false, "", emptyList())
+
     @Volatile private var redactor = Redactor()
+
     @Volatile private var callTag: String? = null
+
     @Volatile private var lastCallState: CallState = CallState.Idle
 
     // Reader state.
     @Volatile private var logcat: java.lang.Process? = null
+
     @Volatile private var reader: Thread? = null
     private val merger = LineMerger()
+
     @Volatile private var lastLineTimeMs = 0L
     private var tasks = emptyList<ScheduledFuture<*>>()
 
@@ -102,8 +112,12 @@ class RemoteLogs(private val context: Context) {
         monitor.start()
         startReader()
         tasks = listOf(
-            executor.scheduleWithFixedDelay({ safely { uploadIfDue() } }, CHECK_EVERY_S, CHECK_EVERY_S, TimeUnit.SECONDS),
-            executor.scheduleWithFixedDelay({ safely { monitor.logSnapshot() } }, 0, SNAPSHOT_EVERY_S, TimeUnit.SECONDS),
+            executor.scheduleWithFixedDelay({
+                safely { uploadIfDue() }
+            }, CHECK_EVERY_S, CHECK_EVERY_S, TimeUnit.SECONDS),
+            executor.scheduleWithFixedDelay({
+                safely { monitor.logSnapshot() }
+            }, 0, SNAPSHOT_EVERY_S, TimeUnit.SECONDS),
         )
     }
 
@@ -128,9 +142,21 @@ class RemoteLogs(private val context: Context) {
     private fun readLoop() {
         val me = Thread.currentThread()
         while (reader === me) {
-            val cmd = mutableListOf("logcat", "-v", "epoch", "-v", "usec", "-b", "main,system,crash", "--pid=${Process.myPid()}")
+            val cmd = mutableListOf(
+                "logcat",
+                "-v",
+                "epoch",
+                "-v",
+                "usec",
+                "-b",
+                "main,system,crash",
+                "--pid=${Process.myPid()}",
+            )
             val since = lastLineTimeMs
-            if (since > 0) cmd += listOf("-T", String.format(Locale.ROOT, "%d.%03d", since / 1000, since % 1000))
+            if (since > 0) {
+                cmd +=
+                    listOf("-T", String.format(Locale.ROOT, "%d.%03d", since / 1000, since % 1000))
+            }
             try {
                 val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
                 logcat = p
@@ -179,7 +205,15 @@ class RemoteLogs(private val context: Context) {
     private fun uploadIfDue() {
         val now = System.currentTimeMillis()
         val active = monitor.screenOn || lastCallState !is CallState.Idle
-        if (uploadDue(now - lastUploadMs, active, buffer.closedSegments().isNotEmpty(), uploadFailing)) upload()
+        if (uploadDue(
+                now - lastUploadMs,
+                active,
+                buffer.closedSegments().isNotEmpty(),
+                uploadFailing,
+            )
+        ) {
+            upload()
+        }
     }
 
     /** Runs on [executor] only. */
@@ -196,7 +230,12 @@ class RemoteLogs(private val context: Context) {
             val status = try {
                 post(url, segment) ?: continue
             } catch (e: IOException) {
-                if (!uploadFailing) Log.w(TAG, "Remote logs: server not reachable (${e.javaClass.simpleName}: ${e.message}); keeping logs on the phone")
+                if (!uploadFailing) {
+                    Log.w(
+                        TAG,
+                        "Remote logs: server not reachable (${e.javaClass.simpleName}: ${e.message}); keeping logs on the phone",
+                    )
+                }
                 uploadFailing = true
                 return
             }
@@ -212,7 +251,12 @@ class RemoteLogs(private val context: Context) {
                     buffer.delete(segment)
                 }
                 UploadOutcome.RETRY -> {
-                    if (!uploadFailing) Log.w(TAG, "Remote logs: server answered HTTP $status; keeping logs on the phone")
+                    if (!uploadFailing) {
+                        Log.w(
+                            TAG,
+                            "Remote logs: server answered HTTP $status; keeping logs on the phone",
+                        )
+                    }
                     uploadFailing = true
                     return
                 }
@@ -233,7 +277,9 @@ class RemoteLogs(private val context: Context) {
             buffer.delete(segment)
             return null
         }
-        val body = ByteArrayOutputStream().also { bytes -> GZIPOutputStream(bytes).use { it.write(whole) } }.toByteArray()
+        val body = ByteArrayOutputStream().also { bytes ->
+            GZIPOutputStream(bytes).use { it.write(whole) }
+        }.toByteArray()
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.instanceFollowRedirects = false

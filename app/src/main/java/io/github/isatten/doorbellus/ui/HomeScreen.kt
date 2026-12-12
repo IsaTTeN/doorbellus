@@ -2,28 +2,28 @@ package io.github.isatten.doorbellus.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.TextButton
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.Doorbell
-import androidx.compose.foundation.layout.Row
 import io.github.isatten.doorbellus.background.BackgroundIssue
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.sip.RegistrationState
 
 @Composable
@@ -57,9 +57,14 @@ fun HomeScreen(
         }
         // The LED on the left and as much room on the right: the text is centred under the title.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (sipLed) StatusLed(connected = !sipOff && registration == RegistrationState.Registered)
+            if (sipLed) {
+                StatusLed(connected = !sipOff && registration == RegistrationState.Registered)
+            }
             Text(
-                text, color = color, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                text,
+                color = color,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp),
             )
             if (sipLed) Spacer(Modifier.size(18.dp))
@@ -83,19 +88,31 @@ fun HomeScreen(
 }
 
 @Composable
-private fun registrationText(registration: RegistrationState, doorbells: Int) = when (registration) {
-    RegistrationState.Registered -> pluralStringResource(R.plurals.reg_ok, doorbells.coerceAtLeast(1)) to MaterialTheme.colorScheme.primary
-    RegistrationState.Registering -> stringResource(R.string.reg_progress) to MaterialTheme.colorScheme.onSurfaceVariant
-    RegistrationState.Unregistered -> stringResource(R.string.reg_none) to MaterialTheme.colorScheme.onSurfaceVariant
-    is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to MaterialTheme.colorScheme.error
-}
+private fun registrationText(registration: RegistrationState, doorbells: Int) =
+    when (registration) {
+        RegistrationState.Registered -> pluralStringResource(
+            R.plurals.reg_ok,
+            doorbells.coerceAtLeast(1),
+        ) to
+            MaterialTheme.colorScheme.primary
+        RegistrationState.Registering -> stringResource(R.string.reg_progress) to
+            MaterialTheme.colorScheme.onSurfaceVariant
+        RegistrationState.Unregistered -> stringResource(R.string.reg_none) to
+            MaterialTheme.colorScheme.onSurfaceVariant
+        is RegistrationState.Failed -> stringResource(R.string.reg_failed, registration.reason) to
+            MaterialTheme.colorScheme.error
+    }
 
 /** Something that stops the doorbell from ringing with the app closed, and its fix. */
 @Composable
 private fun IssueCard(issue: BackgroundIssue, onFix: () -> Unit) {
     val (text, action) = when (issue) {
-        BackgroundIssue.LOCAL_NETWORK_OFF -> R.string.issue_local_network to R.string.fix_local_network
-        BackgroundIssue.NOTIFICATIONS_OFF -> R.string.issue_notifications to R.string.fix_notifications
+        BackgroundIssue.LOCAL_NETWORK_OFF ->
+            R.string.issue_local_network to
+                R.string.fix_local_network
+        BackgroundIssue.NOTIFICATIONS_OFF ->
+            R.string.issue_notifications to
+                R.string.fix_notifications
         BackgroundIssue.FULL_SCREEN_OFF -> R.string.issue_full_screen to R.string.fix_full_screen
         BackgroundIssue.BATTERY_OPTIMIZED -> R.string.issue_battery to R.string.fix_battery
     }

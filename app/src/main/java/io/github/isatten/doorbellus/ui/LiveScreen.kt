@@ -2,10 +2,12 @@ package io.github.isatten.doorbellus.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -23,13 +25,11 @@ import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.home.DoorState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspStatus
+import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.VideoInfo
 import io.github.isatten.doorbellus.video.VideoSource
-import io.github.isatten.doorbellus.video.CAMERA_ASPECT
-import io.github.isatten.doorbellus.video.RtspVideo
 
 @Composable
 fun LiveScreen(
@@ -86,4 +86,5 @@ fun LiveScreen(
 }
 
 /** What the RTSP picture is, once its first image is on screen. */
-internal fun RtspStatus.Playing.toInfo() = VideoInfo(VideoSource.RTSP, codec, width, height, startupMs)
+internal fun RtspStatus.Playing.toInfo() =
+    VideoInfo(VideoSource.RTSP, codec, width, height, startupMs)

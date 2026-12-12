@@ -25,7 +25,9 @@ import java.security.SecureRandom
  * [RTSP_USER], [RTSP_PASS] and [RTSP_HOST]. Null when there is none to fetch.
  */
 fun Doorbell.snapshotUrl(): String? = when (rtspPreset) {
-    RtspPreset.DAHUA -> host.trim().takeIf { it.isNotEmpty() }?.let { "http://$it/cgi-bin/snapshot.cgi?channel=1" }
+    RtspPreset.DAHUA -> host.trim().takeIf {
+        it.isNotEmpty()
+    }?.let { "http://$it/cgi-bin/snapshot.cgi?channel=1" }
     RtspPreset.CUSTOM -> snapshotTemplate.trim().takeIf { it.isNotEmpty() }
         ?.replace(RTSP_USER, Uri.encode(username))
         ?.replace(RTSP_PASS, Uri.encode(password))
@@ -33,7 +35,8 @@ fun Doorbell.snapshotUrl(): String? = when (rtspPreset) {
 }
 
 /** A JPEG starts with FF D8. */
-internal fun isJpeg(bytes: ByteArray): Boolean = bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
+internal fun isJpeg(bytes: ByteArray): Boolean =
+    bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
 
 /**
  * The `Authorization` header answering a `WWW-Authenticate` [challenge] (Basic, or Digest
@@ -50,7 +53,8 @@ internal fun authorization(
 ): String? {
     val scheme = challenge.trim().substringBefore(' ').lowercase()
     if (scheme == "basic") {
-        return "Basic " + java.util.Base64.getEncoder().encodeToString("$user:$password".toByteArray())
+        return "Basic " +
+            java.util.Base64.getEncoder().encodeToString("$user:$password".toByteArray())
     }
     if (scheme != "digest") return null
     val params = digestParams(challenge.trim().substringAfter(' '))
@@ -62,9 +66,15 @@ internal fun authorization(
     val ha1 = md5("$user:$realm:$password")
     val ha2 = md5("$method:$uri")
     val nc = "00000001"
-    val response = if (qop != null) md5("$ha1:$nonce:$nc:$cnonce:$qop:$ha2") else md5("$ha1:$nonce:$ha2")
+    val response = if (qop != null) {
+        md5("$ha1:$nonce:$nc:$cnonce:$qop:$ha2")
+    } else {
+        md5("$ha1:$nonce:$ha2")
+    }
     return buildString {
-        append("Digest username=\"$user\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", response=\"$response\"")
+        append(
+            "Digest username=\"$user\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", response=\"$response\"",
+        )
         // Only when asked for: some RTSP servers (Reolink) refuse an answer with fields they didn't ask for.
         if ("algorithm" in params) append(", algorithm=${params["algorithm"]}")
         if (qop != null) append(", qop=$qop, nc=$nc, cnonce=\"$cnonce\"")
@@ -78,9 +88,13 @@ internal fun digestParams(text: String): Map<String, String> =
         .associate { m -> m.groupValues[1].lowercase() to (m.groups[2]?.value ?: m.groupValues[3]) }
 
 private fun md5(text: String): String =
-    MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") {
+        "%02x".format(it)
+    }
 
-private fun newCnonce(): String = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+private fun newCnonce(): String = ByteArray(8).also {
+    SecureRandom().nextBytes(it)
+}.joinToString("") { "%02x".format(it) }
 
 /**
  * Fetches [doorbell]'s still image; null if it has none, or on any failure (timeout, wrong
@@ -134,7 +148,11 @@ private fun HttpURLConnection.useResponse(): ByteArray? = try {
                 if (out.size() > MAX_BYTES) error("too large")
             }
         }
-        out.toByteArray().takeIf(::isJpeg).also { if (it == null) Log.w(TAG, "Snapshot: not a JPEG") }
+        out.toByteArray().takeIf(::isJpeg).also {
+            if (it == null) {
+                Log.w(TAG, "Snapshot: not a JPEG")
+            }
+        }
     }
 } finally {
     disconnect()

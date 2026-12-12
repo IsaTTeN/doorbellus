@@ -26,7 +26,11 @@ fun SipVideo(
             TextureView(context).apply {
                 var drawn = false
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                    override fun onSurfaceTextureAvailable(
+                        st: SurfaceTexture,
+                        width: Int,
+                        height: Int,
+                    ) {
                         onSurface(Surface(st)) {}
                     }
 
@@ -36,7 +40,11 @@ fun SipVideo(
                         return false
                     }
 
-                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = Unit
+                    override fun onSurfaceTextureSizeChanged(
+                        st: SurfaceTexture,
+                        width: Int,
+                        height: Int,
+                    ) = Unit
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
                         if (!drawn) {
                             drawn = true

@@ -16,8 +16,10 @@ class DisplayNameTest {
     @Test fun `user part when there is no display name`() =
         assertEquals("9001", displayName("<sip:9001@192.0.2.1>"))
 
-    @Test fun `user part of a bare uri`() =
-        assertEquals("9001", displayName("sip:9001@pbx.example"))
+    @Test fun `user part of a bare uri`() = assertEquals(
+        "9001",
+        displayName("sip:9001@pbx.example"),
+    )
 
     @Test fun `user part keeps uri parameters before the at sign`() =
         assertEquals("9001;user=phone", displayName("sip:9001;user=phone@pbx"))
@@ -47,13 +49,25 @@ class DisplayNameTest {
 }
 
 class DtmfGroupsTest {
-    @Test fun `code without commas is one group`() = assertEquals(listOf("1234#"), dtmfGroups("1234#"))
+    @Test fun `code without commas is one group`() = assertEquals(
+        listOf("1234#"),
+        dtmfGroups("1234#"),
+    )
 
-    @Test fun `each comma separates a group`() = assertEquals(listOf("1", "2", "3"), dtmfGroups("1,2,3"))
+    @Test fun `each comma separates a group`() = assertEquals(
+        listOf("1", "2", "3"),
+        dtmfGroups("1,2,3"),
+    )
 
-    @Test fun `groups keep several digits`() = assertEquals(listOf("12", "34*"), dtmfGroups("12,34*"))
+    @Test fun `groups keep several digits`() = assertEquals(
+        listOf("12", "34*"),
+        dtmfGroups("12,34*"),
+    )
 
-    @Test fun `spaces around groups are trimmed`() = assertEquals(listOf("1", "2"), dtmfGroups(" 1 , 2 "))
+    @Test fun `spaces around groups are trimmed`() = assertEquals(
+        listOf("1", "2"),
+        dtmfGroups(" 1 , 2 "),
+    )
 
     @Test fun `spaces inside a group are kept`() = assertEquals(listOf("1 2"), dtmfGroups("1 2"))
 
@@ -98,72 +112,99 @@ class PendingDtmfTest {
 }
 
 class EndReasonTest {
-    @Test fun `ringing call that ends is missed`() =
-        assertEquals(EndReason.MISSED, endReason(wasRinging = true, lastReason = "Request Terminated"))
+    @Test fun `ringing call that ends is missed`() = assertEquals(
+        EndReason.MISSED,
+        endReason(wasRinging = true, lastReason = "Request Terminated"),
+    )
 
-    @Test fun `ringing call answered on another phone`() =
-        assertEquals(EndReason.ANSWERED_ELSEWHERE, endReason(wasRinging = true, lastReason = "Call completed elsewhere"))
+    @Test fun `ringing call answered on another phone`() = assertEquals(
+        EndReason.ANSWERED_ELSEWHERE,
+        endReason(wasRinging = true, lastReason = "Call completed elsewhere"),
+    )
 
-    @Test fun `elsewhere is matched case-insensitively`() =
-        assertEquals(EndReason.ANSWERED_ELSEWHERE, endReason(wasRinging = true, lastReason = "CALL COMPLETED ELSEWHERE"))
+    @Test fun `elsewhere is matched case-insensitively`() = assertEquals(
+        EndReason.ANSWERED_ELSEWHERE,
+        endReason(wasRinging = true, lastReason = "CALL COMPLETED ELSEWHERE"),
+    )
 
-    @Test fun `elsewhere is matched anywhere in the reason`() =
-        assertEquals(EndReason.ANSWERED_ELSEWHERE, endReason(wasRinging = true, lastReason = "answered-elsewhere"))
+    @Test fun `elsewhere is matched anywhere in the reason`() = assertEquals(
+        EndReason.ANSWERED_ELSEWHERE,
+        endReason(wasRinging = true, lastReason = "answered-elsewhere"),
+    )
 
     @Test fun `ringing call with empty reason is missed`() =
         assertEquals(EndReason.MISSED, endReason(wasRinging = true, lastReason = ""))
 
-    @Test fun `answered call that ends is hung up`() =
-        assertEquals(EndReason.HUNG_UP, endReason(wasRinging = false, lastReason = "Normal call clearing"))
+    @Test fun `answered call that ends is hung up`() = assertEquals(
+        EndReason.HUNG_UP,
+        endReason(wasRinging = false, lastReason = "Normal call clearing"),
+    )
 
-    @Test fun `answered call is hung up even if the reason says elsewhere`() =
-        assertEquals(EndReason.HUNG_UP, endReason(wasRinging = false, lastReason = "Call completed elsewhere"))
+    @Test fun `answered call is hung up even if the reason says elsewhere`() = assertEquals(
+        EndReason.HUNG_UP,
+        endReason(wasRinging = false, lastReason = "Call completed elsewhere"),
+    )
 }
 
 class RegistrationStateTest {
-    @Test fun `active registration is registered`() =
-        assertEquals(RegistrationState.Registered, registrationState(regIsActive = true, code = 200, reason = "OK"))
+    @Test fun `active registration is registered`() = assertEquals(
+        RegistrationState.Registered,
+        registrationState(regIsActive = true, code = 200, reason = "OK"),
+    )
 
-    @Test fun `active wins over any code`() =
-        assertEquals(RegistrationState.Registered, registrationState(regIsActive = true, code = 408, reason = "Timeout"))
+    @Test fun `active wins over any code`() = assertEquals(
+        RegistrationState.Registered,
+        registrationState(regIsActive = true, code = 408, reason = "Timeout"),
+    )
 
-    @Test fun `2xx while not active is a clean unregister`() =
-        assertEquals(RegistrationState.Unregistered, registrationState(regIsActive = false, code = 200, reason = "OK"))
+    @Test fun `2xx while not active is a clean unregister`() = assertEquals(
+        RegistrationState.Unregistered,
+        registrationState(regIsActive = false, code = 200, reason = "OK"),
+    )
 
-    @Test fun `any 2xx counts as unregistered`() =
-        assertEquals(RegistrationState.Unregistered, registrationState(regIsActive = false, code = 299, reason = ""))
+    @Test fun `any 2xx counts as unregistered`() = assertEquals(
+        RegistrationState.Unregistered,
+        registrationState(regIsActive = false, code = 299, reason = ""),
+    )
 
-    @Test fun `wrong password is a failure with code and reason`() =
-        assertEquals(
-            RegistrationState.Failed("401 Unauthorized"),
-            registrationState(regIsActive = false, code = 401, reason = "Unauthorized"),
-        )
+    @Test fun `wrong password is a failure with code and reason`() = assertEquals(
+        RegistrationState.Failed("401 Unauthorized"),
+        registrationState(regIsActive = false, code = 401, reason = "Unauthorized"),
+    )
 
-    @Test fun `timeout is a failure`() =
-        assertEquals(
-            RegistrationState.Failed("408 Request Timeout"),
-            registrationState(regIsActive = false, code = 408, reason = "Request Timeout"),
-        )
+    @Test fun `timeout is a failure`() = assertEquals(
+        RegistrationState.Failed("408 Request Timeout"),
+        registrationState(regIsActive = false, code = 408, reason = "Request Timeout"),
+    )
 
-    @Test fun `1xx is a failure, not a registration`() =
-        assertEquals(RegistrationState.Failed("100 Trying"), registrationState(regIsActive = false, code = 100, reason = "Trying"))
+    @Test fun `1xx is a failure, not a registration`() = assertEquals(
+        RegistrationState.Failed("100 Trying"),
+        registrationState(regIsActive = false, code = 100, reason = "Trying"),
+    )
 
-    @Test fun `300 is just past the 2xx range`() =
-        assertEquals(RegistrationState.Failed("300 Multiple"), registrationState(regIsActive = false, code = 300, reason = "Multiple"))
+    @Test fun `300 is just past the 2xx range`() = assertEquals(
+        RegistrationState.Failed("300 Multiple"),
+        registrationState(regIsActive = false, code = 300, reason = "Multiple"),
+    )
 
-    @Test fun `code zero (no answer at all) is a failure`() =
-        assertEquals(RegistrationState.Failed("0 "), registrationState(regIsActive = false, code = 0, reason = ""))
+    @Test fun `code zero (no answer at all) is a failure`() = assertEquals(
+        RegistrationState.Failed("0 "),
+        registrationState(regIsActive = false, code = 0, reason = ""),
+    )
 }
 
 class NeedsReRegisterTest {
-    @Test fun `registered does not register again`() = assertFalse(needsReRegister(RegistrationState.Registered))
+    @Test fun `registered does not register again`() =
+        assertFalse(needsReRegister(RegistrationState.Registered))
 
     @Test fun `registering does not register again (PJSIP busy)`() =
         assertFalse(needsReRegister(RegistrationState.Registering))
 
-    @Test fun `unregistered registers again`() = assertTrue(needsReRegister(RegistrationState.Unregistered))
+    @Test fun `unregistered registers again`() =
+        assertTrue(needsReRegister(RegistrationState.Unregistered))
 
-    @Test fun `failed registers again`() = assertTrue(needsReRegister(RegistrationState.Failed("408 Request Timeout")))
+    @Test fun `failed registers again`() =
+        assertTrue(needsReRegister(RegistrationState.Failed("408 Request Timeout")))
 }
 
 class VideoWindowGoneTest {
@@ -181,9 +222,13 @@ class VideoWindowGoneTest {
 class FirstVideoSizeTest {
     @Test fun `known size is used`() = assertEquals(VideoSize(1280, 720), firstVideoSize(1280, 720))
 
-    @Test fun `portrait size is kept`() = assertEquals(VideoSize(720, 1280), firstVideoSize(720, 1280))
+    @Test fun `portrait size is kept`() = assertEquals(
+        VideoSize(720, 1280),
+        firstVideoSize(720, 1280),
+    )
 
-    @Test fun `unknown size falls back to 16 by 9`() = assertEquals(VideoSize(16, 9), firstVideoSize(0, 0))
+    @Test fun `unknown size falls back to 16 by 9`() =
+        assertEquals(VideoSize(16, 9), firstVideoSize(0, 0))
 
     @Test fun `zero width falls back`() = assertEquals(VideoSize(16, 9), firstVideoSize(0, 720))
 
@@ -227,7 +272,9 @@ class AcknowledgeEndedTest {
         val racing = object : MutableStateFlow<CallState> by real {
             override var value: CallState
                 get() = real.value.also { real.value = CallState.Incoming("Doorbell") }
-                set(v) { real.value = v }
+                set(v) {
+                    real.value = v
+                }
         }
         racing.acknowledgeEnded(0)
         assertEquals(CallState.Incoming("Doorbell"), real.value)
@@ -257,7 +304,13 @@ class AcknowledgeEndedTest {
     }
 
     @Test fun `a call declined while it rang is declined, not missed`() {
-        assertEquals(EndReason.DECLINED, endReason(wasRinging = true, lastReason = "Decline", declined = true))
-        assertEquals(EndReason.HUNG_UP, endReason(wasRinging = false, lastReason = "Normal call clearing", declined = true))
+        assertEquals(
+            EndReason.DECLINED,
+            endReason(wasRinging = true, lastReason = "Decline", declined = true),
+        )
+        assertEquals(
+            EndReason.HUNG_UP,
+            endReason(wasRinging = false, lastReason = "Normal call clearing", declined = true),
+        )
     }
 }

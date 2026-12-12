@@ -41,18 +41,36 @@ class CallAudioTest {
 
     @Test fun `a headset connected mid-call takes the audio, a second bluetooth one too`() {
         assertFalse(speakerAfterDevicesChanged(true, handset, handset + (3 to WIRED_HEADSET)))
-        assertFalse(speakerAfterDevicesChanged(true, handset + (3 to BLUETOOTH), handset + (3 to BLUETOOTH) + (4 to BLUETOOTH)))
+        assertFalse(
+            speakerAfterDevicesChanged(
+                true,
+                handset + (3 to BLUETOOTH),
+                handset + (3 to BLUETOOTH) + (4 to BLUETOOTH),
+            ),
+        )
     }
 
     @Test fun `the loudspeaker comes back once the last headset is gone`() {
         assertTrue(speakerAfterDevicesChanged(false, handset + (3 to BLUETOOTH), handset))
-        assertFalse(speakerAfterDevicesChanged(false, handset + (3 to BLUETOOTH) + (4 to WIRED_HEADSET), handset + (3 to BLUETOOTH)))
+        assertFalse(
+            speakerAfterDevicesChanged(
+                false,
+                handset + (3 to BLUETOOTH) + (4 to WIRED_HEADSET),
+                handset + (3 to BLUETOOTH),
+            ),
+        )
     }
 
     @Test fun `other output changes keep the choice`() {
         assertFalse(speakerAfterDevicesChanged(false, handset, handset))
         // Back on the loudspeaker by hand with a headset on: it is not new, it stays.
-        assertTrue(speakerAfterDevicesChanged(true, handset + (3 to BLUETOOTH), handset + (3 to BLUETOOTH)))
+        assertTrue(
+            speakerAfterDevicesChanged(
+                true,
+                handset + (3 to BLUETOOTH),
+                handset + (3 to BLUETOOTH),
+            ),
+        )
     }
 
     @Test fun `the button names the output in use, not the preferred one`() {
@@ -72,7 +90,10 @@ class CallAudioTest {
 
     @Test fun `loudspeaker off prefers headphones to the earpiece`() {
         assertEquals(BLUETOOTH, chooseOutput(speaker = false, phone + BLUETOOTH))
-        assertEquals(WIRED_HEADSET, chooseOutput(speaker = false, phone + BLUETOOTH + WIRED_HEADSET))
+        assertEquals(
+            WIRED_HEADSET,
+            chooseOutput(speaker = false, phone + BLUETOOTH + WIRED_HEADSET),
+        )
     }
 
     @Test fun `without an earpiece the loudspeaker is used anyway`() =

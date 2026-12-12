@@ -27,19 +27,32 @@ class HistoryStorageTest {
 
     @After fun tearDown() = scope.cancel()
 
-    private val answered = CallRecord(7, 1_000, "f", "Front door", CallResult.ANSWERED, 2_000, 9_000, "7.jpg", "7.m4a")
+    private val answered =
+        CallRecord(7, 1_000, "f", "Front door", CallResult.ANSWERED, 2_000, 9_000, "7.jpg", "7.m4a")
     private val missed = CallRecord(8, 5_000, "", "Somebody", CallResult.MISSED, null, 6_000, null)
 
-    @Test fun `records are stored and read back as they were`() =
-        assertEquals(listOf(answered, missed), decodeRecords(encodeRecords(listOf(answered, missed))))
+    @Test fun `records are stored and read back as they were`() = assertEquals(
+        listOf(answered, missed),
+        decodeRecords(encodeRecords(listOf(answered, missed))),
+    )
 
-    @Test fun `unreadable entries are skipped`() =
-        assertEquals(listOf(missed.copy(result = CallResult.ONGOING)), decodeRecords("""[{"x":1},{"id":8,"started":5000,"name":"Somebody","ended":6000,"result":"from-the-future"}]""").map { it.copy(doorbellId = "") })
+    @Test fun `unreadable entries are skipped`() = assertEquals(
+        listOf(missed.copy(result = CallResult.ONGOING)),
+        decodeRecords(
+            """[{"x":1},{"id":8,"started":5000,"name":"Somebody","ended":6000,"result":"from-the-future"}]""",
+        ).map { it.copy(doorbellId = "") },
+    )
 
     @Test fun `the history survives a restart, newest first`() = runBlocking {
         val dir = tmp.newFolder()
-        CallHistory(dir, scope).apply { put(answered); put(missed) }
-        assertEquals(listOf(missed, answered), CallHistory(dir, scope).also { it.prune(0, KEEP_FOREVER) }.records.value)
+        CallHistory(dir, scope).apply {
+            put(answered)
+            put(missed)
+        }
+        assertEquals(
+            listOf(missed, answered),
+            CallHistory(dir, scope).also { it.prune(0, KEEP_FOREVER) }.records.value,
+        )
     }
 
     @Test fun `a later update keeps the photo that arrived meanwhile`() = runBlocking {
@@ -74,7 +87,8 @@ class HistoryStorageTest {
     }
 
     @Test fun `an mp4 recorded before its kind was stored has the video`() {
-        val text = """[{"id":7,"started":1,"recording":"7.mp4"},{"id":8,"started":2,"recording":"8.m4a"}]"""
+        val text = """[{"id":7,"started":1,"recording":"7.mp4"},""" +
+            """{"id":8,"started":2,"recording":"8.m4a"}]"""
         assertEquals(listOf(true, false), decodeRecords(text).map { it.recordingVideo })
     }
 
@@ -97,7 +111,10 @@ class HistoryStorageTest {
         h.newRecordingFile(2).writeBytes(ByteArray(600))
         h.setRecording(2, "2.m4a", bytes = 600, video = false)
         h.pruneRecordings(now = 3_000, days = KEEP_FOREVER, maxBytes = 1_000)
-        assertEquals(listOf(2L to "2.m4a", 1L to null), h.records.value.map { it.id to it.recording })
+        assertEquals(
+            listOf(2L to "2.m4a", 1L to null),
+            h.records.value.map { it.id to it.recording },
+        )
         assertFalse(h.recordingFile("1.m4a").exists())
         assertTrue(h.recordingFile("2.m4a").exists())
     }
@@ -133,7 +150,9 @@ class HistoryStorageTest {
 
     @Test fun `clear empties the history`() = runBlocking {
         val h = CallHistory(tmp.newFolder(), scope)
-        h.put(answered); h.put(missed); h.clear()
+        h.put(answered)
+        h.put(missed)
+        h.clear()
         assertEquals(emptyList<CallRecord>(), h.records.value)
         assertEquals("[]", File(h.photoFile("x").parentFile!!.parentFile, "calls.json").readText())
     }
@@ -168,7 +187,10 @@ class HistoryStorageTest {
     @Test fun `a kept call survives pruning and a restart, and can be let go`() = runBlocking {
         val dir = tmp.newFolder()
         val day = 24 * 60 * 60 * 1000L
-        CallHistory(dir, scope).apply { put(answered.copy(startedAt = 0)); setPinned(7, true) }
+        CallHistory(dir, scope).apply {
+            put(answered.copy(startedAt = 0))
+            setPinned(7, true)
+        }
         val h = CallHistory(dir, scope)
         h.prune(now = 41 * day, days = 7)
         assertEquals(listOf(true), h.records.value.map { it.pinned })
@@ -186,18 +208,28 @@ class HistoryStorageTest {
         assertTrue(h.records.value.single().pinned)
     }
 
-    @Test fun `a kept call is stored as kept`() =
-        assertEquals(listOf(answered.copy(pinned = true)), decodeRecords(encodeRecords(listOf(answered.copy(pinned = true)))))
+    @Test fun `a kept call is stored as kept`() = assertEquals(
+        listOf(answered.copy(pinned = true)),
+        decodeRecords(encodeRecords(listOf(answered.copy(pinned = true)))),
+    )
 
     // ---- photo address --------------------------------------------------------
 
     @Test fun `dahua doorbells have a built-in photo address`() {
-        assertEquals("http://192.0.2.10/cgi-bin/snapshot.cgi?channel=1", Doorbell(host = " 192.0.2.10 ").snapshotUrl())
+        assertEquals(
+            "http://192.0.2.10/cgi-bin/snapshot.cgi?channel=1",
+            Doorbell(host = " 192.0.2.10 ").snapshotUrl(),
+        )
         assertNull(Doorbell(host = " ").snapshotUrl())
     }
 
     @Test fun `custom doorbells use their template, or have no photo`() {
-        val custom = Doorbell(rtspPreset = RtspPreset.CUSTOM, host = "cam.lan", username = "us:er", password = "p@ss")
+        val custom = Doorbell(
+            rtspPreset = RtspPreset.CUSTOM,
+            host = "cam.lan",
+            username = "us:er",
+            password = "p@ss",
+        )
         assertNull(custom.snapshotUrl())
         assertEquals(
             "http://us%3Aer:p%40ss@cam.lan/snap.jpg",

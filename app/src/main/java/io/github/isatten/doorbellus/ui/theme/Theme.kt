@@ -45,9 +45,6 @@ private val DarkColors = darkColorScheme(
 
 // No dynamic (wallpaper) colours: the app keeps its brand look on every phone.
 @Composable
-fun DoorBellusTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun DoorBellusTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
 }

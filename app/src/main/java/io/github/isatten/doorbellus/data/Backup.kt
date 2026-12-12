@@ -30,14 +30,17 @@ data class BackupContent(
     val homePhotos: Map<String, ByteArray> = emptyMap(),
 ) {
     // ByteArray compares by reference; compare by content (tests compare restored backups).
-    override fun equals(other: Any?): Boolean = other is BackupContent && settings == other.settings &&
-        homePhotos.keys == other.homePhotos.keys && homePhotos.all { (k, v) -> v.contentEquals(other.homePhotos[k]) }
+    override fun equals(other: Any?): Boolean =
+        other is BackupContent && settings == other.settings &&
+            homePhotos.keys == other.homePhotos.keys &&
+            homePhotos.all { (k, v) -> v.contentEquals(other.homePhotos[k]) }
 
     override fun hashCode(): Int = settings.hashCode() * 31 + homePhotos.keys.hashCode()
 }
 
 /** Why a backup cannot be restored. */
-class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
+class BackupException(val reason: Reason, cause: Throwable? = null) :
+    Exception(reason.name, cause) {
     enum class Reason {
         /** Not a DoorBellus backup, or damaged beyond reading. */
         NOT_A_BACKUP,
@@ -54,7 +57,11 @@ class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(
 const val BACKUP_PASSWORD_MIN = 8
 
 /** Encrypts [content] with [password]; the bytes of the backup file. */
-fun encryptBackup(content: BackupContent, password: CharArray, iterations: Int = BACKUP_ITERATIONS): ByteArray {
+fun encryptBackup(
+    content: BackupContent,
+    password: CharArray,
+    iterations: Int = BACKUP_ITERATIONS,
+): ByteArray {
     val random = SecureRandom()
     val salt = ByteArray(16).also(random::nextBytes)
     val iv = ByteArray(12).also(random::nextBytes)
@@ -87,7 +94,9 @@ fun decryptBackup(file: ByteArray, password: CharArray): BackupContent {
         if (outer.getString("kdf") != KDF) throw BackupException(BackupException.Reason.TOO_NEW)
         val iterations = outer.getInt("iterations")
         // A changed file could ask for so many rounds that the phone works on it for hours.
-        if (iterations !in 1..BACKUP_ITERATIONS_MAX) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
+        if (iterations !in 1..BACKUP_ITERATIONS_MAX) {
+            throw BackupException(BackupException.Reason.NOT_A_BACKUP)
+        }
         val salt = unb64(outer.getString("salt"))
         val iv = unb64(outer.getString("iv"))
         val data = unb64(outer.getString("data"))
@@ -99,7 +108,8 @@ fun decryptBackup(file: ByteArray, password: CharArray): BackupContent {
     } catch (e: BackupException) {
         throw e
     } catch (e: GeneralSecurityException) {
-        throw BackupException(BackupException.Reason.WRONG_PASSWORD, e) // GCM: wrong key or changed data
+        // GCM: wrong key or changed data.
+        throw BackupException(BackupException.Reason.WRONG_PASSWORD, e)
     } catch (e: Exception) {
         throw BackupException(BackupException.Reason.NOT_A_BACKUP, e)
     }
@@ -157,12 +167,16 @@ internal fun decodeContent(text: String): BackupContent {
             "long" -> entry.getLong("value")
             "float" -> entry.getDouble("value").toFloat()
             "double" -> entry.getDouble("value")
-            "string_set" -> entry.getJSONArray("value").let { a -> (0 until a.length()).map(a::getString).toSet() }
+            "string_set" -> entry.getJSONArray("value").let { a ->
+                (0 until a.length()).map(a::getString).toSet()
+            }
             else -> error("Unknown setting type $type")
         }
     }
     val photos = root.optJSONObject("home_photos")
-    val homePhotos = photos?.keys()?.asSequence()?.associateWith { unb64(photos.getString(it)) }.orEmpty()
+    val homePhotos = photos?.keys()?.asSequence()?.associateWith {
+        unb64(photos.getString(it))
+    }.orEmpty()
     return BackupContent(map, homePhotos)
 }
 

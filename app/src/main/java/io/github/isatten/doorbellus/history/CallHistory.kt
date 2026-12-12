@@ -65,7 +65,13 @@ class CallHistory(
      */
     suspend fun setRecording(id: Long, name: String, bytes: Long, video: Boolean) = change { list ->
         if (list.none { it.id == id }) deleteRecording(name)
-        list.map { if (it.id == id) it.copy(recording = name, recordingBytes = bytes, recordingVideo = video) else it }
+        list.map {
+            if (it.id == id) {
+                it.copy(recording = name, recordingBytes = bytes, recordingVideo = video)
+            } else {
+                it
+            }
+        }
     }
 
     /**
@@ -74,7 +80,9 @@ class CallHistory(
      */
     suspend fun pruneRecordings(now: Long, days: Int, maxBytes: Long) = change { list ->
         val drop = recordingsToDrop(list, now, days, maxBytes) { r ->
-            r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { File(recordings, it).length() } ?: 0L
+            r.recordingBytes
+                ?: r.recording?.takeUnless(::isDocument)?.let { File(recordings, it).length() }
+                ?: 0L
         }
         list.map { r ->
             if (r.id !in drop) return@map r
@@ -84,7 +92,8 @@ class CallHistory(
     }
 
     /** Where call [id]'s recording goes, before [setRecording]: `mp4` with video, `m4a` audio only. */
-    fun newRecordingFile(id: Long, extension: String = "m4a"): File = File(recordings.apply { mkdirs() }, "$id.$extension")
+    fun newRecordingFile(id: Long, extension: String = "m4a"): File =
+        File(recordings.apply { mkdirs() }, "$id.$extension")
 
     fun recordingFile(name: String): File = File(recordings, name)
 
@@ -139,18 +148,23 @@ class CallHistory(
     }
 
     private fun deleteRecording(name: String) {
-        if (isDocument(name)) runCatching { deleteDocument(name) } else File(recordings, name).delete()
+        if (isDocument(name)) {
+            runCatching { deleteDocument(name) }
+        } else {
+            File(recordings, name).delete()
+        }
     }
 
     /** Reads the stored list on first use, applies [edit] and writes it back. */
-    private suspend fun change(edit: (List<CallRecord>) -> List<CallRecord>) = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val current = if (loaded) _records.value else read().also { loaded = true }
-            val next = edit(current).sortedByDescending { it.startedAt }
-            if (next != current || !file.exists()) write(next)
-            _records.value = next
+    private suspend fun change(edit: (List<CallRecord>) -> List<CallRecord>) =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val current = if (loaded) _records.value else read().also { loaded = true }
+                val next = edit(current).sortedByDescending { it.startedAt }
+                if (next != current || !file.exists()) write(next)
+                _records.value = next
+            }
         }
-    }
 
     private var loaded = false
 
@@ -214,7 +228,10 @@ internal fun decodeRecords(text: String): List<CallRecord> {
             recording = if (o.has("recording")) o.getString("recording") else null,
             recordingBytes = if (o.has("recording_bytes")) o.getLong("recording_bytes") else null,
             // Recordings from before the field: an MP4 has the video.
-            recordingVideo = o.optBoolean("recording_video", o.optString("recording").endsWith(".mp4")),
+            recordingVideo = o.optBoolean(
+                "recording_video",
+                o.optString("recording").endsWith(".mp4"),
+            ),
             pinned = o.optBoolean("pinned"),
         )
     }

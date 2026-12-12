@@ -13,15 +13,15 @@ import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
-import io.github.isatten.doorbellus.sip.endpointOutputOf
 import io.github.isatten.doorbellus.sip.confirmedAudio
+import io.github.isatten.doorbellus.sip.endpointOutputOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 
@@ -112,7 +112,10 @@ internal class TelecomCalls(
                     var last: CallState = live
                     var audio: Job? = null
                     engine.call
-                        .transformWhile { emit(it); it.callId == id && it.isLive }
+                        .transformWhile {
+                            emit(it)
+                            it.callId == id && it.isLive
+                        }
                         .collect {
                             last = it
                             if (it is CallState.Active && it.id == id && !answeredBySystem) {
@@ -120,12 +123,18 @@ internal class TelecomCalls(
                                 log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
                             }
                             // Once Telecom has it answered: endpoint requests before that may be refused.
-                            if (it is CallState.Active && it.id == id && audio == null) audio = followAudio(id)
+                            if (it is CallState.Active && it.id == id && audio == null) {
+                                audio = followAudio(id)
+                            }
                         }
                     audio?.cancel()
                     mute.cancel()
                     // How it ended, if we saw its end (a newer call may have replaced it).
-                    val cause = if (last.callId == id) telecomDisconnectCause(last) else DisconnectCause.LOCAL
+                    val cause = if (last.callId == id) {
+                        telecomDisconnectCause(last)
+                    } else {
+                        DisconnectCause.LOCAL
+                    }
                     log("disconnect", disconnect(DisconnectCause(cause)))
                 }
             }
@@ -142,15 +151,19 @@ internal class TelecomCalls(
      * moved to), and a press of the button is carried out by asking Telecom ([TelecomRoute]).
      */
     private fun CallControlScope.followAudio(id: Long): Job = launch {
-        val route = TelecomRoute<CallEndpointCompat>({ endpointOutputOf(it.type) }, { it.identifier })
+        val route =
+            TelecomRoute<CallEndpointCompat>({ endpointOutputOf(it.type) }, { it.identifier })
         combine(
-            engine.callAudio.filter { it.callId == id }.map { it.speakerRequest }.distinctUntilChanged(),
+            engine.callAudio.filter { it.callId == id }
+                .map { it.speakerRequest }.distinctUntilChanged(),
             availableEndpoints,
             currentCallEndpoint,
         ) { request, endpoints, current -> Triple(request, endpoints, current) }
             .collect { (request, endpoints, current) ->
-                val (output, personal) =
-                    confirmedAudio(endpointOutputOf(current.type), endpoints.mapNotNull { endpointOutputOf(it.type) })
+                val (output, personal) = confirmedAudio(
+                    endpointOutputOf(current.type),
+                    endpoints.mapNotNull { endpointOutputOf(it.type) },
+                )
                 engine.setSystemOutput(id, output, personal)
                 route.next(request, endpoints, current)
                     ?.let { log("endpoint change to ${it.name}", requestEndpointChange(it)) }
@@ -158,7 +171,9 @@ internal class TelecomCalls(
     }
 
     private fun log(what: String, result: CallControlResult) {
-        if (result is CallControlResult.Error) Log.w(TAG, "Telecom: $what failed (${result.errorCode})")
+        if (result is CallControlResult.Error) {
+            Log.w(TAG, "Telecom: $what failed (${result.errorCode})")
+        }
     }
 
     private companion object {

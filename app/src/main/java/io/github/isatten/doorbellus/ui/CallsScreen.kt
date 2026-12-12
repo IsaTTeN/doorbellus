@@ -55,9 +55,9 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.CallResult
 import io.github.isatten.doorbellus.history.formatDuration
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * The call history (#25): every doorbell call, newest first, with the caller's photo when
@@ -85,7 +85,9 @@ fun CallsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ScreenHeader(stringResource(R.string.calls), onBack) }
             if (records.isNotEmpty()) {
-                TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.delete_all)) }
+                TextButton(onClick = {
+                    confirmClear = true
+                }) { Text(stringResource(R.string.delete_all)) }
             }
         }
         if (records.isEmpty()) {
@@ -105,9 +107,16 @@ fun CallsScreen(
             title = { Text(record.doorbellName) },
             text = {
                 // Scrolls: with large text the buttons must stay reachable.
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     record.photo?.let { name ->
-                        Photo(photoFile(name), sample = 1, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9))
+                        Photo(
+                            photoFile(name),
+                            sample = 1,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9),
+                        )
                     }
                     Text(callSummary(record))
                     // Keep: through the history's and the recordings' cleanups, and Delete all.
@@ -121,34 +130,66 @@ fun CallsScreen(
                                 contentDescription = keepLabel
                                 role = Role.Switch
                                 toggleableState = ToggleableState(record.pinned)
-                                onClick { togglePin(); true }
+                                onClick {
+                                    togglePin()
+                                    true
+                                }
                             },
                         ) {
                             Icon(
-                                painterResource(if (record.pinned) R.drawable.ic_push_pin else R.drawable.ic_push_pin_outline),
+                                painterResource(
+                                    if (record.pinned) {
+                                        R.drawable.ic_push_pin
+                                    } else {
+                                        R.drawable.ic_push_pin_outline
+                                    },
+                                ),
                                 contentDescription = null,
                             )
-                            Text(stringResource(if (record.pinned) R.string.kept else R.string.keep), Modifier.padding(start = 8.dp))
+                            Text(
+                                stringResource(if (record.pinned) R.string.kept else R.string.keep),
+                                Modifier.padding(start = 8.dp),
+                            )
                         }
                     }
-                    Help(stringResource(if (record.pinned) R.string.kept_help else R.string.keep_help))
+                    Help(
+                        stringResource(
+                            if (record.pinned) R.string.kept_help else R.string.keep_help,
+                        ),
+                    )
                     if (record.recording != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(onClick = { onPlay(record) }) {
                                 Icon(
-                                    painterResource(if (record.recordingVideo) R.drawable.ic_videocam else R.drawable.ic_mic),
+                                    painterResource(
+                                        if (record.recordingVideo) {
+                                            R.drawable.ic_videocam
+                                        } else {
+                                            R.drawable.ic_mic
+                                        },
+                                    ),
                                     contentDescription = null,
                                 )
-                                Text(stringResource(R.string.play_recording), Modifier.padding(start = 8.dp))
+                                Text(
+                                    stringResource(R.string.play_recording),
+                                    Modifier.padding(start = 8.dp),
+                                )
                             }
-                            IconButton(onClick = { onShare(record) }, modifier = Modifier.padding(start = 8.dp)) {
-                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share_recording))
+                            IconButton(onClick = {
+                                onShare(record)
+                            }, modifier = Modifier.padding(start = 8.dp)) {
+                                Icon(
+                                    painterResource(R.drawable.ic_share),
+                                    contentDescription = stringResource(R.string.share_recording),
+                                )
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { openId = null }) { Text(stringResource(R.string.close)) } },
+            confirmButton = {
+                TextButton(onClick = { openId = null }) { Text(stringResource(R.string.close)) }
+            },
             dismissButton = {
                 TextButton(onClick = {
                     openId = null
@@ -169,7 +210,11 @@ fun CallsScreen(
                     onDelete(id)
                 }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDeletePinned = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmDeletePinned = null
+                }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 
@@ -189,7 +234,11 @@ fun CallsScreen(
                     onClear()
                 }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 }
@@ -205,13 +254,24 @@ private fun CallRow(record: CallRecord, photoFile: (String) -> File, onClick: ()
         if (photo != null) {
             Photo(photoFile(photo), sample = 4, modifier = thumb)
         } else {
-            Box(thumb.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_videocam), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(
+                thumb.background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_videocam),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(record.doorbellName, style = MaterialTheme.typography.titleSmall)
-            Text(callSummary(record), style = MaterialTheme.typography.bodySmall, color = resultColor(record.result))
+            Text(
+                callSummary(record),
+                style = MaterialTheme.typography.bodySmall,
+                color = resultColor(record.result),
+            )
         }
         if (record.pinned) {
             Icon(
@@ -223,7 +283,9 @@ private fun CallRow(record: CallRecord, photoFile: (String) -> File, onClick: ()
         }
         if (record.recording != null) {
             Icon(
-                painterResource(if (record.recordingVideo) R.drawable.ic_videocam else R.drawable.ic_mic),
+                painterResource(
+                    if (record.recordingVideo) R.drawable.ic_videocam else R.drawable.ic_mic,
+                ),
                 contentDescription = stringResource(R.string.recorded),
                 tint = MaterialTheme.colorScheme.primary,
             )
@@ -245,7 +307,8 @@ private fun callSummary(record: CallRecord): String {
         },
     )
     val time = DateUtils.formatDateTime(
-        context, record.startedAt,
+        context,
+        record.startedAt,
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
     )
     return listOfNotNull(result, record.talkMs?.let(::formatDuration), time).joinToString(" · ")
@@ -262,12 +325,20 @@ private fun resultColor(result: CallResult) = when (result) {
 private fun Photo(file: File, sample: Int, modifier: Modifier) {
     val bitmap by produceState<ImageBitmap?>(null, file, sample) {
         value = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            BitmapFactory.decodeFile(
+                file.path,
+                BitmapFactory.Options().apply { inSampleSize = sample },
+            )?.asImageBitmap()
         }
     }
     val image = bitmap
     if (image != null) {
-        Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+        Image(
+            image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
     }

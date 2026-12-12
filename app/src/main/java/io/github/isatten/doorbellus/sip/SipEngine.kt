@@ -51,6 +51,7 @@ interface SipEngine {
 
     /** Decline call [callId] while ringing, or end it once answered (ignored if not current). */
     fun hangUp(callId: Long)
+
     /** Sends the door code in call [callId]; groups still pending are dropped if it ends. */
     fun sendDtmf(callId: Long, digits: String)
 
@@ -146,6 +147,7 @@ enum class EndReason {
  */
 sealed interface CallState {
     data object Idle : CallState
+
     /** [from]: the caller's name for display; [caller]: its SIP user (extension), to tell doorbells apart. */
     data class Incoming(val from: String, val id: Long = 0, val caller: String = "") : CallState
     data class Active(val from: String, val id: Long = 0, val caller: String = "") : CallState
