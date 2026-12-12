@@ -4,6 +4,9 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import io.github.isatten.doorbellus.net.HttpTimeouts
+import io.github.isatten.doorbellus.net.openHttp
+import io.github.isatten.doorbellus.net.use
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -21,6 +24,8 @@ private const val HA_PORT = 8123
 
 /** How often the sensor is read while a call is answered. */
 private const val POLL_MS = 1_000L
+
+private val TIMEOUTS = HttpTimeouts(connectMs = 3_000, readMs = 3_000)
 
 private const val TAG = "DoorBellus"
 
@@ -79,18 +84,12 @@ fun parseDoorState(json: String): DoorState =
 /** One read of the sensor at [url]. Never logs the token. */
 private suspend fun readDoorState(url: String, token: String): DoorState =
     withContext(Dispatchers.IO) {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 3_000
-            conn.readTimeout = 3_000
+        openHttp(URL(url), TIMEOUTS).use { conn ->
             conn.setRequestProperty("Authorization", "Bearer $token")
             conn.setRequestProperty("Accept", "application/json")
             val code = conn.responseCode
             if (code != HttpURLConnection.HTTP_OK) error("HTTP $code")
             parseDoorState(conn.inputStream.bufferedReader().use { it.readText() })
-        } finally {
-            conn.disconnect()
         }
     }
 

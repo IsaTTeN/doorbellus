@@ -1,4 +1,4 @@
-package io.github.isatten.doorbellus.history
+package io.github.isatten.doorbellus.net
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -6,8 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** HTTP authentication for the caller's photo: door stations ask for Digest (#25). */
-class SnapshotAuthTest {
+/** Authentication for the caller's photo (HTTP) and the camera check (RTSP): door stations ask for Digest (#25). */
+class HttpAuthTest {
     /** The worked example of RFC 2617, section 3.5. */
     @Test fun `digest answer matches the RFC example`() {
         val challenge = """Digest realm="testrealm@host.com", qop="auth,auth-int", """ +
@@ -59,9 +59,4 @@ class SnapshotAuthTest {
 
     @Test fun `quoted values may hold commas`() =
         assertEquals("a, b", digestParams("""realm="a, b", nonce=x""")["realm"])
-
-    @Test fun `only a jpeg is kept`() {
-        assertTrue(isJpeg(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
-        assertFalse(isJpeg("<html>".toByteArray()))
-    }
 }

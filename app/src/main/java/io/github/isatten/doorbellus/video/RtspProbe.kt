@@ -1,8 +1,8 @@
 package io.github.isatten.doorbellus.video
 
 import android.util.Log
-import io.github.isatten.doorbellus.history.authorization
-import io.github.isatten.doorbellus.history.digestParams
+import io.github.isatten.doorbellus.net.authorization
+import io.github.isatten.doorbellus.net.digestParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
