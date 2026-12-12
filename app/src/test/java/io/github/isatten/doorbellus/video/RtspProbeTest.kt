@@ -1,6 +1,6 @@
 package io.github.isatten.doorbellus.video
 
-import io.github.isatten.doorbellus.history.digestParams
+import io.github.isatten.doorbellus.net.digestParams
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
