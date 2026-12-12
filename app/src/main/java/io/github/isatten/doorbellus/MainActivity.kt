@@ -20,6 +20,7 @@ import io.github.isatten.doorbellus.ui.RestorePasswordDialog
 import io.github.isatten.doorbellus.ui.BackupPasswordDialog
 import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.saveToDownloads
+import io.github.isatten.doorbellus.data.readBackupFile
 import io.github.isatten.doorbellus.data.restoreBackup
 import io.github.isatten.doorbellus.data.makeBackup
 import io.github.isatten.doorbellus.data.backupFileName
@@ -283,7 +284,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     restoreError = null
                                     restoreFile = withContext(Dispatchers.IO) {
-                                        runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
+                                        runCatching { contentResolver.openInputStream(uri)!!.use(::readBackupFile) }.getOrNull()
                                     }
                                     if (restoreFile == null) toast(R.string.restore_unreadable)
                                 }

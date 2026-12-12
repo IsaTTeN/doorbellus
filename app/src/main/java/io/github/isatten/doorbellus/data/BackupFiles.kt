@@ -3,7 +3,9 @@ package io.github.isatten.doorbellus.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 
 /*
  * Making and restoring a settings backup (#63) on the phone: the stored settings and the
@@ -28,6 +30,8 @@ suspend fun makeBackup(context: Context, settings: DoorbellSettings, password: C
  */
 suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: ByteArray, password: CharArray) {
     val content = withContext(Dispatchers.Default) { decryptBackup(file, password) }
+    // The settings first, in one write: if the photos then fail, only pictures are missing.
+    settings.import(content.settings)
     withContext(Dispatchers.IO) {
         homePhotoFile(context, "x").parentFile?.let { dir ->
             dir.listFiles()?.forEach(File::delete)
@@ -38,5 +42,21 @@ suspend fun restoreBackup(context: Context, settings: DoorbellSettings, file: By
             if (id.all { it.isLetterOrDigit() || it == '-' }) homePhotoFile(context, id).writeBytes(jpeg)
         }
     }
-    settings.import(content.settings)
+}
+
+/**
+ * The bytes of a backup file from [input], or null if it is larger than [limit]: a wrong
+ * file picked by mistake (a video, say) must not fill the memory before it is turned down.
+ */
+fun readBackupFile(input: InputStream, limit: Long = BACKUP_MAX_BYTES): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    var total = 0L
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) return out.toByteArray()
+        total += n
+        if (total > limit) return null
+        out.write(buffer, 0, n)
+    }
 }

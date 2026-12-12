@@ -1,8 +1,10 @@
 package io.github.isatten.doorbellus.data
 
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,4 +70,18 @@ class BackupTest {
 
     @Test fun `the file name carries the date`() =
         assertEquals("DoorBellus-backup-2026-12-10_20-30.doorbellus", backupFileName("2026-12-10_20-30"))
+
+    @Test fun `a file asking for endless key rounds is turned down at once`() {
+        for (rounds in listOf(0, -1, BACKUP_ITERATIONS_MAX + 1, Int.MAX_VALUE)) {
+            val json = JSONObject(String(encrypt(), Charsets.UTF_8)).put("iterations", rounds)
+            val e = assertThrows(BackupException::class.java) { decryptBackup(json.toString().toByteArray(), "correct horse".toCharArray()) }
+            assertEquals(BackupException.Reason.NOT_A_BACKUP, e.reason)
+        }
+    }
+
+    @Test fun `a backup file is read whole up to the limit, and not past it`() {
+        val bytes = ByteArray(200_000) { it.toByte() }
+        assertArrayEquals(bytes, readBackupFile(bytes.inputStream(), limit = 200_000))
+        assertNull(readBackupFile(bytes.inputStream(), limit = 199_999))
+    }
 }
