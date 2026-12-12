@@ -120,6 +120,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       con puerto) y «Registros de depuración» antes de «Acerca de» (#73).
 - [x] Datos del vídeo bajo la imagen (RTSP o SIP, formato, resolución, tiempo de la
       primera imagen), idioma de la app y contacto en «Acerca de» (#75).
+- [x] Cámaras Reolink: LED de cámara, vídeo que se paraba esperando el audio y
+      cámara interior en blanco (#81).
 - [x] Copia de seguridad de todos los ajustes (contraseñas y fotos propias incluidas)
       en Descargas/DoorBellus, cifrada con una contraseña del usuario (AES-256-GCM,
       PBKDF2), para cambiar de móvil o reinstalar (#63).

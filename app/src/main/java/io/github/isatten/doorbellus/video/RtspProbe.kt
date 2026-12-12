@@ -1,6 +1,8 @@
 package io.github.isatten.doorbellus.video
 
+import android.util.Log
 import io.github.isatten.doorbellus.history.authorization
+import io.github.isatten.doorbellus.history.digestParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
@@ -16,16 +18,23 @@ import java.net.URI
 
 /**
  * True when the RTSP server at [url] (`rtsp://user:pass@host:port/path?query`, credentials
- * optional and percent-encoded) describes the stream; false on any failure. Never logs:
- * the address holds the password.
+ * optional and percent-encoded) describes the stream; false on any failure. Logs why it
+ * failed, never the address: it holds the password.
  */
 suspend fun probeRtsp(url: String, timeoutMs: Int = PROBE_TIMEOUT_MS): Boolean = withContext(Dispatchers.IO) {
-    runCatching { describe(url, timeoutMs) }.getOrDefault(false)
+    val why = try {
+        describe(url, timeoutMs)
+    } catch (e: Exception) {
+        e.javaClass.simpleName
+    }
+    if (why != null) Log.d(TAG, "Camera check failed: $why")
+    why == null
 }
 
-private fun describe(url: String, timeoutMs: Int): Boolean {
+/** Null when the camera describes the stream; otherwise why not. */
+private fun describe(url: String, timeoutMs: Int): String? {
     val uri = URI(url)
-    if (!uri.scheme.equals("rtsp", ignoreCase = true) || uri.host == null) return false
+    if (!uri.scheme.equals("rtsp", ignoreCase = true) || uri.host == null) return "not an rtsp address"
     val (user, password) = uri.userInfo?.split(':', limit = 2)?.let { it[0] to it.getOrElse(1) { "" } } ?: ("" to "")
     // The address as requested: without the credentials, which go in Authorization.
     val target = buildString {
@@ -33,23 +42,72 @@ private fun describe(url: String, timeoutMs: Int): Boolean {
         append(uri.rawPath.ifEmpty { "/" })
         uri.rawQuery?.let { append('?').append(it) }
     }
-    Socket().use { socket ->
-        socket.connect(InetSocketAddress(uri.host, if (uri.port > 0) uri.port else RTSP_PORT), timeoutMs)
-        socket.soTimeout = timeoutMs
-        val output = socket.getOutputStream()
-        val input = socket.getInputStream().buffered()
-        output.write(describeRequest(target, 1, null).toByteArray())
-        var response = readResponse(input) ?: return false
-        if (response.status == 401 && user.isNotEmpty()) {
-            val challenge = response.headers["www-authenticate"] ?: return false
-            val header = authorization(challenge, user, password, target, method = "DESCRIBE") ?: return false
-            // The body of the 401, if any, is read first so the next answer starts clean.
-            skip(input, response.contentLength)
-            output.write(describeRequest(target, 2, header).toByteArray())
-            response = readResponse(input) ?: return false
-        }
-        return response.status == 200
+    val address = InetSocketAddress(uri.host, if (uri.port > 0) uri.port else RTSP_PORT)
+    RtspConnection(address, timeoutMs).use { first ->
+        val response = first.send(describeRequest(target, 1, null)) ?: return "no answer"
+        if (response.status == 200) return null
+        if (response.status != 401) return "status ${response.status}"
+        if (user.isEmpty()) return "status 401, no user"
+        // Cameras may offer several schemes (Reolink: Basic and Digest): Digest first.
+        val challenges = response.headers("www-authenticate")
+        val challenge = challenges.firstOrNull { it.trim().startsWith("digest", ignoreCase = true) } ?: challenges.firstOrNull()
+            ?: return "status 401 without a challenge"
+        val header = authorization(challenge, user, password, target, method = "DESCRIBE")
+            ?: return "unsupported authentication"
+        // On the same connection, without waiting as long; some cameras close it (or reset it)
+        // after a 401: then on a new one.
+        val answer = runCatching {
+            first.skip(response.contentLength)
+            first.waitAtMost(RETRY_TIMEOUT_MS)
+            first.send(describeRequest(target, 2, header))
+        }.getOrNull()
+            ?: RtspConnection(address, timeoutMs).use { it.send(describeRequest(target, 1, header)) }
+            ?: return "no answer after authenticating"
+        if (answer.status == 200) return null
+        // What the camera asked and answered, by shape only: no realm, nonce nor password.
+        val asked = challenges.joinToString(" | ") { shape(it) }
+        val again = answer.headers("www-authenticate").joinToString(" | ") { shape(it) }
+        return "status ${answer.status} after authenticating; asked: $asked; then: $again"
     }
+}
+
+/** A challenge's scheme and parameter names, with the values of the harmless ones (`Digest realm nonce qop=auth`). */
+private fun shape(challenge: String): String {
+    val scheme = challenge.trim().substringBefore(' ')
+    val params = digestParams(challenge.trim().substringAfter(' ', ""))
+    return scheme + params.entries.joinToString("") { (k, v) ->
+        if (k in setOf("qop", "algorithm", "stale")) " $k=$v" else " $k"
+    }
+}
+
+/** One TCP connection to a camera's RTSP server. */
+private class RtspConnection(address: InetSocketAddress, timeoutMs: Int) : AutoCloseable {
+    // Closed if it can't connect: a camera that is off would otherwise leave one open per check.
+    private val socket = Socket().also { s ->
+        try {
+            s.connect(address, timeoutMs)
+            s.soTimeout = timeoutMs
+        } catch (e: Exception) {
+            s.close()
+            throw e
+        }
+    }
+    private val input = socket.getInputStream().buffered()
+
+    /** Sends [request] and reads the answer's head; null if the camera closed the connection. */
+    fun send(request: String): RtspResponse? {
+        socket.getOutputStream().write(request.toByteArray())
+        return readResponse(input)
+    }
+
+    fun skip(bytes: Int) = skip(input, bytes)
+
+    /** Shortens how long a read may wait, down from the connection's timeout. */
+    fun waitAtMost(ms: Int) {
+        socket.soTimeout = minOf(socket.soTimeout, ms)
+    }
+
+    override fun close() = socket.close()
 }
 
 internal fun describeRequest(target: String, cseq: Int, authorization: String?): String = buildString {
@@ -61,8 +119,11 @@ internal fun describeRequest(target: String, cseq: Int, authorization: String?):
     append("\r\n")
 }
 
-internal class RtspResponse(val status: Int, val headers: Map<String, String>) {
-    val contentLength: Int get() = headers["content-length"]?.trim()?.toIntOrNull() ?: 0
+/** An answer's status and headers, names in lower case; a header may come more than once. */
+internal class RtspResponse(val status: Int, private val all: List<Pair<String, String>>) {
+    fun headers(name: String): List<String> = all.filter { it.first == name }.map { it.second }
+    fun header(name: String): String? = headers(name).firstOrNull()
+    val contentLength: Int get() = header("content-length")?.trim()?.toIntOrNull() ?: 0
 }
 
 /** The status and headers (names in lower case) of the next RTSP answer; null if it isn't one. */
@@ -71,7 +132,7 @@ internal fun readResponse(input: InputStream): RtspResponse? {
     val status = lines.firstOrNull()?.split(' ')?.takeIf { it.size >= 2 && it[0].startsWith("RTSP/") }
         ?.get(1)?.toIntOrNull() ?: return null
     val headers = lines.drop(1).filter { ':' in it }
-        .associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
+        .map { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
     return RtspResponse(status, headers)
 }
 
@@ -100,8 +161,10 @@ private fun skip(input: InputStream, bytes: Int) {
     }
 }
 
+private const val TAG = "DoorBellus"
 private const val RTSP_PORT = 554
 private const val PROBE_TIMEOUT_MS = 4_000
+private const val RETRY_TIMEOUT_MS = 2_000
 private const val MAX_LINE = 8 * 1024
 private const val MAX_HEADERS = 64
 private const val MAX_BODY = 64 * 1024

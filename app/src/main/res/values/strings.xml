@@ -127,7 +127,7 @@
     <string name="history_days">Keep calls for</string>
     <string name="history_forever">Always</string>
     <string name="snapshot_address">Photo address (optional)</string>
-    <string name="snapshot_address_help">For the photo in the call history: an HTTP address that returns a JPEG, with {user}, {pass} and {host} as above. Example: http://{host}/snapshot.jpg. Empty: no photo.</string>
+    <string name="snapshot_address_help">For the home screen card and the photo in the call history: an HTTP address that returns a JPEG, with {user}, {pass} and {host} as above. Example: http://{host}/snapshot.jpg. Empty: no photo.</string>
     <plurals name="history_n_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
@@ -162,7 +162,7 @@
     <string name="section_home_picture">On the home screen</string>
     <string name="home_picture_camera">Camera picture</string>
     <string name="home_picture_photo">My own photo</string>
-    <string name="home_picture_camera_help">A picture from the camera, taken again every 5 minutes while the app is open. Black if the camera can\'t be reached.</string>
+    <string name="home_picture_camera_help">A picture from the camera, taken again every minute while the home screen is open. Black if the camera can\'t be reached.</string>
     <string name="home_picture_photo_help">A photo you choose: the home screen never shows the outside.</string>
     <string name="choose_photo">Choose photo</string>
     <string name="change_photo">Change photo</string>

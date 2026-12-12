@@ -107,6 +107,13 @@ builds that CI attaches to each pull request.
 - Registering again after returning to the app or changing network (it answered
   503).
 
+- Reolink cameras: the camera LED stayed red (the check answered the password with a
+  field the camera refuses); with Listen on, the picture stopped at its first image
+  waiting for sound that never came, and now plays without it; the indoor camera
+  could stay blank under the doorbell's video [#81].
+- A camera with sparse key frames stayed several seconds behind live for the whole
+  view: the picture now plays faster until it catches up [#81].
+
 ### Known issues
 
 - Calls can be lost while the phone switches between Wi-Fi and mobile data [#30].
