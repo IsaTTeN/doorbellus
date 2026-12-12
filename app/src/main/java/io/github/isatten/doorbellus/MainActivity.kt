@@ -359,9 +359,13 @@ class MainActivity : ComponentActivity() {
                                 config = e,
                                 onChange = ::edit,
                                 // Recordings from before their size was kept: their file's, if in the app.
+                                // Kept calls' apart: they don't count towards the limit (#83).
                                 recordingsBytes = remember(records) {
-                                    records.sumOf { r ->
-                                        r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { app.history.recordingFile(it).length() } ?: 0L
+                                    records.partition { !it.pinned }.let { (counted, kept) ->
+                                        fun List<CallRecord>.bytes() = sumOf { r ->
+                                            r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { app.history.recordingFile(it).length() } ?: 0L
+                                        }
+                                        counted.bytes() to kept.bytes()
                                     }
                                 },
                                 folderName = folderName,

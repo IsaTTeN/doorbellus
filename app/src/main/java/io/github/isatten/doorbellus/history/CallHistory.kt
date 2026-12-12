@@ -42,11 +42,16 @@ class CallHistory(
 
     /**
      * Adds [record], or replaces the one with its id, keeping its photo and recording if
-     * [record] has none (they arrive apart from the call's states).
+     * [record] has none (they arrive apart from the call's states), and its Keep: the user
+     * may keep a call while it still rings or goes on (#83).
      */
     suspend fun put(record: CallRecord) = change { list ->
         val old = list.firstOrNull { it.id == record.id }
-        val kept = record.copy(photo = record.photo ?: old?.photo, recording = record.recording ?: old?.recording)
+        val kept = record.copy(
+            photo = record.photo ?: old?.photo,
+            recording = record.recording ?: old?.recording,
+            pinned = record.pinned || old?.pinned == true,
+        )
         listOf(kept) + list.filter { it.id != record.id }
     }
 
@@ -95,7 +100,10 @@ class CallHistory(
         list.filter { it.pinned }
     }
 
-    /** Marks call [id] to keep through every cleanup, or not (#83). */
+    /**
+     * Marks call [id] to keep through every cleanup, or not (#83). Unkept, it goes at the
+     * next cleanup (after a call), not at once: a stray tap can still be undone.
+     */
     suspend fun setPinned(id: Long, pinned: Boolean) = change { list ->
         list.map { if (it.id == id) it.copy(pinned = pinned) else it }
     }

@@ -125,7 +125,7 @@ val RECORDING_SPACE_CHOICES_MB = listOf(500, 1000, 2000, 5000, 0)
 /**
  * The calls whose recording goes [now]: those older than [days] ([KEEP_FOREVER]: none), then
  * the oldest ones until the rest take at most [maxBytes] (0 or less: no limit). The newest
- * recording always stays, even alone over the limit. [size] gives a recording's size.
+ * recording not kept always stays, even alone over the limit. [size] gives a recording's size.
  * Pinned calls' recordings never go, nor count towards [maxBytes]: else a few kept videos
  * could fill the space and push every other recording out.
  */

@@ -158,7 +158,7 @@
     <string name="recording_days_help">Deleting a call from the history also deletes its recording. Kept calls are never deleted.</string>
     <string name="recording_space">Maximum space</string>
     <string name="recording_space_unlimited">No limit</string>
-    <string name="recording_space_help">Past it, the oldest recordings are deleted; kept calls\' don\'t count. They now take %1$s.</string>
+    <string name="recording_space_help">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s.</string>
     <string name="section_home_picture">On the home screen</string>
     <string name="home_picture_camera">Camera picture</string>
     <string name="home_picture_photo">My own photo</string>
@@ -214,4 +214,5 @@
         <item quantity="one">%1$d kept call stays.</item>
         <item quantity="other">%1$d kept calls stay.</item>
     </plurals>
+    <string name="recording_space_help_kept">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s, plus %2$s of kept calls.</string>
 </resources>

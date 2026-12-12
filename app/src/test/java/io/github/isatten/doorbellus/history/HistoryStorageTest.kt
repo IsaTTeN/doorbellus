@@ -163,6 +163,15 @@ class HistoryStorageTest {
         assertEquals(emptyList<CallRecord>(), h.records.value)
     }
 
+    /** Kept while it still rang: the call's next states mustn't undo it. */
+    @Test fun `a call kept while it rings stays kept when it ends`() = runBlocking {
+        val h = CallHistory(tmp.newFolder(), scope)
+        h.put(answered.copy(endedAt = null))
+        h.setPinned(7, true)
+        h.put(answered) // the service's record of the ended call, without the pin
+        assertTrue(h.records.value.single().pinned)
+    }
+
     @Test fun `a kept call is stored as kept`() =
         assertEquals(listOf(answered.copy(pinned = true)), decodeRecords(encodeRecords(listOf(answered.copy(pinned = true)))))
 

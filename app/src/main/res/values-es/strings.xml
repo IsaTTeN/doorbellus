@@ -213,4 +213,5 @@
         <item quantity="one">Se queda %1$d llamada conservada.</item>
         <item quantity="other">Se quedan %1$d llamadas conservadas.</item>
     </plurals>
+    <string name="recording_space_help_kept">Al pasarse, se borran las grabaciones más antiguas; las de llamadas conservadas no cuentan. Ahora ocupan %1$s, más %2$s de llamadas conservadas.</string>
 </resources>
