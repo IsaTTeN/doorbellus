@@ -95,6 +95,10 @@ screens, just a doorbell.
 |---|---|---|
 | Dahua VTO2311R-WP | V4.810 | primary target, working |
 
+| Camera (as doorbell or indoor camera) | Status |
+|---|---|
+| Reolink, RTSP sub stream | working; its sound (AAC-LATM) doesn't play, the picture goes on without it |
+
 | Phone | Android | Status |
 |---|---|---|
 | Google Pixel 9 Pro XL | 17 | working |
@@ -102,6 +106,12 @@ screens, just a doorbell.
 
 Measured behaviour of this doorbell (SIP, RTSP, snapshots, timings) is in
 [docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md).
+
+A Reolink camera's still image (for the home card and the call history), as
+the doorbell's snapshot address:
+`http://{host}/cgi-bin/api.cgi?cmd=Snap&channel=0&rs=doorbellus&user={user}&password={pass}`
+(HTTP must be on in the camera's network settings). Set its sub stream's I-frame
+interval to 1x, or the first image can take several seconds.
 
 DoorBellus is an independent project and is not affiliated with or endorsed by
 any doorbell manufacturer.

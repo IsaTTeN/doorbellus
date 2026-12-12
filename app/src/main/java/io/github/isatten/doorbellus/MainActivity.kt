@@ -20,6 +20,7 @@ import io.github.isatten.doorbellus.ui.RestorePasswordDialog
 import io.github.isatten.doorbellus.ui.BackupPasswordDialog
 import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.saveToDownloads
+import io.github.isatten.doorbellus.data.readBackupFile
 import io.github.isatten.doorbellus.data.restoreBackup
 import io.github.isatten.doorbellus.data.makeBackup
 import io.github.isatten.doorbellus.data.backupFileName
@@ -230,6 +231,7 @@ class MainActivity : ComponentActivity() {
                                 onPlay = ::play,
                                 onShare = ::share,
                                 onDelete = { id -> scope.launch { app.history.delete(id) } },
+                                onPin = { id, pinned -> scope.launch { app.history.setPinned(id, pinned) } },
                                 onClear = { scope.launch { app.history.clear() } },
                                 onBack = { screen = Screen.Home },
                                 modifier = Modifier.padding(padding),
@@ -282,7 +284,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     restoreError = null
                                     restoreFile = withContext(Dispatchers.IO) {
-                                        runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull()
+                                        runCatching { contentResolver.openInputStream(uri)!!.use(::readBackupFile) }.getOrNull()
                                     }
                                     if (restoreFile == null) toast(R.string.restore_unreadable)
                                 }
@@ -358,9 +360,13 @@ class MainActivity : ComponentActivity() {
                                 config = e,
                                 onChange = ::edit,
                                 // Recordings from before their size was kept: their file's, if in the app.
+                                // Kept calls' apart: they don't count towards the limit (#83).
                                 recordingsBytes = remember(records) {
-                                    records.sumOf { r ->
-                                        r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { app.history.recordingFile(it).length() } ?: 0L
+                                    records.partition { !it.pinned }.let { (counted, kept) ->
+                                        fun List<CallRecord>.bytes() = sumOf { r ->
+                                            r.recordingBytes ?: r.recording?.takeUnless(::isDocument)?.let { app.history.recordingFile(it).length() } ?: 0L
+                                        }
+                                        counted.bytes() to kept.bytes()
                                     }
                                 },
                                 folderName = folderName,

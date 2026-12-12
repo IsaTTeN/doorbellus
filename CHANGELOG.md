@@ -57,6 +57,9 @@ builds that CI attaches to each pull request.
   default, inside the app, or another folder), how many days to keep recordings and
   how much space they may take [#54].
 - Play and share a recording from the call history [#54].
+- Keep a call: a pinned call, with its photo and recording, stays through the history's
+  and the recordings' cleanups and Delete all; kept recordings don't count towards the
+  space limit [#83].
 
 **Settings and app**
 - Settings are stored as they are edited, without a Save button [#40].
@@ -106,6 +109,13 @@ builds that CI attaches to each pull request.
   [#9, #22].
 - Registering again after returning to the app or changing network (it answered
   503).
+
+- Reolink cameras: the camera LED stayed red (the check answered the password with a
+  field the camera refuses); with Listen on, the picture stopped at its first image
+  waiting for sound that never came, and now plays without it; the indoor camera
+  could stay blank under the doorbell's video [#81].
+- A camera with sparse key frames stayed several seconds behind live for the whole
+  view: the picture now plays faster until it catches up [#81].
 
 ### Known issues
 
