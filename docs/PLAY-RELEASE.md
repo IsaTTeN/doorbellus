@@ -27,14 +27,13 @@ Play Console. Checked against `main` on 2026-12-12 (version 0.9.0).
       Uninstall it afterwards: with the same SIP account, two installs register
       twice and the PBX may keep only one of them.
 - [x] **Store icon and feature graphic** in `design/DoorBellus/play/` (step 4).
-- [ ] **Phone screenshots** (step 4).
+- [x] **Phone screenshots** in English, `design/DoorBellus/play/screenshots/en/` (step 4).
 - [ ] **Demo video** of the background service (step 6), on an unlisted YouTube link.
 - [x] **A test SIP account for reviewers** (step 5): two accounts on a public SIP
       provider, kept by the owner (never in the repository).
 - [ ] **Closed test, 12 testers for 14 days:** our account is a personal one created
       in 2026, so the rule applies (step 1).
-- [ ] Encrypt the stored passwords with an Android Keystore key (the
-      `TODO(before release)` in `DoorbellSettings.kt`). Play does not require it.
+- [x] Stored passwords, door codes and token encrypted with an Android Keystore key [#105].
 
 ## Signing
 
@@ -96,9 +95,10 @@ In English, with a Spanish (es-ES) translation:
 - **Phone screenshots:** 2 to 8, each side between 320 and 3840 px and the long side
   at most twice the short one. A raw screenshot of a tall phone (1080×2354) is
   longer than that: fit it on a 1080×1920 (9:16) canvas, also the size that gets
-  the best placement. Suggested: home with doorbell cards, incoming call with
-  video, answered call with the door button, call history, Settings. Use example
-  names, and no real faces, addresses or IPs in the pictures.
+  the best placement. Ready in `design/DoorBellus/play/screenshots/en/`, in order:
+  home, incoming call, answered call, call history, Watch live, Settings. Taken on a
+  real phone with example names; the camera pictures were replaced with a drawn
+  front door, and the status and navigation bars cropped out.
 - **Category:** *Communication*. **Contact email:** info@wadomo.com.
 
 ### 5. App access
