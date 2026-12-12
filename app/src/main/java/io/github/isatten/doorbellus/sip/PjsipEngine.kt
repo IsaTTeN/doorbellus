@@ -472,10 +472,11 @@ class PjsipEngine(context: Context) : SipEngine {
                 return
             }
             val dir = recordingDir ?: return
+            var rec: AudioMediaRecorder? = null
             try {
                 dir.mkdirs()
                 val file = File(dir, "$id.wav")
-                val rec = AudioMediaRecorder().apply { createRecorder(file.path) }
+                rec = AudioMediaRecorder().apply { createRecorder(file.path) }
                 callAudio.startTransmit(rec)
                 microphone.startTransmit(rec)
                 recorder = rec
@@ -484,6 +485,9 @@ class PjsipEngine(context: Context) : SipEngine {
                 Log.i(TAG, "Recording the call")
             } catch (e: Exception) {
                 Log.e(TAG, "Could not start recording", e)
+                // Free it here, on the pjsip thread: left to the GC, its finalizer would
+                // delete it from a thread PJSIP does not know.
+                if (recorder == null) runCatching { rec?.delete() }
             }
         }
 
@@ -595,27 +599,37 @@ class PjsipEngine(context: Context) : SipEngine {
             }
         }
 
+        /**
+         * PJSIP may call this from its media event thread, not the pjsip one (mainThreadOnly
+         * is off): copy what the event says while [prm] is valid, then act on the pjsip
+         * thread, where the call, its video window and [current] may be touched.
+         */
         override fun onCallMediaEvent(prm: OnCallMediaEventParam) {
-            if (current !== this) return
-            try {
-                startVideo()
-            } catch (e: Exception) {
-                Log.e(TAG, "Starting SIP video failed", e)
-            }
             val ev = prm.ev
-            when (ev.type) {
-                // The decoder found the picture size: the first frame is decoded.
-                pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
-                    val fmt = ev.data.fmtChanged
-                    Log.i(TAG, "SIP video ${fmt.newWidth}x${fmt.newHeight}")
-                    // Only a size change once the picture is shown: the hand-over waits for
-                    // a picture actually drawn (videoRendered).
-                    if (_videoSize.value != null && fmt.newWidth > 0 && fmt.newHeight > 0) {
-                        _videoSize.value = VideoSize(fmt.newWidth.toInt(), fmt.newHeight.toInt())
-                    }
+            val type = ev.type
+            val fmt = if (type == pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED) ev.data.fmtChanged else null
+            val width = fmt?.newWidth?.toInt() ?: 0
+            val height = fmt?.newHeight?.toInt() ?: 0
+            post {
+                if (current !== this) return@post
+                try {
+                    startVideo()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Starting SIP video failed", e)
                 }
-                // PJSIP asks the door station for a key frame itself (SIP INFO / RTCP PLI).
-                pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING -> Log.i(TAG, "SIP video: waiting for a key frame")
+                when (type) {
+                    // The decoder found the picture size: the first frame is decoded.
+                    pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
+                        Log.i(TAG, "SIP video ${width}x$height")
+                        // Only a size change once the picture is shown: the hand-over waits for
+                        // a picture actually drawn (videoRendered).
+                        if (_videoSize.value != null && width > 0 && height > 0) {
+                            _videoSize.value = VideoSize(width, height)
+                        }
+                    }
+                    // PJSIP asks the door station for a key frame itself (SIP INFO / RTCP PLI).
+                    pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING -> Log.i(TAG, "SIP video: waiting for a key frame")
+                }
             }
         }
     }
