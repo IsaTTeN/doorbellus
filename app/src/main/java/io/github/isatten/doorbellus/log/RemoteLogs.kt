@@ -4,12 +4,14 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import io.github.isatten.doorbellus.net.HttpTimeouts
+import io.github.isatten.doorbellus.net.openHttp
+import io.github.isatten.doorbellus.net.use
 import io.github.isatten.doorbellus.sip.CallState
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -280,20 +282,14 @@ class RemoteLogs(private val context: Context) {
         val body = ByteArrayOutputStream().also { bytes ->
             GZIPOutputStream(bytes).use { it.write(whole) }
         }.toByteArray()
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.instanceFollowRedirects = false
+        return openHttp(URL(url), UPLOAD_TIMEOUTS).use { conn ->
             conn.requestMethod = "POST"
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 20_000
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/stream+json")
             conn.setRequestProperty("Content-Encoding", "gzip")
             conn.setFixedLengthStreamingMode(body.size)
             conn.outputStream.use { it.write(body) }
-            return conn.responseCode
-        } finally {
-            conn.disconnect()
+            conn.responseCode
         }
     }
 
@@ -312,5 +308,6 @@ class RemoteLogs(private val context: Context) {
         const val NETWORK_SETTLE_S = 3L
         const val CALL_END_UPLOAD_DELAY_S = 2L
         const val MAX_MESSAGE_CHARS = 32_000
+        val UPLOAD_TIMEOUTS = HttpTimeouts(connectMs = 10_000, readMs = 20_000)
     }
 }

@@ -236,4 +236,9 @@ class HistoryStorageTest {
             custom.copy(snapshotTemplate = " http://{user}:{pass}@{host}/snap.jpg ").snapshotUrl(),
         )
     }
+
+    @Test fun `a jpeg is recognised by its first bytes`() {
+        assertTrue(isJpeg(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
+        assertFalse(isJpeg("<html>".toByteArray()))
+    }
 }
