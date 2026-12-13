@@ -2,7 +2,6 @@ package io.github.isatten.doorbellus
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -38,6 +37,7 @@ import io.github.isatten.doorbellus.history.PICKER_START
 import io.github.isatten.doorbellus.history.folderName
 import io.github.isatten.doorbellus.history.isDocument
 import io.github.isatten.doorbellus.home.rememberDoorState
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.ui.BackupRestoreDialogs
 import io.github.isatten.doorbellus.ui.CallsScreen

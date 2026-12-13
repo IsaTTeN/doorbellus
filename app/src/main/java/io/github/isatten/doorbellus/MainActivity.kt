@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -34,6 +33,7 @@ import io.github.isatten.doorbellus.background.shouldRunService
 import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.history.playRecording
 import io.github.isatten.doorbellus.history.shareRecording
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
 import kotlinx.coroutines.flow.distinctUntilChanged

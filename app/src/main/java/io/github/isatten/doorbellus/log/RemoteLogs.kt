@@ -3,7 +3,6 @@ package io.github.isatten.doorbellus.log
 import android.content.Context
 import android.os.Build
 import android.os.Process
-import android.util.Log
 import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.net.HttpTimeouts
 import io.github.isatten.doorbellus.net.openHttp

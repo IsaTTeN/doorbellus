@@ -1,7 +1,7 @@
 package io.github.isatten.doorbellus.video
 
-import android.util.Log
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.net.authorization
 import io.github.isatten.doorbellus.net.digestParams
 import kotlinx.coroutines.Dispatchers

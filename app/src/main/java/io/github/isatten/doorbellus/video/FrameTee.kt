@@ -15,9 +15,9 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
-import android.util.Log
 import android.view.Surface
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

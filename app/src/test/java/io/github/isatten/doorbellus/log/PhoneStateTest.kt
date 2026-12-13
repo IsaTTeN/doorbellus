@@ -141,4 +141,9 @@ class RemoteLogsConfigTest {
         assertEquals("h", r.server)
         assertEquals(listOf("sip", "token", "cam", "hall", "1,2,3", "123"), r.secrets)
     }
+
+    @Test fun `sends nothing while the app writes no logs`() {
+        val c = DoorbellConfig(writeLogs = false, remoteLogs = true, logServer = "h")
+        assertFalse(c.remoteLogsConfig().enabled)
+    }
 }
