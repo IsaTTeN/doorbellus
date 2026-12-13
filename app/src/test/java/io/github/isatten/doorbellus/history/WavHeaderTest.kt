@@ -6,7 +6,7 @@ import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The WAV PJSIP writes for a recorded call (#49), read before encoding it to AAC. */
+/** The WAV PJSIP writes for a recorded call, read before encoding it to AAC. */
 class WavHeaderTest {
     /** A canonical 44-byte header, optionally with an extra chunk before `data`. */
     private fun wav(

@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
- * Settings are stored as the user edits them, with no Save button (#37): leaving Settings
+ * Settings are stored as the user edits them, with no Save button: leaving Settings
  * with Back never loses a change.
  */
 
@@ -16,7 +16,7 @@ internal const val SETTINGS_TYPING_PAUSE_MS = 1_000L
 /**
  * What to store from [edited]: [stored]'s value for any field that is not valid as typed,
  * so an address being typed (or mistyped) never replaces a working one. A cleared address
- * is valid and stored; a doorbell name must not be blank nor another doorbell's (#17).
+ * is valid and stored; a doorbell name must not be blank nor another doorbell's.
  */
 internal fun storable(edited: DoorbellConfig, stored: DoorbellConfig): DoorbellConfig = edited.copy(
     doorbells = edited.doorbells.map { d ->

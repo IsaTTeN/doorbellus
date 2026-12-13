@@ -14,7 +14,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Records the SIP video of the call being recorded (#49): starts the [tee]'s encoder when the
+ * Records the SIP video of the call being recorded: starts the [tee]'s encoder when the
  * engine starts recording a call's audio, from the same time origin, and stops it when the
  * call ends. The video-only MP4 lands in [dir], next to the call's WAV.
  */

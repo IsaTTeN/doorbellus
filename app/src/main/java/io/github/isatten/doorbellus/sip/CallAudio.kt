@@ -3,11 +3,11 @@ package io.github.isatten.doorbellus.sip
 import android.media.AudioDeviceInfo
 import androidx.core.telecom.CallEndpointCompat
 
-/** Where the call's audio is heard (#91). */
+/** Where the call's audio is heard. */
 enum class AudioOutput { SPEAKER, EARPIECE, WIRED_HEADSET, BLUETOOTH }
 
 /**
- * The answered call's audio controls (#91). Every call starts with the microphone on, and on
+ * The answered call's audio controls. Every call starts with the microphone on, and on
  * the loudspeaker (you are looking at the video) unless headphones, a Bluetooth headset, a
  * car or a watch are connected: then on those ([startOnSpeaker]).
  */

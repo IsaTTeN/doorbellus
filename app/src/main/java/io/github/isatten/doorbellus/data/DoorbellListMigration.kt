@@ -6,9 +6,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
 /**
- * From one doorbell to a list (#17). Before, the doorbell's settings were flat keys next to
- * the phone line's; they become doorbell #1, so nobody has to set the app up again. A new
- * install gets an empty doorbell #1, as the app showed before.
+ * From one doorbell to a list. Before, the doorbell's settings were flat keys next to
+ * the phone line's; they become the first doorbell, so nobody has to set the app up again.
+ * A new install gets an empty first doorbell.
  *
  * Runs once, before the store is first read: while there is no doorbell list.
  *
@@ -28,7 +28,7 @@ internal class DoorbellListMigration(
         fun flag(key: String) = prefs[booleanPreferencesKey(key)] ?: false
         val doorbell = Doorbell(
             id = newId(),
-            // The name #38 showed on the call notification, if the user set one.
+            // The name the call notification showed, if the user set one.
             name = text(OLD_NAME).trim().take(DOORBELL_NAME_MAX).ifEmpty { defaultName },
             host = text(OLD_HOST),
             username = text(OLD_USERNAME),

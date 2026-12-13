@@ -1,6 +1,6 @@
 package io.github.isatten.doorbellus.history
 
-/** Where new call recordings are kept (#49). */
+/** Where new call recordings are kept. */
 enum class RecordingPlace {
     /** `Download/DoorBellus`, seen from the phone's file manager and a computer. The default. */
     DOWNLOADS,

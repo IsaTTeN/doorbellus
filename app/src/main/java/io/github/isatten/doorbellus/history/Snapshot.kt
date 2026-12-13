@@ -19,7 +19,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /*
- * The caller's photo for the call history (#25): one still from the doorbell's camera, taken
+ * The caller's photo for the call history: one still from the doorbell's camera, taken
  * over HTTP when it rings, so it also works with the app closed (the service fetches it).
  */
 

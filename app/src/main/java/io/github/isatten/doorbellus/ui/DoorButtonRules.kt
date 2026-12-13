@@ -1,7 +1,7 @@
 package io.github.isatten.doorbellus.ui
 
 /*
- * When the "Open door" button may send the door code (#32). A tap by mistake must never
+ * When the "Open door" button may send the door code. A tap by mistake must never
  * open the front door, so the button has to be held, it ignores touches right after
  * answering (it sits where "Answer" was), and it rests for a while after sending.
  */

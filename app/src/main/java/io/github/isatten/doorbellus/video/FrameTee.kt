@@ -26,7 +26,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Hands each SIP video picture to two places (#49): the screen, when the call screen shows,
+ * Hands each SIP video picture to two places: the screen, when the call screen shows,
  * and the phone's H.264 encoder, while the call is recorded. PJSIP draws into [inputSurface]
  * (fixed [width] x [height]: the door station's 720p); a GL thread of its own copies every
  * frame on. Recording so goes on while the call screen is away.

@@ -119,7 +119,7 @@ fun CallScreen(
     onHangUp: () -> Unit,
     onOpenDoor: () -> Unit,
     onEndedShown: () -> Unit,
-    /** The answered call's loudspeaker and microphone (#91). */
+    /** The answered call's loudspeaker and microphone. */
     audio: CallAudio = CallAudio(),
     onSpeaker: (Boolean) -> Unit = {},
     onMute: (Boolean) -> Unit = {},
@@ -276,7 +276,7 @@ fun CallScreen(
 }
 
 /**
- * Hang up and "Open door" (#32), with [audioControls] right above them (#91) and, above
+ * Hang up and "Open door", with [audioControls] right above them and, above
  * those, a line for "Hold to open the door" and "Door opened". The door button has to be
  * held for [DOOR_HOLD_MS] while a ring fills up around it: a tap by mistake must never open
  * the front door.
@@ -462,7 +462,7 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
 }
 
 /**
- * Loudspeaker and microphone (#91). The loudspeaker button lights up while on; off, it shows
+ * Loudspeaker and microphone. The loudspeaker button lights up while on; off, it shows
  * where the sound goes instead (phone, headphones, Bluetooth). With nowhere else to go (a
  * tablet without an earpiece) it stays on and cannot be pressed. The mute button turns red
  * while our voice is not sent.

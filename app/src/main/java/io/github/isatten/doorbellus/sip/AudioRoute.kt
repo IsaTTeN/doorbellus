@@ -13,7 +13,7 @@ import io.github.isatten.doorbellus.log.Log
 
 /**
  * Puts the phone in call mode and, for a call Telecom does not route (it is not available, or
- * not yet), sends the call's audio to the loudspeaker or, with it off (#91), to headphones
+ * not yet), sends the call's audio to the loudspeaker or, with it off, to headphones
  * when connected, else to the earpiece. A call starts on headphones if any are connected
  * ([startOnSpeaker]); a headset connected during the call takes the audio, and once the last
  * one is gone it is back on the loudspeaker ([speakerAfterDevicesChanged]). [onChange] tells

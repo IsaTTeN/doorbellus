@@ -16,11 +16,11 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The call history (#25), kept in the app's private storage: `calls.json` and a `photos`
+ * The call history, kept in the app's private storage: `calls.json` and a `photos`
  * folder in [dir]. Never backed up nor shared (allowBackup=false). Each change rewrites the
  * file through a temporary one, so a crash never leaves it half written.
  *
- * Recordings (#49) are in [dir] too, or outside the app (Downloads, a folder the user
+ * Recordings are in [dir] too, or outside the app (Downloads, a folder the user
  * chose): those, `content:` URIs, are deleted with [deleteDocument].
  */
 class CallHistory(
@@ -44,7 +44,7 @@ class CallHistory(
     /**
      * Adds [record], or replaces the one with its id, keeping its photo and recording if
      * [record] has none (they arrive apart from the call's states), and its Keep: the user
-     * may keep a call while it still rings or goes on (#83). A recording keeps its size and
+     * may keep a call while it still rings or goes on. A recording keeps its size and
      * kind with it: an MP4 must not turn into audio only, nor its size go missing.
      */
     suspend fun put(record: CallRecord) = change { list ->
@@ -108,14 +108,14 @@ class CallHistory(
         list.filter { it.id != id }
     }
 
-    /** Deletes every call but the pinned ones, which only the user deletes, one by one (#83). */
+    /** Deletes every call but the pinned ones, which only the user deletes, one by one. */
     suspend fun clear() = change { list ->
         list.filterNot { it.pinned }.forEach(::deleteFiles)
         list.filter { it.pinned }
     }
 
     /**
-     * Marks call [id] to keep through every cleanup, or not (#83). Unkept, it goes at the
+     * Marks call [id] to keep through every cleanup, or not. Unkept, it goes at the
      * next cleanup (after a call), not at once: a stray tap can still be undone.
      */
     suspend fun setPinned(id: Long, pinned: Boolean) = change { list ->

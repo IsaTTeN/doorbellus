@@ -6,7 +6,7 @@ import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
 
 /*
- * The call history (#25): one record per doorbell call, built from the engine's call states
+ * The call history: one record per doorbell call, built from the engine's call states
  * by pure functions, so it is unit tested on the JVM. CallHistory stores the records.
  */
 
@@ -37,12 +37,12 @@ enum class CallResult(
  *   or the PBX's caller name for an unknown caller.
  * @param answeredAt when it was answered here; null if it never was.
  * @param photo the caller's photo, a file name in the history's folder; null if none.
- * @param recording the call's recording (#49): a file name in the history's folder (an MP4
+ * @param recording the call's recording: a file name in the history's folder (an MP4
  *   with video, or an audio-only M4A), or the `content:` URI of a file in the folder the
  *   user chose; null if none.
  * @param recordingBytes the recording's size; null if unknown (recorded before it was kept).
  * @param recordingVideo whether the recording has the video, or only the voices.
- * @param pinned kept by the user (#83): no cleanup deletes it (days, space, Delete all);
+ * @param pinned kept by the user: no cleanup deletes it (days, space, Delete all);
  *   only the user, one by one.
  */
 data class CallRecord(

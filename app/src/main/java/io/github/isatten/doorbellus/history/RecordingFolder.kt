@@ -13,7 +13,7 @@ import java.io.File
 import java.io.OutputStream
 
 /*
- * Where recordings go outside the app (#49): `Download/DoorBellus` through MediaStore (no
+ * Where recordings go outside the app: `Download/DoorBellus` through MediaStore (no
  * permission needed from Android 10; the app may delete the files it made), or the folder the
  * user chose with Android's folder picker (Storage Access Framework), whose access the app
  * keeps across restarts with a persisted permission; it reaches only that folder.
@@ -32,7 +32,7 @@ fun copyToDownloads(resolver: ContentResolver, file: File, name: String, mime: S
 
 /**
  * Writes a new file [name] in `Download/DoorBellus` with [write]; returns its URI. Throws if
- * it cannot; nothing is then left behind. Recordings (#49) and settings backups (#63).
+ * it cannot; nothing is then left behind. Recordings and settings backups.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 fun saveToDownloads(

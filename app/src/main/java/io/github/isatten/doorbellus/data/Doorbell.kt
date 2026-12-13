@@ -3,10 +3,10 @@ package io.github.isatten.doorbellus.data
 import android.net.Uri
 import java.util.UUID
 
-/** A doorbell name fits a notification title and the call screen without being cut (#17). */
+/** A doorbell name fits a notification title and the call screen without being cut. */
 const val DOORBELL_NAME_MAX = 20
 
-/** How a doorbell's RTSP address is built (#17). */
+/** How a doorbell's RTSP address is built. */
 enum class RtspPreset(
     /** Stored name: never rename one, installed apps keep it. */
     val key: String,
@@ -46,7 +46,7 @@ const val RTSP_PASS = "{pass}"
 const val RTSP_HOST = "{host}"
 
 /**
- * One door station (#17): its name, how to tell its calls apart, its camera and its door.
+ * One door station: its name, how to tell its calls apart, its camera and its door.
  * The phone line it rings on is the app's one (DoorbellConfig).
  */
 data class Doorbell(
@@ -70,7 +70,7 @@ data class Doorbell(
     val rtspSub: String = "",
     /**
      * [RtspPreset.CUSTOM]: the still image's HTTP address template, for the call history's
-     * photo (#25), with the same placeholders; blank: no photo. Dahua's is built in.
+     * photo, with the same placeholders; blank: no photo. Dahua's is built in.
      */
     val snapshotTemplate: String = "",
     // Door opening
@@ -139,7 +139,7 @@ data class Doorbell(
 fun newDoorbellId(): String = UUID.randomUUID().toString()
 
 /**
- * The doorbell calling from [caller], its SIP user (#17): the one with that extension; or,
+ * The doorbell calling from [caller], its SIP user: the one with that extension; or,
  * if none has it, the only doorbell left without an extension, so a single doorbell works
  * without setting one. Null when no doorbell matches: the call rings without a preview
  * and the door code is never sent (it could open the wrong door).
