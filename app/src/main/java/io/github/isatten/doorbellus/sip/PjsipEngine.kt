@@ -337,7 +337,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     Log.e(TAG, "PJSIP operation failed", e)
                 }
             }
-            endpoint?.libHandleEvents(20) ?: Thread.sleep(20)
+            endpoint?.libHandleEvents(EVENT_WAIT_MS) ?: Thread.sleep(EVENT_WAIT_MS)
         }
     }
 
@@ -835,6 +835,12 @@ class PjsipEngine(context: Context) : SipEngine {
 
         /** How long our microphone waits for Telecom's mute before going on without it. */
         const val MUTE_WAIT_MS = 2000L
+
+        /**
+         * The longest the PJSIP thread waits for network events before it runs its own jobs
+         * again; also its pause while there is no endpoint.
+         */
+        const val EVENT_WAIT_MS = 20L
     }
 }
 

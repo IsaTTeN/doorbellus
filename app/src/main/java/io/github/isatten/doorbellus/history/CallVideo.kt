@@ -49,10 +49,15 @@ class CallVideoRecorder(private val tee: FrameTee, private val dir: File) {
         // it, and the caller of this, in either order.
         val result = results[callId] ?: return null
         return try {
-            withTimeoutOrNull(10_000) { result.await() }
+            withTimeoutOrNull(VIDEO_WAIT_MS) { result.await() }
         } finally {
             results.remove(callId)
         }
+    }
+
+    private companion object {
+        /** The longest the history waits for a call's video to be finished. */
+        const val VIDEO_WAIT_MS = 10_000L
     }
 }
 
