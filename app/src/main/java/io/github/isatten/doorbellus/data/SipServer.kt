@@ -2,12 +2,12 @@ package io.github.isatten.doorbellus.data
 
 /**
  * Parses the SIP server field: `host`, `host:port`, `[IPv6]`, `[IPv6]:port` or a bare
- * IPv6 address (no port). Spaces around the parts are ignored; an empty port means
- * 5060. Returns null for an empty host, spaces inside the host, a port that is not a
+ * IPv6 address (no port). Spaces around the parts are ignored; the port is null when
+ * none is given (or it is empty). Returns null for an empty host, spaces inside the host, a port that is not a
  * number in 1..65535, or a malformed bracket. IPv6 hosts keep their brackets, as SIP
  * URIs need them (`sip:7003@[2001:db8::1]`).
  */
-internal fun parseSipServer(input: String): Pair<String, Int>? {
+internal fun parseSipServer(input: String): Pair<String, Int?>? {
     val text = input.trim()
     if (text.isEmpty()) return null
     val host: String
@@ -38,7 +38,7 @@ internal fun parseSipServer(input: String): Pair<String, Int>? {
     if (host.isEmpty() || host.any { it.isWhitespace() }) return null
     val trimmedPort = portText?.trim()
     val port = if (trimmedPort.isNullOrEmpty()) {
-        5060
+        null
     } else {
         trimmedPort.toIntOrNull()?.takeIf {
             it in

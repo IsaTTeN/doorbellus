@@ -92,7 +92,8 @@ data class DoorbellConfig(
         val (server, port) = parseSipServer(sipServer) ?: return null
         return SipAccount(
             server = server,
-            port = port,
+            port = port ?: SipAccount.DEFAULT_PORT,
+            portGiven = port != null,
             username = sipUser.trim(),
             password = sipPassword,
         )
