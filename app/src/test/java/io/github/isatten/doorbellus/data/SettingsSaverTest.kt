@@ -8,7 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Settings stored as they are edited, with no Save button (#37). */
+/** Settings stored as they are edited, with no Save button. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsSaverTest {
     private val stored = mutableListOf<DoorbellConfig>()

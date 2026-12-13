@@ -34,7 +34,7 @@ fun HomeScreen(
     sipOff: Boolean,
     issues: List<BackgroundIssue>,
     onFix: (BackgroundIssue) -> Unit,
-    /** Their live view opens from here: one button for one doorbell, a card each for several (#17). */
+    /** Their live view opens from here: one button for one doorbell, a card each for several. */
     doorbells: List<Doorbell>,
     onWatch: (doorbellId: String) -> Unit,
     /** Changes when a doorbell's own photo is picked, so its card shows the new one. */
@@ -54,7 +54,7 @@ fun HomeScreen(
         // The logo as the title; its name changes colour with the theme (values-night).
         Image(painterResource(R.drawable.logo_doorbellus), stringResource(R.string.app_name))
         val (text, color) = when {
-            // Switched off in Settings: say so, not "not configured" (#24).
+            // Switched off in Settings: say so, not "not configured".
             sipOff -> stringResource(R.string.reg_off) to MaterialTheme.colorScheme.onSurfaceVariant
             else -> registrationText(registration, doorbells.size)
         }

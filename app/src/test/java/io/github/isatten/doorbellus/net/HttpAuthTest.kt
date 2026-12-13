@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Authentication for the caller's photo (HTTP) and the camera check (RTSP): door stations ask for Digest (#25). */
+/** Authentication for the caller's photo (HTTP) and the camera check (RTSP): door stations ask for Digest. */
 class HttpAuthTest {
     /** The worked example of RFC 2617, section 3.5. */
     @Test fun `digest answer matches the RFC example`() {
@@ -25,7 +25,7 @@ class HttpAuthTest {
         assertTrue(header.contains("""opaque="5ccc069c403ebaf9f0171e9517f40e41""""))
     }
 
-    /** Reolink refuses an answer with fields it didn't ask for (#81). */
+    /** Reolink refuses an answer with fields it didn't ask for. */
     @Test fun `the algorithm is named only when the challenge names it`() {
         val plain = authorization(
             "Digest realm=\"cam\", nonce=\"n\"",

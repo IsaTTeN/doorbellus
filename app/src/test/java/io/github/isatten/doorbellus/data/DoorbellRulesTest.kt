@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Which doorbell calls, and the rules for doorbell names (#17). */
+/** Which doorbell calls, and the rules for doorbell names. */
 class DoorbellRulesTest {
     private val front = Doorbell(id = "f", name = "Front door", sipCaller = "9010")
     private val gate = Doorbell(id = "g", name = "Gate", sipCaller = " 9011 ")

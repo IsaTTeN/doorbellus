@@ -34,7 +34,7 @@ import io.github.isatten.doorbellus.data.nameProblem
 import io.github.isatten.doorbellus.home.isEntityId
 
 /**
- * One doorbell's settings (#17): its name, the extension it calls from, its camera and its
+ * One doorbell's settings: its name, the extension it calls from, its camera and its
  * door code. Stored as they are edited, as Settings: [onChange] gets the whole config.
  * [onDelete] removes the doorbell, after the user confirms.
  */

@@ -56,7 +56,7 @@ interface SipEngine {
     fun sendDtmf(callId: Long, digits: String)
 
     /**
-     * The answered call's loudspeaker and microphone (#91), back to the defaults (loudspeaker
+     * The answered call's loudspeaker and microphone, back to the defaults (loudspeaker
      * on, microphone on) each time a call is answered.
      */
     val callAudio: StateFlow<CallAudio>
@@ -95,7 +95,7 @@ interface SipEngine {
     fun acknowledgeEnded(callId: Long)
 
     /**
-     * Where answered calls are recorded (#49), both voices mixed into `<call id>.wav`; null
+     * Where answered calls are recorded, both voices mixed into `<call id>.wav`; null
      * records nothing. Read when a call's audio starts: a change applies to the next call.
      */
     var recordingDir: java.io.File?
@@ -105,7 +105,7 @@ interface SipEngine {
 
     /**
      * The call being recorded, from its audio's start to the call's end; null otherwise.
-     * The video recording follows it, from the same time origin (#49).
+     * The video recording follows it, from the same time origin.
      */
     val recording: StateFlow<ActiveRecording?>
 }
@@ -137,7 +137,7 @@ enum class EndReason {
     MISSED,
     ANSWERED_ELSEWHERE,
 
-    /** Declined here while it rang (#25: the history tells it from a missed call). */
+    /** Declined here while it rang (the history tells it from a missed call). */
     DECLINED,
 }
 

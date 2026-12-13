@@ -70,7 +70,7 @@ class CallActivity : ComponentActivity() {
                 )
                 CallScreen(
                     call = call,
-                    // The calling doorbell (#17); none for an unknown caller.
+                    // The calling doorbell; none for an unknown caller.
                     doorbell = config.doorbellFor(call.caller),
                     sipVideoSize = videoSize,
                     showVideoInfo = config.videoInfo,
@@ -113,7 +113,7 @@ class CallActivity : ComponentActivity() {
 
     /**
      * "Answer" on the call notification opens this screen and answers that call (once).
-     * "View" (or a tap on the notification) only opens it: the call keeps ringing (#39).
+     * "View" (or a tap on the notification) only opens it: the call keeps ringing.
      */
     private fun handle(intent: Intent?) {
         if (intent?.action != ACTION_ANSWER) return

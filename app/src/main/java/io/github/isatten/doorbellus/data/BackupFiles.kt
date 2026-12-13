@@ -8,7 +8,7 @@ import java.io.File
 import java.io.InputStream
 
 /*
- * Making and restoring a settings backup (#63) on the phone: the stored settings and the
+ * Making and restoring a settings backup on the phone: the stored settings and the
  * doorbells' own home photos in, the encrypted file out (see Backup.kt), and back.
  */
 

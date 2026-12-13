@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** When "Open door" may send the door code (#32). */
+/** When "Open door" may send the door code. */
 class DoorButtonRulesTest {
     private fun phase(
         hasCode: Boolean = true,

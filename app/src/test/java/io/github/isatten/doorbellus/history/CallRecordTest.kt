@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** How a call becomes a history record (#25). */
+/** How a call becomes a history record. */
 class CallRecordTest {
     private val front = Doorbell(id = "f", name = "Front door", sipCaller = "9010")
     private val doorbells = listOf(front)

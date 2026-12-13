@@ -12,7 +12,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /*
- * Backup of every setting (#63), to move to another phone or survive a reinstall. The
+ * Backup of every setting, to move to another phone or survive a reinstall. The
  * settings hold passwords, so the file is encrypted with a password the user chooses:
  * AES-256-GCM, the key derived from the password with PBKDF2-HMAC-SHA256 and a random salt.
  * Without the password nothing in the file can be read, and GCM tells a wrong password or a

@@ -41,19 +41,19 @@ class DoorBellusApp : Application() {
     lateinit var settings: DoorbellSettings
         private set
 
-    /** Stores Settings as it is edited; on the main thread, outliving the screen (#37). */
+    /** Stores Settings as it is edited; on the main thread, outliving the screen. */
     lateinit var settingsSaver: SettingsSaver
         private set
     lateinit var engine: SipEngine
         private set
 
-    /** Shows the SIP video and feeds the video recording (#49). */
+    /** Shows the SIP video and feeds the video recording. */
     lateinit var videoTee: FrameTee
         private set
     lateinit var videoRecorder: CallVideoRecorder
         private set
 
-    /** The call history (#25), written by the background service. */
+    /** The call history, written by the background service. */
     lateinit var history: CallHistory
         private set
     private lateinit var remoteLogs: RemoteLogs
@@ -77,7 +77,7 @@ class DoorBellusApp : Application() {
         history = CallHistory(File(filesDir, "history"), scope) {
             deleteFromFolder(contentResolver, it)
         }
-        // Recordings (#49): the engine writes each answered call's WAV here while it lasts;
+        // Recordings: the engine writes each answered call's WAV here while it lasts;
         // the service turns it into an M4A in the history. A WAV left here is from a call the
         // app never saw end (killed): useless, gone at start.
         val recordingDir = File(cacheDir, "recording")

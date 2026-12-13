@@ -69,7 +69,7 @@ fun LiveScreen(
                 modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
             )
         }
-        // Which doorbell this is (#17), and whether its door is open.
+        // Which doorbell this is, and whether its door is open.
         Column(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

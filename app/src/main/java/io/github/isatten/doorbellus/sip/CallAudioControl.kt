@@ -16,7 +16,7 @@ fun interface PlatformMute {
 }
 
 /**
- * The answered call's audio state (#91): our mute and the system's, the PJSIP level really
+ * The answered call's audio state: our mute and the system's, the PJSIP level really
  * applied, and the confirmed output. All on the engine's thread; the engine connects the
  * microphone only while [CallAudio.microphoneConnected], and tries [retry] while
  * [CallAudio.microphonePending].

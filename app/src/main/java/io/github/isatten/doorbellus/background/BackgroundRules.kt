@@ -26,7 +26,7 @@ internal sealed interface CallAlert {
     data class InCall(val from: String, val callId: Long) : CallAlert
 }
 
-/** Who a call shows as calling: its doorbell's name (#17), or the PBX's caller name. */
+/** Who a call shows as calling: its doorbell's name, or the PBX's caller name. */
 internal fun callerName(from: String, caller: String, doorbells: List<Doorbell>): String =
     doorbells.forCaller(caller)?.name?.trim()?.ifEmpty { null } ?: from
 
@@ -57,16 +57,16 @@ internal enum class Ringing {
 
     /**
      * The call screen in front, unlocked: the app was open when the call came, or the user
-     * tapped View (#39). The ringing notification moves to a channel without heads-up, which
+     * tapped View. The ringing notification moves to a channel without heads-up, which
      * would only cover the call screen, and keeps ringing under it. The system plays the
-     * ringtone, so the volume buttons silence it (#47): while a Telecom call rings, Android
+     * ringtone, so the volume buttons silence it: while a Telecom call rings, Android
      * keeps those buttons to itself and silences notification sounds, never the app's own.
      */
     SCREEN,
 }
 
 /**
- * The call rings the same however its screen was opened (#39, #47): always through the
+ * The call rings the same however its screen was opened: always through the
  * notification, until the user answers, declines, or silences it with a volume button; the
  * door's sound plays along with it if "listen" is on.
  *

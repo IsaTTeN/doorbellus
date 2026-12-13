@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The backup file (#63): encrypted with the user's password, and nothing readable without it. */
+/** The backup file: encrypted with the user's password, and nothing readable without it. */
 @RunWith(RobolectricTestRunner::class)
 class BackupTest {
     private val content = BackupContent(

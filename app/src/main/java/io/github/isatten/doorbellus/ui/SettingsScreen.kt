@@ -60,7 +60,7 @@ import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.recordingPlace
 
 /**
- * Settings, stored as they are edited (#37): [onChange] gets the whole config after every
+ * Settings, stored as they are edited: [onChange] gets the whole config after every
  * change, with `immediate` for switches and choices and not for text (stored once typing
  * pauses, see SettingsSaver). There is no Save button: Back, or [onBack], just leaves.
  *
@@ -77,7 +77,7 @@ fun SettingsScreen(
     onPickFolder: () -> Unit,
     onEditDoorbell: (id: String) -> Unit,
     onAddDoorbell: () -> Unit,
-    /** Settings backup (#63): a backup or restore in progress, and their buttons. */
+    /** Settings backup: a backup or restore in progress, and their buttons. */
     backupWorking: Boolean,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
@@ -94,7 +94,7 @@ fun SettingsScreen(
         ScreenHeader(stringResource(R.string.settings), onBack)
         Help(stringResource(R.string.settings_autosave))
 
-        // Doorbells (#17): each one's camera, extension and door code on its own screen.
+        // Doorbells: each one's camera, extension and door code on its own screen.
         Section(stringResource(R.string.section_doorbells))
         c.doorbells.forEach { d -> DoorbellRow(d) { onEditDoorbell(d.id) } }
         OutlinedButton(onClick = onAddDoorbell, modifier = Modifier.fillMaxWidth()) {
@@ -136,7 +136,7 @@ fun SettingsScreen(
             onChange(c.copy(haToken = it), false)
         }
         if (c.isHaTokenInClear) Help(stringResource(R.string.ha_token_in_clear))
-        // How long the call history keeps calls (#25), and recording them (#49).
+        // How long the call history keeps calls, and recording them.
         Section(stringResource(R.string.section_history))
         Text(stringResource(R.string.history_days))
         Chips(HISTORY_DAYS_CHOICES, c.historyDays, {
@@ -224,7 +224,7 @@ fun SettingsScreen(
     }
 }
 
-/** The installed version, read from the package so it always matches the APK (#58), and the licence. */
+/** The installed version, read from the package so it always matches the APK, and the licence. */
 @Composable
 private fun About() {
     val context = LocalContext.current
@@ -378,7 +378,7 @@ private fun SecretField(
             autoCorrectEnabled = false,
         ),
         // The secure field gives its real text to accessibility services even when
-        // hidden and "speak passwords" is off (#21). Expose dots instead while hidden,
+        // hidden and "speak passwords" is off. Expose dots instead while hidden,
         // as Android's own password fields do; the field stays marked as a password.
         modifier = Modifier
             .fillMaxWidth()
@@ -424,7 +424,7 @@ internal fun SwitchRow(
 }
 
 /**
- * Recording answered calls (#49): the voices, or the video with them, where to keep them and
+ * Recording answered calls: the voices, or the video with them, where to keep them and
  * for how long. Turning recording on asks first: it may need the other side's consent.
  */
 @Composable
