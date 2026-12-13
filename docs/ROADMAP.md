@@ -71,7 +71,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
       El tono sigue al pulsar Ver y los botones de volumen lo silencian (#39, #47).
 - [x] Integración con Telecom (core-telecom, autogestionada): llamadas normales a
       la vez, auriculares Bluetooth y relojes.
-- [ ] Llamadas que se pierden al cambiar entre Wi-Fi y datos móviles (#30).
+- [x] Llamadas que se perdían al cambiar entre Wi-Fi y datos móviles: un contacto por
+      móvil en Asterisk (`max_contacts=1`, `remove_existing=yes`) (#30, #51).
 - [x] Vídeo que se congelaba tras un cambio de red con la llamada en curso (#90).
 - [x] Botones de altavoz/auricular y silenciar en la llamada (#91); aviso si falta el
       permiso de micrófono y eventos de vídeo de PJSIP en su hilo (#86).
