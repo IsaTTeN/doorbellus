@@ -30,6 +30,7 @@ import io.github.isatten.doorbellus.log.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,16 +155,25 @@ internal class BackupRestore(
         val file = restoreFile ?: return
         working = true
         scope.launch {
-            // The backup replaces everything.
-            settingsSaver.discard()
             try {
-                val language = restoreBackup(context, settings, file, password.toCharArray())
-                val restored = settings.config.first()
-                onRestored.value(restored)
-                restoreFile = null
-                context.toast(R.string.restored)
-                // Last: a new language can recreate this screen.
-                language?.let { chooseLanguage(context, it) }
+                // Once it opens, the backup replaces everything: a waiting edit too.
+                val language = restoreBackup(
+                    context,
+                    settings,
+                    file,
+                    password.toCharArray(),
+                    onOpened = settingsSaver::discard,
+                )
+                // Restored: the rest happens even if the screen closes meanwhile, the
+                // backup's language included.
+                withContext(NonCancellable) {
+                    val restored = settings.config.first()
+                    onRestored.value(restored)
+                    restoreFile = null
+                    context.toast(R.string.restored)
+                    // Last: a new language can recreate this screen.
+                    language?.let { chooseLanguage(context, it) }
+                }
             } catch (e: BackupException) {
                 restoreError = context.getString(
                     when (e.reason) {

@@ -208,6 +208,8 @@ class CallService : Service() {
                         config.recordingMaxBytes,
                     )
                     Log.i(TAG, "Call recorded: ${made.extension} (${made.length() / 1024} KB)")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not encode the recording", e)
                 } finally {
@@ -234,7 +236,10 @@ class CallService : Service() {
                         runCatching {
                             app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg))
                         }
-                            .onFailure { Log.e(TAG, "Caller photo not stored", it) }
+                            .onFailure {
+                                if (it is CancellationException) throw it
+                                Log.e(TAG, "Caller photo not stored", it)
+                            }
                     }
                 }
             }
