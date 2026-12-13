@@ -1,0 +1,167 @@
+package io.github.isatten.doorbellus.ui
+
+import android.text.format.Formatter
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.history.KEEP_FOREVER
+import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
+import io.github.isatten.doorbellus.history.RECORDING_DAYS_CHOICES
+import io.github.isatten.doorbellus.history.RECORDING_SPACE_CHOICES_MB
+import io.github.isatten.doorbellus.history.RecordingPlace
+import io.github.isatten.doorbellus.history.downloadsAvailable
+import io.github.isatten.doorbellus.history.recordingPlace
+
+/**
+ * Recording answered calls: the voices, or the video with them, where to keep them and
+ * for how long. Turning recording on asks first: it may need the other side's consent.
+ */
+@Composable
+internal fun RecordingSettings(
+    config: DoorbellConfig,
+    recordingsBytes: Pair<Long, Long>,
+    folderName: String?,
+    onPickFolder: () -> Unit,
+    onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+) {
+    var confirm by remember { mutableStateOf<DoorbellConfig?>(null) }
+    fun turnOn(next: DoorbellConfig) = if (config.recordsAudio) {
+        onChange(next, true)
+    } else {
+        confirm =
+            next
+    }
+
+    // The video records the voices too: the voices' switch then shows on, and greyed.
+    SwitchRow(
+        stringResource(R.string.record_calls),
+        config.recordsAudio,
+        stringResource(R.string.record_calls_help),
+        enabled = !config.recordVideo,
+    ) {
+        if (it) {
+            turnOn(
+                config.copy(recordCalls = true),
+            )
+        } else {
+            onChange(config.copy(recordCalls = false), true)
+        }
+    }
+    SwitchRow(
+        stringResource(R.string.record_video),
+        config.recordVideo,
+        stringResource(R.string.record_video_help),
+    ) {
+        if (it) {
+            turnOn(config.copy(recordVideo = true, recordCalls = true))
+        } else {
+            onChange(config.copy(recordVideo = false), true)
+        }
+    }
+    confirm?.let { next ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.record_calls)) },
+            text = { Text(stringResource(R.string.record_calls_notice)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    onChange(next, true)
+                }) { Text(stringResource(R.string.record_calls_turn_on)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+    if (!config.recordsAudio) return
+
+    // Where: the app (the default), Downloads, or a folder from Android's picker.
+    Text(stringResource(R.string.recording_folder))
+    val place = recordingPlace(config.recordingFolder, downloadsAvailable)
+    val places = if (downloadsAvailable) {
+        RecordingPlace.entries
+    } else {
+        listOf(
+            RecordingPlace.APP,
+            RecordingPlace.FOLDER,
+        )
+    }
+    Chips(places, place, { chosen ->
+        when (chosen) {
+            RecordingPlace.DOWNLOADS -> onChange(config.copy(recordingFolder = ""), true)
+            RecordingPlace.APP -> onChange(config.copy(recordingFolder = RECORDINGS_IN_APP), true)
+            RecordingPlace.FOLDER -> onPickFolder()
+        }
+    }) {
+        when (it) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads)
+            RecordingPlace.APP -> stringResource(R.string.recording_place_app)
+            RecordingPlace.FOLDER -> if (place == RecordingPlace.FOLDER && folderName != null) {
+                folderName
+            } else {
+                stringResource(R.string.recording_place_folder)
+            }
+        }
+    }
+    Help(
+        when (place) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads_help)
+            RecordingPlace.APP -> stringResource(R.string.recording_folder_app)
+            RecordingPlace.FOLDER -> if (folderName == null) {
+                stringResource(R.string.recording_folder_unavailable)
+            } else {
+                stringResource(R.string.recording_place_folder_help)
+            }
+        } + " " + stringResource(R.string.recording_folder_help),
+    )
+
+    Text(stringResource(R.string.recording_days))
+    Chips(RECORDING_DAYS_CHOICES, config.recordingDays, {
+        onChange(config.copy(recordingDays = it), true)
+    }) { days ->
+        if (days == KEEP_FOREVER) {
+            stringResource(R.string.recording_days_never)
+        } else {
+            pluralStringResource(R.plurals.history_n_days, days, days)
+        }
+    }
+    Help(stringResource(R.string.recording_days_help))
+
+    Text(stringResource(R.string.recording_space))
+    Chips(RECORDING_SPACE_CHOICES_MB, config.recordingMaxMb, {
+        onChange(config.copy(recordingMaxMb = it), true)
+    }) { mb ->
+        when {
+            mb == 0 -> stringResource(R.string.recording_space_unlimited)
+            mb >= 1000 -> "${mb / 1000} GB"
+            else -> "$mb MB"
+        }
+    }
+    val context = LocalContext.current
+    val (counted, kept) = recordingsBytes
+    Help(
+        if (kept > 0) {
+            stringResource(
+                R.string.recording_space_help_kept,
+                Formatter.formatShortFileSize(context, counted),
+                Formatter.formatShortFileSize(context, kept),
+            )
+        } else {
+            stringResource(
+                R.string.recording_space_help,
+                Formatter.formatShortFileSize(context, counted),
+            )
+        },
+    )
+}
