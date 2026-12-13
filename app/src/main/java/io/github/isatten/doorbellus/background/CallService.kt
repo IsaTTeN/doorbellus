@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.DoorBellusApp
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.history.CallRecord
@@ -315,7 +316,6 @@ class CallService : Service() {
     }
 
     companion object {
-        private const val TAG = "DoorBellus"
         private const val ENDED_SHOWN_MS = 5_000L // the call screen clears it after 2 s
 
         /** Whether the service is running in this process (the keep-alive alarm stops otherwise). */

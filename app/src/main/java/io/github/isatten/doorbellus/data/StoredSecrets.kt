@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.isatten.doorbellus.TAG
 import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.Cipher
@@ -56,7 +57,6 @@ class AesGcmSecretCipher(private val key: () -> SecretKey) : SecretCipher {
     private companion object {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
-        const val TAG = "DoorBellus"
     }
 }
 
@@ -144,7 +144,7 @@ internal fun MutablePreferences.seal(cipher: SecretCipher) {
             runCatching { cipher.encrypt(value) }
                 .onSuccess { this[key] = it }
                 .onFailure {
-                    Log.e("DoorBellus", "A secret could not be encrypted: stored in clear", it)
+                    Log.e(TAG, "A secret could not be encrypted: stored in clear", it)
                 }
         }
 }

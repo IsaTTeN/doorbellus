@@ -3,7 +3,6 @@ package io.github.isatten.doorbellus.ui
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.data.BackupException
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
@@ -96,7 +96,7 @@ internal class BackupRestore(
             when {
                 bytes == null -> {
                     Log.e(TAG, "Backup failed", made.exceptionOrNull())
-                    toast(R.string.backup_failed)
+                    context.toast(R.string.backup_failed)
                 }
                 downloadsAvailable -> {
                     val saved = withContext(Dispatchers.IO) {
@@ -107,7 +107,9 @@ internal class BackupRestore(
                         }
                     }
                     saved.exceptionOrNull()?.let { Log.e(TAG, "Backup not saved", it) }
-                    toast(if (saved.isSuccess) R.string.backup_saved else R.string.backup_failed)
+                    context.toast(
+                        if (saved.isSuccess) R.string.backup_saved else R.string.backup_failed,
+                    )
                 }
                 else -> {
                     pendingBackup = bytes
@@ -130,7 +132,7 @@ internal class BackupRestore(
                     context.contentResolver.openOutputStream(uri, "w")!!.use { it.write(bytes) }
                 }.isSuccess
             }
-            toast(if (saved) R.string.backup_saved_there else R.string.backup_failed)
+            context.toast(if (saved) R.string.backup_saved_there else R.string.backup_failed)
         }
     }
 
@@ -143,7 +145,7 @@ internal class BackupRestore(
                     context.contentResolver.openInputStream(uri)!!.use(::readBackupFile)
                 }.getOrNull()
             }
-            if (restoreFile == null) toast(R.string.restore_unreadable)
+            if (restoreFile == null) context.toast(R.string.restore_unreadable)
         }
     }
 
@@ -158,7 +160,7 @@ internal class BackupRestore(
                 val restored = settings.config.first()
                 onRestored.value(restored)
                 restoreFile = null
-                toast(R.string.restored)
+                context.toast(R.string.restored)
                 // Last: a new language can recreate this screen.
                 language?.let { chooseLanguage(context, it) }
             } catch (ex: BackupException) {
@@ -176,8 +178,6 @@ internal class BackupRestore(
             working = false
         }
     }
-
-    private fun toast(text: Int) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
 
 /**
@@ -228,5 +228,3 @@ internal fun BackupRestoreDialogs(state: BackupRestore) {
 
 /** A backup file has no standard type: any file, named `.doorbellus`. */
 private const val BACKUP_MIME = "application/octet-stream"
-
-private const val TAG = "DoorBellus"

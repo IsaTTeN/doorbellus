@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.Surface
+import io.github.isatten.doorbellus.TAG
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -130,10 +131,6 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
             Log.e(TAG, "Video: frame lost", e)
         }
     }
-
-    private companion object {
-        const val TAG = "DoorBellus"
-    }
 }
 
 /**
@@ -201,7 +198,7 @@ private class TeeEncoder(
                 }
 
                 override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-                    Log.e("DoorBellus", "Video encoder error", e)
+                    Log.e(TAG, "Video encoder error", e)
                     ended.countDown()
                 }
             },
@@ -236,7 +233,7 @@ private class TeeEncoder(
             codec.signalEndOfInputStream()
             ended.await(3, TimeUnit.SECONDS)
         } catch (e: Exception) {
-            Log.e("DoorBellus", "Video encoder did not end", e)
+            Log.e(TAG, "Video encoder did not end", e)
         }
         runCatching { codec.stop() }
         codec.release()

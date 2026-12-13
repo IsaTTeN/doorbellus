@@ -4,9 +4,9 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.core.content.FileProvider
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.ui.toast
 
 /*
  * What the call history does with a call's recording: open it in a player, or send it.
@@ -25,7 +25,7 @@ internal fun Activity.playRecording(history: CallHistory, record: CallRecord) {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
         )
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.no_player, Toast.LENGTH_LONG).show()
+        toast(R.string.no_player)
     }
 }
 
@@ -49,6 +49,6 @@ private fun Activity.recordingUri(history: CallHistory, record: CallRecord): Uri
         return FileProvider.getUriForFile(this, "$packageName.files", history.recordingFile(name))
     }
     if (documentExists(contentResolver, name)) return Uri.parse(name)
-    Toast.makeText(this, R.string.recording_missing, Toast.LENGTH_LONG).show()
+    toast(R.string.recording_missing)
     return null
 }

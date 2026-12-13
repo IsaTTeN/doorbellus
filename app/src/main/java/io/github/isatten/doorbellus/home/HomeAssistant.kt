@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.net.HttpTimeouts
 import io.github.isatten.doorbellus.net.openHttp
 import io.github.isatten.doorbellus.net.use
@@ -26,8 +27,6 @@ private const val HA_PORT = 8123
 private const val POLL_MS = 1_000L
 
 private val TIMEOUTS = HttpTimeouts(connectMs = 3_000, readMs = 3_000)
-
-private const val TAG = "DoorBellus"
 
 /**
  * The Home Assistant base URL from the Settings field: `host`, `host:port`, or a full

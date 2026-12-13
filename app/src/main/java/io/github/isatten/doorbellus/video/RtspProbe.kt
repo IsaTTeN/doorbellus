@@ -1,6 +1,7 @@
 package io.github.isatten.doorbellus.video
 
 import android.util.Log
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.net.authorization
 import io.github.isatten.doorbellus.net.digestParams
 import kotlinx.coroutines.Dispatchers
@@ -175,7 +176,6 @@ private fun skip(input: InputStream, bytes: Int) {
     }
 }
 
-private const val TAG = "DoorBellus"
 private const val RTSP_PORT = 554
 private const val PROBE_TIMEOUT_MS = 4_000
 private const val RETRY_TIMEOUT_MS = 2_000
