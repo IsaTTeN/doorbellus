@@ -1,13 +1,13 @@
 package io.github.isatten.doorbellus.history
 
 import android.net.Uri
-import android.util.Log
 import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.RTSP_HOST
 import io.github.isatten.doorbellus.data.RTSP_PASS
 import io.github.isatten.doorbellus.data.RTSP_USER
 import io.github.isatten.doorbellus.data.RtspPreset
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.net.HttpTimeouts
 import io.github.isatten.doorbellus.net.authorization
 import io.github.isatten.doorbellus.net.openHttp

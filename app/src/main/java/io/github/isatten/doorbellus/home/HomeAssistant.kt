@@ -1,10 +1,10 @@
 package io.github.isatten.doorbellus.home
 
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.net.HttpTimeouts
 import io.github.isatten.doorbellus.net.openHttp
 import io.github.isatten.doorbellus.net.use

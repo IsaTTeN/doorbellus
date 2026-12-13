@@ -73,6 +73,8 @@
     <string name="about_license">Software libre con licencia GPL-3.0.</string>
     <string name="about_source">Código fuente</string>
     <string name="about_privacy">Política de privacidad</string>
+    <string name="write_logs">Escribir registros</string>
+    <string name="write_logs_help">Lo que hace la app (red, llamadas, errores), para saber por qué falló algo. Apagado, la app no escribe sus registros, y tampoco se pueden enviar.</string>
     <string name="remote_logs">Enviar registros a mi servidor</string>
     <string name="remote_logs_help">Para saber por qué falló una llamada, incluso sin cable. La red, la señal Wi-Fi, la batería y las llamadas van a tu propio servidor de registros (VictoriaLogs); nunca las contraseñas ni el código de la puerta. Mientras el servidor no esté al alcance, los registros esperan en el teléfono.</string>
     <string name="log_server">Servidor de registros (IP o IP:puerto)</string>

@@ -1,7 +1,6 @@
 package io.github.isatten.doorbellus.video
 
 import android.os.SystemClock
-import android.util.Log
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.PlayerView
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
 

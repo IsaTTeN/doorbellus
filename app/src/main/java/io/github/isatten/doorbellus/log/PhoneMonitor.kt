@@ -14,7 +14,6 @@ import android.net.wifi.WifiInfo
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
-import android.util.Log
 import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.TAG
 import java.net.Inet4Address

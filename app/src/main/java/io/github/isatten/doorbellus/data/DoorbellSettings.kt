@@ -62,6 +62,8 @@ data class DoorbellConfig(
     val recordingMaxMb: Int = 0,
     /** Days the call history keeps a call (#25); KEEP_FOREVER (0): always. */
     val historyDays: Int = DEFAULT_HISTORY_DAYS,
+    /** Whether the app writes debug logs at all; off, none can be sent either. */
+    val writeLogs: Boolean = true,
     // Debug logs sent to the user's own log server (docs/REMOTE-LOGS.md)
     val remoteLogs: Boolean = false,
     val logServer: String = "",
@@ -197,6 +199,7 @@ internal object Keys {
     val recordingDays = intPreferencesKey("recording_days")
     val recordingMaxMb = intPreferencesKey("recording_max_mb")
     val historyDays = intPreferencesKey("history_days")
+    val writeLogs = booleanPreferencesKey("write_logs")
     val remoteLogs = booleanPreferencesKey("remote_logs")
     val logServer = stringPreferencesKey("log_server")
     val haServer = stringPreferencesKey("ha_server")
@@ -317,6 +320,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     this[Keys.recordingDays] = config.recordingDays
     this[Keys.recordingMaxMb] = config.recordingMaxMb
     this[Keys.historyDays] = config.historyDays
+    this[Keys.writeLogs] = config.writeLogs
     this[Keys.remoteLogs] = config.remoteLogs
     this[Keys.logServer] = config.logServer.trim()
     this[Keys.haServer] = config.haServer.trim()
@@ -378,7 +382,9 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     recordingDays = this[Keys.recordingDays] ?: KEEP_FOREVER,
     recordingMaxMb = this[Keys.recordingMaxMb] ?: 0,
     historyDays = this[Keys.historyDays] ?: DEFAULT_HISTORY_DAYS,
-    remoteLogs = this[Keys.remoteLogs] ?: false,
+    writeLogs = this[Keys.writeLogs] ?: true,
+    // Nothing to send without logs, whatever a backup stored.
+    remoteLogs = (this[Keys.remoteLogs] ?: false) && (this[Keys.writeLogs] ?: true),
     logServer = this[Keys.logServer].orEmpty(),
     haServer = this[Keys.haServer].orEmpty(),
     haToken = this[Keys.haToken].orEmpty(),

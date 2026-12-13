@@ -192,9 +192,18 @@ fun SettingsScreen(
 
         Section(stringResource(R.string.section_logs))
         SwitchRow(
+            stringResource(R.string.write_logs),
+            c.writeLogs,
+            stringResource(R.string.write_logs_help),
+        ) {
+            // No logs, nothing to send.
+            onChange(c.copy(writeLogs = it, remoteLogs = c.remoteLogs && it), true)
+        }
+        SwitchRow(
             stringResource(R.string.remote_logs),
             c.remoteLogs,
             stringResource(R.string.remote_logs_help),
+            enabled = c.writeLogs,
         ) {
             onChange(c.copy(remoteLogs = it), true)
         }
