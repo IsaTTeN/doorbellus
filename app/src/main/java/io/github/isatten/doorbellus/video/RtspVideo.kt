@@ -80,7 +80,12 @@ fun RtspVideo(
             // Small buffers: start fast and stay close to real time.
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(500, 2_000, 100, 200)
+                    .setBufferDurationsMs(
+                        MIN_BUFFER_MS,
+                        MAX_BUFFER_MS,
+                        BUFFER_FOR_PLAYBACK_MS,
+                        BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    )
                     .build(),
             )
             .build()
@@ -188,10 +193,10 @@ fun RtspVideo(
         }
     }
 
-    // Retry 2 s after an error.
+    // Retry after an error.
     LaunchedEffect(failed) {
         if (failed) {
-            delay(2_000)
+            delay(RETRY_AFTER_MS)
             attempt++
         }
     }
@@ -209,6 +214,21 @@ fun RtspVideo(
 /** Cameras whose sound never came, by address (in memory only: it holds the password). */
 private val noSound: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+/** The least the player tries to keep buffered. */
+private const val MIN_BUFFER_MS = 500
+
+/** The most the player buffers before it stops loading. */
+private const val MAX_BUFFER_MS = 2_000
+
+/** What the player needs buffered to start playing, or to go on after a seek. */
+private const val BUFFER_FOR_PLAYBACK_MS = 100
+
+/** What the player needs buffered to go on after it ran out. */
+private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 200
+
+/** How long a camera that failed waits before the player tries again. */
+private const val RETRY_AFTER_MS = 2_000L
+
 /** How long the picture may wait for the camera's sound before it plays without it. */
 private const val SOUND_WAIT_MS = 3_000L
 
@@ -216,7 +236,7 @@ private const val SOUND_WAIT_MS = 3_000L
  * Catching up with a live camera: past this much behind, faster; under the other, normal
  * speed. A camera played live still has 0.5-1 s waiting in the player (measured on two
  * Reolink and a Dahua): stopping under that would keep it fast for good, stuttering. The
- * start stays under the load control's 2 s buffer, in case loading ever stops there (over
+ * start stays under the load control's [MAX_BUFFER_MS], in case loading ever stops there (over
  * RTSP/TCP it doesn't: 4-7 s behind were measured).
  */
 private const val CATCH_UP_START_MS = 1_800L

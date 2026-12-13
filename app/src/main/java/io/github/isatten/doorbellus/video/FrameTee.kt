@@ -231,7 +231,7 @@ private class TeeEncoder(
     fun finish(): RecordedVideo? {
         try {
             codec.signalEndOfInputStream()
-            ended.await(3, TimeUnit.SECONDS)
+            ended.await(ENCODER_END_WAIT_SEC, TimeUnit.SECONDS)
         } catch (e: Exception) {
             Log.e(TAG, "Video encoder did not end", e)
         }
@@ -252,6 +252,9 @@ private class TeeEncoder(
 
         /** At most about 33 frames a second. */
         const val MIN_FRAME_NANOS = 30_000_000L
+
+        /** The longest a recording waits for the encoder to write its last frames. */
+        const val ENCODER_END_WAIT_SEC = 3L
     }
 }
 

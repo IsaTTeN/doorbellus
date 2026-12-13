@@ -91,7 +91,7 @@ class RemoteLogs(private val context: Context) {
         when {
             new.enabled && !wasOn -> start()
             !new.enabled && wasOn -> stop()
-            new.enabled -> scheduleUpload(1)
+            new.enabled -> scheduleUpload(SETTINGS_UPLOAD_DELAY_SEC)
         }
     }
 
@@ -184,7 +184,7 @@ class RemoteLogs(private val context: Context) {
             } catch (e: IOException) {
                 Log.w(TAG, "Reading logcat failed", e)
             }
-            if (reader === me) Thread.sleep(5_000)
+            if (reader === me) Thread.sleep(LOGCAT_RESTART_MS)
         }
     }
 
@@ -307,6 +307,12 @@ class RemoteLogs(private val context: Context) {
         const val NETWORK_SETTLE_SEC = 3L
         const val CALL_END_UPLOAD_DELAY_SEC = 2L
         const val MAX_MESSAGE_CHARS = 32_000
+
+        /** Settings applied while sending stays on: an upload goes after this. */
+        const val SETTINGS_UPLOAD_DELAY_SEC = 1L
+
+        /** How long reading logcat waits to start again after it stopped. */
+        const val LOGCAT_RESTART_MS = 5_000L
         val UPLOAD_TIMEOUTS = HttpTimeouts(connectMs = 10_000, readMs = 20_000)
     }
 }

@@ -124,6 +124,9 @@ internal fun kept(records: List<CallRecord>, now: Long, days: Int): List<CallRec
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 
+/** The most of a doorbell's name a recording's file name keeps. */
+private const val NAME_IN_FILE_CHARS = 40
+
 /** How long recordings are kept, in days; [KEEP_FOREVER]: as long as their call. */
 val RECORDING_DAYS_CHOICES = listOf(7, 30, 90, KEEP_FOREVER)
 
@@ -177,7 +180,10 @@ fun recordingFileName(
         java.util.Locale.ROOT,
     )
         .format(java.time.Instant.ofEpochMilli(startedAt).atZone(zone))
-    val name = doorbellName.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(40).trimEnd('-')
+    val name = doorbellName.replace(
+        Regex("[^\\p{L}\\p{N}]+"),
+        "-",
+    ).trim('-').take(NAME_IN_FILE_CHARS).trimEnd('-')
     return listOf(time, name).filter { it.isNotEmpty() }.joinToString("_") + ".$extension"
 }
 

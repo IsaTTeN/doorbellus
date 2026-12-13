@@ -269,7 +269,7 @@ fun CallScreen(
 
     if (call is CallState.Ended) {
         LaunchedEffect(call) {
-            delay(2_000)
+            delay(ENDED_SHOWN_MS)
             onEndedShown()
         }
     }
@@ -296,7 +296,7 @@ private fun DoorControls(
     // The phase depends on time only while guarding or resting: tick until it settles.
     LaunchedEffect(phase) {
         while (phase == DoorButtonPhase.ANSWER_GUARD || phase == DoorButtonPhase.SENT) {
-            delay(100)
+            delay(DOOR_TICK_MS)
             now = SystemClock.elapsedRealtime()
         }
     }
@@ -611,3 +611,9 @@ private fun RoundButton(
         )
     }
 }
+
+/** How long the screen shows that the call ended before it closes. */
+private const val ENDED_SHOWN_MS = 2_000L
+
+/** How often the door button looks at the clock while its phase depends on it. */
+private const val DOOR_TICK_MS = 100L
