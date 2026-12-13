@@ -1,7 +1,7 @@
 # Publishing on Google Play
 
 How DoorBellus goes to Google Play: what is ready, what is left, and the steps in
-Play Console. Checked against `main` on 2026-12-12 (version 0.9.0).
+Play Console. Checked against `main` on 2026-12-13 (version 1.0.0).
 
 ## Ready
 
@@ -20,7 +20,7 @@ Play Console. Checked against `main` on 2026-12-12 (version 0.9.0).
 
 ## Left to do
 
-- [ ] **Version 1.0.0** (`versionCode` 10) and the CHANGELOG entry, in the release PR.
+- [x] **Version 1.0.0** (`versionCode` 10) and the CHANGELOG entry, in the release PR.
 - [ ] **Try the release build on a phone:** install the `.apk` from
       `./gradlew assembleRelease` (it installs next to the debug build), restore a
       backup and take a doorbell call. R8 only runs in release builds.
@@ -97,8 +97,9 @@ In English, with a Spanish (es-ES) translation:
   longer than that: fit it on a 1080×1920 (9:16) canvas, also the size that gets
   the best placement. Ready in `design/DoorBellus/play/screenshots/en/`, in order:
   home, incoming call, answered call, call history, Watch live, Settings. Taken on a
-  real phone with example names; the camera pictures were replaced with a drawn
-  front door, and the status and navigation bars cropped out.
+  real phone with example names; the camera pictures were replaced with free (CC0)
+  garden photos, credited in `design/DoorBellus/LEEME.txt`, and the status and
+  navigation bars cropped out.
 - **Category:** *Communication*. **Contact email:** info@wadomo.com.
 
 ### 5. App access

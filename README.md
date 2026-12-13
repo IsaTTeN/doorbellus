@@ -16,10 +16,9 @@ screens, just a doorbell.
   <img src="design/DoorBellus/play/screenshots/en/04-history.png" alt="The call history, with the caller's photo" width="190">
 </p>
 
-> **Status:** Phase 2 (usable app) is nearly complete and in daily use with a real
-> doorbell on two phones. Version 0.9.0 is on
-> [GitHub Releases](https://github.com/IsaTTeN/doorbellus/releases), and the Google
-> Play release is being prepared. See [CHANGELOG.md](CHANGELOG.md) and
+> **Status:** Version 1.0.0, in daily use with a real doorbell on two phones. It is
+> on [GitHub Releases](https://github.com/IsaTTeN/doorbellus/releases), and the
+> Google Play release is under way. See [CHANGELOG.md](CHANGELOG.md) and
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What works today
