@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.PowerManager
 import android.util.Log
 import io.github.isatten.doorbellus.DoorBellusApp
+import io.github.isatten.doorbellus.TAG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -19,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        Log.i("DoorBellus", "${intent.action}: starting the background service if configured")
+        Log.i(TAG, "${intent.action}: starting the background service if configured")
         val app = context.applicationContext as DoorBellusApp
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {

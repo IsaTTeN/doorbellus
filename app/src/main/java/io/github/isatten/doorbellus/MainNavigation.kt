@@ -3,7 +3,6 @@ package io.github.isatten.doorbellus
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -47,6 +46,7 @@ import io.github.isatten.doorbellus.ui.HomeScreen
 import io.github.isatten.doorbellus.ui.LiveScreen
 import io.github.isatten.doorbellus.ui.SettingsScreen
 import io.github.isatten.doorbellus.ui.rememberBackupRestore
+import io.github.isatten.doorbellus.ui.toast
 import kotlinx.coroutines.launch
 
 private enum class Screen { Home, Settings, Doorbell, Live, Calls }
@@ -209,7 +209,7 @@ private fun DoorbellRoute(
             if (saveHomePhoto(context, uri, doorbell.id)) {
                 onPhotoChanged()
             } else {
-                Toast.makeText(context, R.string.home_photo_failed, Toast.LENGTH_LONG).show()
+                context.toast(R.string.home_photo_failed)
             }
         }
     }
@@ -291,8 +291,8 @@ private fun SettingsRoute(
             context.contentResolver.takePersistableUriPermission(uri, FOLDER_ACCESS)
             onRecordingFolderPicked(uri)
         } catch (ex: SecurityException) {
-            Log.e("DoorBellus", "No lasting access to the chosen folder", ex)
-            Toast.makeText(context, R.string.folder_not_usable, Toast.LENGTH_LONG).show()
+            Log.e(TAG, "No lasting access to the chosen folder", ex)
+            context.toast(R.string.folder_not_usable)
         }
     }
     val records by app.history.records.collectAsStateWithLifecycle()

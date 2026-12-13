@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import android.view.Surface
+import io.github.isatten.doorbellus.TAG
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -829,8 +830,6 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     private companion object {
-        const val TAG = "DoorBellus"
-
         /** Retry of a microphone level that could not be set (#91). */
         const val MIC_RETRY_MS = 1000L
 
@@ -864,7 +863,7 @@ private class CallLocks(context: Context) {
     fun acquire() {
         cpu.acquire(MAX_CALL_MS)
         // Best effort: the call works without it.
-        runCatching { wifi.acquire() }.onFailure { Log.w("DoorBellus", "No Wi-Fi lock", it) }
+        runCatching { wifi.acquire() }.onFailure { Log.w(TAG, "No Wi-Fi lock", it) }
     }
 
     fun release() {

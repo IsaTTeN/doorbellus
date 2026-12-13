@@ -28,6 +28,7 @@ import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.PlayerView
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.TAG
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
 
@@ -156,7 +157,7 @@ fun RtspVideo(
             it.type == C.TRACK_TYPE_AUDIO && it.isSelected
         }
         if (soundChosen && !soundPlayed && player.currentPosition - shownAt < SOUND_WAIT_MS / 4) {
-            Log.w("DoorBellus", "RTSP sound never came; playing the picture without it")
+            Log.w(TAG, "RTSP sound never came; playing the picture without it")
             soundStuck = true
             noSound += url
         }
@@ -180,7 +181,7 @@ fun RtspVideo(
                 catchingUp = wanted
                 player.setPlaybackSpeed(if (wanted) CATCH_UP_SPEED else 1f)
                 Log.i(
-                    "DoorBellus",
+                    TAG,
                     if (wanted) "RTSP $behind ms behind: catching up" else "RTSP live again",
                 )
             }

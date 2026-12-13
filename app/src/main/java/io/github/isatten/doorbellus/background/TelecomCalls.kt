@@ -9,6 +9,7 @@ import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId
@@ -174,10 +175,6 @@ internal class TelecomCalls(
         if (result is CallControlResult.Error) {
             Log.w(TAG, "Telecom: $what failed (${result.errorCode})")
         }
-    }
-
-    private companion object {
-        const val TAG = "DoorBellus"
     }
 }
 

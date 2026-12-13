@@ -68,7 +68,7 @@ class DoorBellusApp : Application() {
         scope.launch {
             runCatching {
                 settings.sealStored()
-            }.onFailure { Log.e("DoorBellus", "Could not encrypt the stored passwords", it) }
+            }.onFailure { Log.e(TAG, "Could not encrypt the stored passwords", it) }
         }
         settingsSaver = SettingsSaver(MainScope()) { edited ->
             settings.update { stored -> storable(edited, stored) }
