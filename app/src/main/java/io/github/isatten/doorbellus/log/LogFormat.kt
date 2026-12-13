@@ -28,17 +28,17 @@ private val LOGCAT_LINE =
  */
 internal fun parseLogcatLine(line: String): LogRecord? {
     val m = LOGCAT_LINE.matchEntire(line) ?: return null
-    val (sec, frac, pid, tid, level, tag, msg) = m.destructured
-    val us = frac.padEnd(6, '0').take(6).toLong()
+    val (epochSec, frac, pid, tid, level, tag, message) = m.destructured
+    val fracUs = frac.padEnd(6, '0').take(6).toLong()
     return LogRecord(
-        sec.toLong() * 1000 + us / 1000,
+        epochSec.toLong() * 1000 + fracUs / 1000,
         pid.toInt(),
         tid.toInt(),
         level[0],
         tag,
-        msg,
+        message,
         (
-            us %
+            fracUs %
                 1000
             ).toInt(),
     )
@@ -137,7 +137,7 @@ private val ISO_MS: DateTimeFormatter = DateTimeFormatter.ofPattern(
 internal fun isoTime(ms: Long): String = ISO_MS.format(Instant.ofEpochMilli(ms))
 
 /** One JSON line for VictoriaLogs' `/insert/jsonline`: `_time`, `_msg` and plain fields. */
-internal fun toJsonLine(r: LogRecord, ctx: LogContext): String {
+internal fun toJsonLine(r: LogRecord, context: LogContext): String {
     val fields = linkedMapOf<String, Any?>(
         "_time" to isoTime(r.timeMs).dropLast(1) + "%03dZ".format(Locale.ROOT, r.micros),
         "_msg" to r.message,
@@ -145,13 +145,13 @@ internal fun toJsonLine(r: LogRecord, ctx: LogContext): String {
         "tag" to r.tag,
         "pid" to r.pid,
         "tid" to r.tid,
-        "app" to ctx.app,
-        "device" to ctx.device,
-        "version" to ctx.version,
-        "call" to ctx.call,
+        "app" to context.app,
+        "device" to context.device,
+        "version" to context.version,
+        "call" to context.call,
         "sip_call_id" to sipCallId(r.message),
     )
-    ctx.network?.let { n ->
+    context.network?.let { n ->
         fields["net"] = n.transports
         fields["vpn"] = n.vpn
         fields["validated"] = n.validated

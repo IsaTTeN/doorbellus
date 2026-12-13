@@ -107,7 +107,7 @@ class CallRecordTest {
         )
     }
 
-    @Test fun `a kept call stays however old (#83)`() {
+    @Test fun `a kept call stays however old`() {
         val now = 100 * day
         val oldKept = CallRecord(1, startedAt = 0, pinned = true)
         val old = CallRecord(2, startedAt = 1)
