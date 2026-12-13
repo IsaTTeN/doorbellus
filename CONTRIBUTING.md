@@ -85,6 +85,68 @@ an enum. So before pushing, run ktlint from the command line:
 What `ktlintFormat` cannot fix by itself, such as a line that is still too
 long, it reports with the file and line, to change by hand.
 
+## Code conventions
+
+The code should read as if one person wrote it. ktlint takes care of the
+format; these are the rest, taken from what most of the code already does.
+Follow them in new code, and in the code you touch.
+
+**Comments**
+- KDoc (`/** */`) on declarations, `//` for notes in the code.
+- Say what the code does and why, as it is now. Mention past behaviour only
+  when it explains something the code still has to handle, such as old data.
+- No issue numbers in the code or in test names once it reaches `main`: the
+  commit and the issue keep that history. They may help while a pull request is
+  open; take them out before it merges. On a pull request, the build warns
+  about each one in the Kotlin lines it adds.
+
+**Logs**
+- Log with the app's tag, `TAG` (`"DoorBellus"`). PJSIP's own output keeps its
+  `"PJSIP"` tag.
+- Messages start with a capital letter and have no final period.
+- When logging an exception, pass it as the last argument.
+
+**Errors**
+- `runCatching` for a fallback value or for cleanup that may fail; `try`/`catch`
+  when the failure needs its own handling, more so when it depends on the
+  exception's type.
+- The caught exception is `e`.
+- Around suspending code, a broad catch (or `runCatching`) lets
+  `CancellationException` through.
+
+**Names**
+- Units at the end of the name: `Ms`, `Sec`, `Us`, `Nanos` (`RETRY_DELAY_MS`,
+  `timeoutSec`).
+- No abbreviations for the app's own names: `config`, `context`, `message`, not
+  `cfg`, `ctx`, `msg`. Names from a library stay as they are.
+- Enum entries in `UPPER_SNAKE_CASE`. Event callbacks are `onX`.
+- A constant that only one file uses is private to that file (in the
+  `companion object` for a class). A delay or limit whose meaning is not
+  obvious where it is used gets a named constant.
+
+**Visibility**
+- `private` for what only its file or class uses. For new code shared across
+  files, `internal` rather than Kotlin's default `public` (the app is one
+  module). Existing code changes only when touched.
+
+**State and coroutines**
+- Mutable state lives in a private `MutableStateFlow` and is exposed read-only
+  with `asStateFlow()`.
+- A suspend function that does I/O switches to `Dispatchers.IO` itself; its
+  callers don't wrap it again.
+
+**Compose**
+- A screen or shared composable that takes a modifier declares it as
+  `modifier: Modifier = Modifier`, after the other parameters and before
+  trailing content lambdas.
+- Fixed text the user sees comes from string resources.
+- Toasts use the `toast()` helper (`LENGTH_LONG`), not `Toast.makeText`. An
+  error the user can fix is shown next to the field, not in a toast.
+
+**Tests**
+- Test names are backticked sentences that state the behaviour.
+- JUnit assertions, and `runTest` for tests that need virtual time.
+
 ## Commit messages (Conventional Commits)
 
 We follow [Conventional Commits 1.0](https://www.conventionalcommits.org/):
