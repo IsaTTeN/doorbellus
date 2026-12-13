@@ -101,7 +101,9 @@ Follow them in new code, and in the code you touch.
   about each one in the Kotlin lines it adds.
 
 **Logs**
-- Log with the app's tag, `TAG` (`"DoorBellus"`). PJSIP's own output keeps its
+- Log with the app's `Log` (`log/Log.kt`), never `android.util.Log`: it writes
+  nothing when the user turns the logs off. A test checks it.
+- Use the app's tag, `TAG` (`"DoorBellus"`). PJSIP's own output keeps its
   `"PJSIP"` tag.
 - Messages start with a capital letter and have no final period.
 - When logging an exception, pass it as the last argument.

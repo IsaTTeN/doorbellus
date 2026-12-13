@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.DoorBellusApp
@@ -32,6 +31,7 @@ import io.github.isatten.doorbellus.history.recordingFileName
 import io.github.isatten.doorbellus.history.recordingMime
 import io.github.isatten.doorbellus.history.recordingPlace
 import io.github.isatten.doorbellus.history.wavToM4a
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
 import kotlinx.coroutines.CoroutineScope

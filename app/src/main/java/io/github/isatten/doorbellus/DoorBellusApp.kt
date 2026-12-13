@@ -4,7 +4,6 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
-import android.util.Log
 import io.github.isatten.doorbellus.background.AppInFront
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.DoorbellSettings
@@ -14,6 +13,7 @@ import io.github.isatten.doorbellus.data.storable
 import io.github.isatten.doorbellus.history.CallHistory
 import io.github.isatten.doorbellus.history.CallVideoRecorder
 import io.github.isatten.doorbellus.history.deleteFromFolder
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.sip.PjsipEngine
@@ -62,6 +62,7 @@ class DoorBellusApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Log.start(this)
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         // Passwords stored in clear by versions before 0.10 get encrypted now.
@@ -105,6 +106,12 @@ class DoorBellusApp : Application() {
                     history.pruneRecordings(System.currentTimeMillis(), days, bytes)
                 }
         }
+        scope.launch {
+            settings.config
+                .map { it.writeLogs }
+                .distinctUntilChanged()
+                .collect { Log.follow(this@DoorBellusApp, it) }
+        }
         remoteLogs = RemoteLogs(this)
         scope.launch {
             settings.config
@@ -144,7 +151,7 @@ class DoorBellusApp : Application() {
 
 /** Remote logs settings, with every secret the logs must never show. */
 internal fun DoorbellConfig.remoteLogsConfig() = RemoteLogsConfig(
-    enabled = remoteLogs,
+    enabled = writeLogs && remoteLogs,
     server = logServer,
     secrets = (
         listOf(sipPassword, haToken) +

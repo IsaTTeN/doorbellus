@@ -491,6 +491,19 @@ class DoorbellSettingsTest {
         )
     }
 
+    @Test fun `logs are written unless turned off, and are never sent while off`() {
+        assertTrue(load().writeLogs)
+        runBlocking {
+            store.edit {
+                it[booleanPreferencesKey("write_logs")] = false
+                it[booleanPreferencesKey("remote_logs")] = true
+            }
+        }
+        val config = load()
+        assertFalse(config.writeLogs)
+        assertFalse(config.remoteLogs)
+    }
+
     @Test fun `the removed button colour settings are forgotten on save`() {
         runBlocking {
             store.edit {

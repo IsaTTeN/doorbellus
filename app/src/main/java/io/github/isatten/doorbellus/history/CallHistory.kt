@@ -1,7 +1,7 @@
 package io.github.isatten.doorbellus.history
 
-import android.util.Log
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

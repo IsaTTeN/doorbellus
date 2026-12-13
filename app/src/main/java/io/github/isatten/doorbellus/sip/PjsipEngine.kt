@@ -4,9 +4,9 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
-import android.util.Log
 import android.view.Surface
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow

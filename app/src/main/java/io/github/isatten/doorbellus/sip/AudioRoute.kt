@@ -7,9 +7,9 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import androidx.annotation.RequiresApi
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 
 /**
  * Puts the phone in call mode and, for a call Telecom does not route (it is not available, or

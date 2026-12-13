@@ -3,13 +3,13 @@ package io.github.isatten.doorbellus.background
 import android.content.Context
 import android.net.Uri
 import android.telecom.DisconnectCause
-import android.util.Log
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.callId

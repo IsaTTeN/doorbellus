@@ -2,7 +2,6 @@ package io.github.isatten.doorbellus.ui
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +26,7 @@ import io.github.isatten.doorbellus.data.readBackupFile
 import io.github.isatten.doorbellus.data.restoreBackup
 import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.saveToDownloads
+import io.github.isatten.doorbellus.log.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

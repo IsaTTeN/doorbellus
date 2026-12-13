@@ -9,13 +9,13 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import io.github.isatten.doorbellus.CallActivity
 import io.github.isatten.doorbellus.MainActivity
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.RegistrationState
 
 /**

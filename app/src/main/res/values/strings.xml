@@ -74,6 +74,8 @@
     <string name="about_license">Free software under the GPL-3.0 licence.</string>
     <string name="about_source">Source code</string>
     <string name="about_privacy">Privacy policy</string>
+    <string name="write_logs">Write logs</string>
+    <string name="write_logs_help">What the app does (network, calls, errors), to find out why something failed. Off, the app writes none of its own logs, and none can be sent.</string>
     <string name="remote_logs">Send logs to my server</string>
     <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
     <string name="log_server">Log server (IP or IP:port)</string>
