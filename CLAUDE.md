@@ -37,7 +37,8 @@ Lee antes de trabajar:
   `<tipo>/<descripcion>`. La PR lleva `Closes #N`; se fusiona con *Squash and
   merge*, así que el título de la PR es el mensaje final en `main`.
 - Antes de cada commit: `./gradlew ktlintFormat` y luego
-  `./gradlew ktlintCheck testDebugUnitTest assembleDebug` (estilo en `.editorconfig`). Lógica nueva
+  `./gradlew ktlintCheck testDebugUnitTest assembleDebug` (estilo en `.editorconfig`;
+  convenciones de código en la sección «Code conventions» de CONTRIBUTING.md). Lógica nueva
   que se pueda probar sin móvil, con su test en `app/src/test`.
 - Para abrir la app por adb: `adb shell am start -n
   io.github.isatten.doorbellus.debug/io.github.isatten.doorbellus.MainActivity`.
