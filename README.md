@@ -70,7 +70,6 @@ screens, just a doorbell.
 
 - Door opening by HTTP request to the doorbell or by an action on the PBX.
 - Recording while it rings and of missed calls (RTSP).
-- Calls that survive switching between Wi-Fi and mobile data (#30).
 - Google Play release.
 - Later: H.265 video, push notifications through a small home gateway, iPhone.
 
