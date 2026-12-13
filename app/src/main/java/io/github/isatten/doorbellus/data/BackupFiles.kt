@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -32,7 +33,9 @@ suspend fun makeBackup(
 
 /**
  * Replaces every setting and home photo with the backup [file]'s. Throws [BackupException]
- * before changing anything if the backup can't be opened with [password]. Returns the
+ * before changing anything if the backup can't be opened with [password]. Once it opens,
+ * [onOpened] runs, and then the changes go on even if the caller is cancelled meanwhile:
+ * closing the screen can't leave the new settings with the old photos. Returns the
  * backup's app language for the caller to apply ([chooseLanguage], which recreates the
  * screens), or null for a backup from before it was kept: the language stays as it is.
  */
@@ -41,8 +44,18 @@ suspend fun restoreBackup(
     settings: DoorbellSettings,
     file: ByteArray,
     password: CharArray,
+    onOpened: () -> Unit = {},
 ): String? {
     val content = withContext(Dispatchers.Default) { decryptBackup(file, password) }
+    onOpened()
+    return withContext(NonCancellable) { replaceAll(context, settings, content) }
+}
+
+private suspend fun replaceAll(
+    context: Context,
+    settings: DoorbellSettings,
+    content: BackupContent,
+): String? {
     // The settings first, in one write: if the photos then fail, only pictures are missing.
     settings.import(content.settings)
     val language = backupLanguage(content.settings)
