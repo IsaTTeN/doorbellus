@@ -34,6 +34,7 @@ import io.github.isatten.doorbellus.history.wavToM4a
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -164,9 +165,16 @@ class CallService : Service() {
             for (record in writes) {
                 runCatching {
                     app.history.put(record)
-                }.onFailure { Log.e(TAG, "Call history not written", it) }
+                }.onFailure {
+                    if (it is CancellationException) throw it // the service stopped: not an error
+                    Log.e(TAG, "Call history not written", it)
+                }
                 if (record.endedAt != null) {
                     runCatching { app.history.prune(System.currentTimeMillis(), days) }
+                        .onFailure {
+                            if (it is CancellationException) throw it
+                            Log.w(TAG, "Old call history not cleaned up", it)
+                        }
                 }
             }
         }
