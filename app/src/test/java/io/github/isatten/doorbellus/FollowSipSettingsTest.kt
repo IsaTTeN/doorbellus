@@ -83,7 +83,7 @@ class FollowSipSettingsTest {
     )
 
     @Test fun `follows changes of the sip account`() = assertEquals(
-        listOf(account, account.copy(port = 5070), null, account),
+        listOf(account, account.copy(port = 5070, portGiven = true), null, account),
         follow(
             sip,
             sip.copy(sipServer = "pbx.example:5070"), // new port
@@ -120,8 +120,10 @@ class FollowSipSettingsTest {
         follow(sip, sip.copy(sipServer = " pbx.example ", sipUser = " 9002 ")),
     )
 
-    @Test fun `explicit default port is the same account`() =
-        assertEquals(listOf(account), follow(sip, sip.copy(sipServer = "pbx.example:5060")))
+    @Test fun `writing the default port registers again, as it turns off the SRV lookup`() = assertEquals(
+        listOf(account, account.copy(portGiven = true)),
+        follow(sip, sip.copy(sipServer = "pbx.example:5060")),
+    )
 
     @Test fun `still no account does not stop twice`() = assertEquals(
         listOf(null),

@@ -78,6 +78,11 @@ class DoorbellConfigTest {
     @Test fun `explicit port is used`() =
         assertEquals(5070, sip.copy(sipServer = "pbx.example:5070").sipAccount()!!.port)
 
+    @Test fun `an explicit port is marked as given, so no SRV lookup`() {
+        assertTrue(sip.copy(sipServer = "pbx.example:5060").sipAccount()!!.portGiven)
+        assertFalse(sip.sipAccount()!!.portGiven)
+    }
+
     @Test fun `server is the part before the port`() =
         assertEquals("192.0.2.1", sip.copy(sipServer = "192.0.2.1:5080").sipAccount()!!.server)
 

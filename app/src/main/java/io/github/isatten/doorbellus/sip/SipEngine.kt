@@ -118,12 +118,21 @@ data class CallRecording(val callId: Long, val wav: java.io.File)
 
 data class VideoSize(val width: Int, val height: Int)
 
+/**
+ * The SIP line to register. [portGiven] is false when the server field has no port: then a
+ * server given by name may point elsewhere through DNS SRV, as public SIP providers do.
+ */
 data class SipAccount(
     val server: String,
-    val port: Int = 5060,
+    val port: Int = DEFAULT_PORT,
     val username: String,
     val password: String,
-)
+    val portGiven: Boolean = false,
+) {
+    companion object {
+        const val DEFAULT_PORT = 5060
+    }
+}
 
 sealed interface RegistrationState {
     data object Unregistered : RegistrationState

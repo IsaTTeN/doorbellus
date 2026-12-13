@@ -374,9 +374,18 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private fun register(ep: Endpoint, sip: SipAccount) {
         unregister()
+        // A domain with no port may take its SIP elsewhere (DNS SRV), as public providers do.
+        val srv = if (sip.portGiven || isIpAddress(sip.server)) null else lookUpSipSrv(sip.server)
+        if (srv != null) Log.i(TAG, "SIP server found through DNS SRV")
         val accountConfig = AccountConfig().apply {
             idUri = "sip:${sip.username}@${sip.server}"
-            regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
+            if (srv == null) {
+                regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
+            } else {
+                // The account stays on the domain; requests go through the server SRV named.
+                regConfig.registrarUri = "sip:${sip.server}"
+                sipConfig.proxies.add("sip:${srv.target}:${srv.port};lr")
+            }
             regConfig.timeoutSec = REGISTRATION_EXPIRES_SEC.toLong()
             // PJSIP waits 300 s after a failed REGISTER by default: far too long for a doorbell.
             regConfig.firstRetryIntervalSec = 5
