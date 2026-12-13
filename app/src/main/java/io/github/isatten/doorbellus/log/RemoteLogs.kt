@@ -128,9 +128,10 @@ class RemoteLogs(private val context: Context) {
         tasks.forEach { it.cancel(false) }
         tasks = emptyList()
         monitor.stop()
+        // The reader first: it then takes logcat's end as the stop, not a failure.
+        reader = null
         logcat?.destroy()
         logcat = null
-        reader = null
         executor.execute { buffer.clear() }
     }
 
@@ -182,7 +183,8 @@ class RemoteLogs(private val context: Context) {
                     }
                 }
             } catch (e: IOException) {
-                Log.w(TAG, "Reading logcat failed", e)
+                // Turning the logs off closes logcat under the read: that is not a failure.
+                if (reader === me) Log.w(TAG, "Reading logcat failed", e)
             }
             if (reader === me) Thread.sleep(LOGCAT_RESTART_MS)
         }
