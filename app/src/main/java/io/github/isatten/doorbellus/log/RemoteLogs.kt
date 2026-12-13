@@ -44,7 +44,7 @@ data class RemoteLogsConfig(
  */
 class RemoteLogs(private val context: Context) {
     private val buffer = LogBuffer(File(context.filesDir, "remote-logs"))
-    private val monitor = PhoneMonitor(context) { scheduleUpload(NETWORK_SETTLE_S) }
+    private val monitor = PhoneMonitor(context) { scheduleUpload(NETWORK_SETTLE_SEC) }
     private val executor = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "remote-logs").apply { isDaemon = true }
     }
@@ -102,7 +102,7 @@ class RemoteLogs(private val context: Context) {
         val ended = state is CallState.Ended && lastCallState !is CallState.Ended
         lastCallState = state
         // Send the call's logs while they are fresh (the phone is awake now anyway).
-        if (ended && config.enabled) scheduleUpload(CALL_END_UPLOAD_DELAY_S)
+        if (ended && config.enabled) scheduleUpload(CALL_END_UPLOAD_DELAY_SEC)
         if (tag != callTag) {
             callTag = tag
             if (tag != null) Log.i(TAG, "Call log tag: $tag")
@@ -116,10 +116,10 @@ class RemoteLogs(private val context: Context) {
         tasks = listOf(
             executor.scheduleWithFixedDelay({
                 safely { uploadIfDue() }
-            }, CHECK_EVERY_S, CHECK_EVERY_S, TimeUnit.SECONDS),
+            }, CHECK_EVERY_SEC, CHECK_EVERY_SEC, TimeUnit.SECONDS),
             executor.scheduleWithFixedDelay({
                 safely { monitor.logSnapshot() }
-            }, 0, SNAPSHOT_EVERY_S, TimeUnit.SECONDS),
+            }, 0, SNAPSHOT_EVERY_SEC, TimeUnit.SECONDS),
         )
     }
 
@@ -196,12 +196,12 @@ class RemoteLogs(private val context: Context) {
     private fun store(r: LogRecord) {
         if (!config.enabled) return
         val clean = r.copy(message = redactor.redact(r.message.take(MAX_MESSAGE_CHARS)))
-        val ctx = baseContext.copy(call = callTag, network = monitor.network)
-        buffer.append(toJsonLine(clean, ctx))
+        val lineContext = baseContext.copy(call = callTag, network = monitor.network)
+        buffer.append(toJsonLine(clean, lineContext))
     }
 
-    private fun scheduleUpload(delayS: Long) {
-        executor.schedule({ safely { upload() } }, delayS, TimeUnit.SECONDS)
+    private fun scheduleUpload(delaySec: Long) {
+        executor.schedule({ safely { upload() } }, delaySec, TimeUnit.SECONDS)
     }
 
     private fun uploadIfDue() {
@@ -302,10 +302,10 @@ class RemoteLogs(private val context: Context) {
     }
 
     private companion object {
-        const val CHECK_EVERY_S = 30L
-        const val SNAPSHOT_EVERY_S = 5 * 60L
-        const val NETWORK_SETTLE_S = 3L
-        const val CALL_END_UPLOAD_DELAY_S = 2L
+        const val CHECK_EVERY_SEC = 30L
+        const val SNAPSHOT_EVERY_SEC = 5 * 60L
+        const val NETWORK_SETTLE_SEC = 3L
+        const val CALL_END_UPLOAD_DELAY_SEC = 2L
         const val MAX_MESSAGE_CHARS = 32_000
         val UPLOAD_TIMEOUTS = HttpTimeouts(connectMs = 10_000, readMs = 20_000)
     }
