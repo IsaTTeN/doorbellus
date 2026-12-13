@@ -138,7 +138,8 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 
 ## Fase 3: publicación en Google Play
 Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
-- [x] Versión 1.0.0 (versionCode 10), la que se sube a Play.
+- [x] Versión 1.0.1 (versionCode 11), la que se sube a Play: registra cuentas de
+      proveedores SIP públicos que usan DNS SRV, como las de los revisores (#131).
 - [x] Paquete de Play con todos los idiomas, porque el idioma se elige en Ajustes.
 - [x] Política de privacidad (`PRIVACY.md`, #94) y enlace en «Acerca de»; grabaciones
       dentro de la app por defecto y registros remotos que tapan más secretos (#85).

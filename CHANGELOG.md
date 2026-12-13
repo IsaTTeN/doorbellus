@@ -6,9 +6,23 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-13
+
+The first version on Google Play.
+
+### Fixed
+- Accounts on public SIP providers, which name their real server in DNS SRV, never
+  registered (408 Request Timeout). With a server name and no port, DoorBellus now
+  looks the SRV record up and sends its requests there; an IP address or a port work as
+  before [#131].
+- Restoring a backup with a wrong password lost the setting changed just before; and
+  closing the screen in the middle of a restore could leave the old home photos or the
+  backup's language unapplied [#133].
+
 ## [1.0.0] - 2026-12-13
 
-The first version on Google Play. Same features as 0.9.0, with the settings' secrets
+Prepared for Google Play and replaced by 1.0.1 before the review, which needed public
+SIP accounts to register. Same features as 0.9.0, with the settings' secrets
 encrypted, the logo on the home screen, a switch to turn the logs off and call audio
 that follows the system.
 

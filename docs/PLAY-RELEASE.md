@@ -1,7 +1,7 @@
 # Publishing on Google Play
 
 How DoorBellus goes to Google Play: what is ready, what is left, and the steps in
-Play Console. Checked against `main` on 2026-12-13 (version 1.0.0).
+Play Console. Checked against `main` on 2026-12-13 (version 1.0.1).
 
 ## Ready
 
@@ -20,7 +20,8 @@ Play Console. Checked against `main` on 2026-12-13 (version 1.0.0).
 
 ## Left to do
 
-- [x] **Version 1.0.0** (`versionCode` 10) and the CHANGELOG entry, in the release PR.
+- [x] **Version 1.0.1** (`versionCode` 11) and the CHANGELOG entry, in the release PR.
+      1.0.0 (`versionCode` 10) could not register the reviewers' public SIP accounts.
 - [ ] **Try the release build on a phone:** install the `.apk` from
       `./gradlew assembleRelease` (it installs next to the debug build), restore a
       backup and take a doorbell call. R8 only runs in release builds.
@@ -169,7 +170,7 @@ Decided: **no data collected or shared.**
    opted in for 14 days in a row, then *Apply for production* from the dashboard.
 3. *Production*: promote the tested release, countries (all, or the EU first),
    **staged rollout** at 20 % first. Review takes from a few hours to several days.
-4. Tag the published commit `v1.0.0` and make a GitHub Release.
+4. Tag the published commit `v1.0.1` and make a GitHub Release.
 
 ## Every later release
 
