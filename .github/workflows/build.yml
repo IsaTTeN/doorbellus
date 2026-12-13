@@ -1,7 +1,8 @@
 # Checks the code style, runs the unit tests and builds the debug APK on every pull request and on every push
 # to main, so code that does not compile or breaks a test is visible before it is
 # merged. The APK is attached to the run ("Artifacts") so anyone can test a pull
-# request on a phone without building it.
+# request on a phone without building it. On a pull request it also marks the
+# issue numbers its added code carries, to take out before merging.
 name: Build
 
 on:
@@ -20,6 +21,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The whole history, to find where a pull request branched off.
+          fetch-depth: 0
+
+      - name: Look for issue numbers in the added code
+        if: github.event_name == 'pull_request'
+        # Only warns: a problem here never stops the build.
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -m unittest discover .github/scripts
+          python3 .github/scripts/issue_numbers.py "$BASE" "$HEAD"
 
       - uses: actions/setup-java@v5
         with:

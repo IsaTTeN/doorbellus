@@ -95,8 +95,10 @@ Follow them in new code, and in the code you touch.
 - KDoc (`/** */`) on declarations, `//` for notes in the code.
 - Say what the code does and why, as it is now. Mention past behaviour only
   when it explains something the code still has to handle, such as old data.
-- No issue numbers in the code or in test names: the commit and the issue keep
-  that history.
+- No issue numbers in the code or in test names once it reaches `main`: the
+  commit and the issue keep that history. They may help while a pull request is
+  open; take them out before it merges. On a pull request, the build warns
+  about each one in the Kotlin lines it adds.
 
 **Logs**
 - Log with the app's tag, `TAG` (`"DoorBellus"`). PJSIP's own output keeps its
