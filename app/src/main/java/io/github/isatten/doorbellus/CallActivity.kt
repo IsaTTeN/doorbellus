@@ -15,11 +15,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.isatten.doorbellus.background.callScreenDone
 import io.github.isatten.doorbellus.data.withAppLanguage
-import io.github.isatten.doorbellus.home.rememberDoorState
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.caller
 import io.github.isatten.doorbellus.ui.CallScreen
+import io.github.isatten.doorbellus.ui.rememberDoorState
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

@@ -1,8 +1,5 @@
 package io.github.isatten.doorbellus.home
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.net.HttpTimeouts
@@ -11,7 +8,8 @@ import io.github.isatten.doorbellus.net.use
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URI
@@ -93,46 +91,30 @@ private suspend fun readDoorState(url: String, token: String): DoorState =
     }
 
 /**
- * The door state from Home Assistant, read every second while [active]. Null when there
- * is nothing to show: no sensor, or Home Assistant not set up. While Home Assistant
- * cannot be reached the state is [DoorState.UNKNOWN]; the call itself is never affected.
+ * The door state of the sensor at [url], read every second for as long as it is collected.
+ * While Home Assistant cannot be reached the state is [DoorState.UNKNOWN]; each new error
+ * and each change of state is logged once.
  */
-@Composable
-fun rememberDoorState(
-    server: String,
-    token: String,
-    entity: String,
-    active: Boolean,
-): State<DoorState?> {
-    val url = if (active && token.isNotBlank()) haStateUrl(server, entity) else null
-    return produceState<DoorState?>(
-        initialValue = if (url == null) {
-            null
-        } else {
-            DoorState.UNKNOWN
-        },
-        url,
-        token,
-    ) {
-        if (url == null) {
-            value = null
-            return@produceState
-        }
-        value = DoorState.UNKNOWN
-        var lastError: String? = null
-        while (isActive) {
-            val state = runCatching { readDoorState(url, token.trim()) }
-                .onFailure {
-                    if (it is CancellationException) throw it // the screen closed: not an error
-                    val message = "${it.javaClass.simpleName}: ${it.message}"
-                    if (message != lastError) Log.w(TAG, "Door sensor not readable ($message)")
-                    lastError = message
-                }
-                .onSuccess { lastError = null }
-                .getOrDefault(DoorState.UNKNOWN)
-            if (state != value) Log.i(TAG, "Door sensor: $state")
-            value = state
-            delay(POLL_MS)
-        }
+fun doorStates(url: String, token: String): Flow<DoorState> =
+    pollDoorState { readDoorState(url, token) }
+
+/** [doorStates], reading the sensor with [read]. */
+internal fun pollDoorState(read: suspend () -> DoorState): Flow<DoorState> = flow {
+    var last = DoorState.UNKNOWN
+    var lastError: String? = null
+    while (true) {
+        val state = runCatching { read() }
+            .onFailure {
+                if (it is CancellationException) throw it // the screen closed: not an error
+                val message = "${it.javaClass.simpleName}: ${it.message}"
+                if (message != lastError) Log.w(TAG, "Door sensor not readable ($message)")
+                lastError = message
+            }
+            .onSuccess { lastError = null }
+            .getOrDefault(DoorState.UNKNOWN)
+        if (state != last) Log.i(TAG, "Door sensor: $state")
+        last = state
+        emit(state)
+        delay(POLL_MS)
     }
 }
