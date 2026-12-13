@@ -69,6 +69,9 @@ class RemoteLogs(private val context: Context) {
     @Volatile private var logcat: java.lang.Process? = null
 
     @Volatile private var reader: Thread? = null
+
+    /** Counts each turning on and off: work begun in one never carries into the next. */
+    @Volatile private var session = 0
     private val merger = LineMerger()
 
     @Volatile private var lastLineTimeMs = 0L
@@ -111,11 +114,14 @@ class RemoteLogs(private val context: Context) {
 
     private fun start() {
         Log.i(TAG, "Remote logs on")
+        val started = ++session
         monitor.start()
-        startReader()
+        // On the executor: after the clearing a quick off and on queued there, so nothing
+        // read from now on is cleared, and nothing from before is kept.
+        executor.execute { safely { startReader(started) } }
         tasks = listOf(
             executor.scheduleWithFixedDelay({
-                safely { uploadIfDue() }
+                safely { uploadIfDue(started) }
             }, CHECK_EVERY_SEC, CHECK_EVERY_SEC, TimeUnit.SECONDS),
             executor.scheduleWithFixedDelay({
                 safely { monitor.logSnapshot() }
@@ -125,6 +131,7 @@ class RemoteLogs(private val context: Context) {
 
     private fun stop() {
         Log.i(TAG, "Remote logs off: deleting the logs not sent yet")
+        session++
         tasks.forEach { it.cancel(false) }
         tasks = emptyList()
         monitor.stop()
@@ -132,10 +139,14 @@ class RemoteLogs(private val context: Context) {
         reader = null
         logcat?.destroy()
         logcat = null
+        synchronized(merger) { merger.flush() } // the entry being joined goes with the rest
         executor.execute { buffer.clear() }
     }
 
-    private fun startReader() {
+    /** Starts the reader, unless logs were turned off (and maybe on again) since [started]. */
+    @Synchronized
+    private fun startReader(started: Int) {
+        if (session != started || reader != null) return
         val thread = Thread({ readLoop() }, "remote-logs-logcat").apply { isDaemon = true }
         reader = thread
         thread.start()
@@ -162,24 +173,19 @@ class RemoteLogs(private val context: Context) {
             }
             try {
                 val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
-                logcat = p
-                if (reader !== me) { // turned off while starting
+                val mine = synchronized(this) { (reader === me).also { if (it) logcat = p } }
+                if (!mine) { // turned off while starting
                     p.destroy()
                     break
                 }
                 p.inputStream.bufferedReader().use { input ->
-                    while (reader === me) {
+                    while (true) {
                         val line = input.readLine() ?: break
-                        val parsed = parseLogcatLine(line)
                         // -T includes the last line we already have.
-                        if (parsed != null && parsed.timeMs >= since) {
-                            lastLineTimeMs = parsed.timeMs
-                            val done = synchronized(merger) { merger.add(parsed) }
-                            if (done != null) store(done)
-                        }
+                        val record = parseLogcatLine(line)?.takeIf { it.timeMs >= since }
                         // Nothing more waiting: the entry being joined is complete.
                         // (No timer needed, so nothing wakes up while the app is quiet.)
-                        if (!input.ready()) flushMerger()
+                        if (!keep(me, record, complete = !input.ready())) break
                     }
                 }
             } catch (e: IOException) {
@@ -188,6 +194,22 @@ class RemoteLogs(private val context: Context) {
             }
             if (reader === me) Thread.sleep(LOGCAT_RESTART_MS)
         }
+    }
+
+    /**
+     * Adds [record] to the entry being joined, and stores what is done; all of it when
+     * [complete]. False, keeping nothing, once [me] is no longer the reader: logs turned off
+     * meanwhile, and maybe on again with a new reader.
+     */
+    @Synchronized
+    private fun keep(me: Thread, record: LogRecord?, complete: Boolean): Boolean {
+        if (reader !== me) return false
+        if (record != null) {
+            lastLineTimeMs = record.timeMs
+            synchronized(merger) { merger.add(record) }?.let(::store)
+        }
+        if (complete) flushMerger()
+        return true
     }
 
     private fun flushMerger() {
@@ -203,10 +225,11 @@ class RemoteLogs(private val context: Context) {
     }
 
     private fun scheduleUpload(delaySec: Long) {
-        executor.schedule({ safely { upload() } }, delaySec, TimeUnit.SECONDS)
+        val scheduled = session
+        executor.schedule({ safely { upload(scheduled) } }, delaySec, TimeUnit.SECONDS)
     }
 
-    private fun uploadIfDue() {
+    private fun uploadIfDue(scheduled: Int) {
         val now = System.currentTimeMillis()
         val active = monitor.screenOn || lastCallState !is CallState.Idle
         if (uploadDue(
@@ -216,21 +239,25 @@ class RemoteLogs(private val context: Context) {
                 uploadFailing,
             )
         ) {
-            upload()
+            upload(scheduled)
         }
     }
 
-    /** Runs on [executor] only. */
-    private fun upload() {
+    /**
+     * Runs on [executor] only. Sends nothing if logs were turned off (and maybe on again)
+     * since it was [scheduled]: what it would send was meant to be deleted.
+     */
+    private fun upload(scheduled: Int) {
         lastUploadMs = System.currentTimeMillis()
-        if (!config.enabled) return
+        if (!config.enabled || session != scheduled) return
         val url = ingestUrl(config.server) ?: return
         flushMerger()
         val dropped = buffer.takeDropped()
         if (dropped > 0) Log.w(TAG, "Remote logs: buffer full, dropped $dropped bytes of old logs")
         buffer.rotate()
         for (segment in buffer.closedSegments()) {
-            if (!config.enabled) return // turned off meanwhile: send nothing more
+            // Turned off meanwhile, maybe on again: send nothing more from before.
+            if (!config.enabled || session != scheduled) return
             val status = try {
                 post(url, segment) ?: continue
             } catch (e: IOException) {
