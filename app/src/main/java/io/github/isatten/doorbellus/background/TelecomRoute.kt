@@ -6,7 +6,7 @@ import io.github.isatten.doorbellus.sip.chooseOutput
 import io.github.isatten.doorbellus.sip.startOnSpeaker
 
 /**
- * Telecom alone moves a call's audio (#91): this decides when to ask it to. Endpoints [E]
+ * Telecom alone moves a call's audio: this decides when to ask it to. Endpoints [E]
  * are told apart by identity ([idOf]), so two Bluetooth devices or a pick between personal
  * outputs in the system's call UI are never mixed up; we never move the audio away from what
  * the system picked, only to carry out a press of our loudspeaker button (or the call's

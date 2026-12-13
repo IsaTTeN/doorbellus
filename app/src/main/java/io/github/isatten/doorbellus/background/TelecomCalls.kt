@@ -33,13 +33,13 @@ import kotlinx.coroutines.launch
  * phoneCall foreground service type all work with it.
  *
  * The engine stays the only source of truth: this mirrors its call state into Telecom, and
- * turns Telecom's requests (answer, hang up) into engine calls. Our own notification and call
- * screen are unchanged. If Telecom is not available, calls simply work without it.
+ * turns Telecom's requests (answer, hang up) into engine calls. The app keeps its own
+ * notification and call screen. If Telecom is not available, calls simply work without it.
  */
 internal class TelecomCalls(
     context: Context,
     private val engine: SipEngine,
-    /** The name shown for a call, from its PBX name and SIP user (the calling doorbell's, #17). */
+    /** The name shown for a call: the doorbell its SIP user matches, or else its PBX name. */
     private val displayName: suspend (from: String, caller: String) -> String = { from, _ -> from },
 ) {
     private val manager = CallsManager(context)
@@ -147,7 +147,7 @@ internal class TelecomCalls(
     }
 
     /**
-     * The call's audio output (#91), routed by Telecom alone: the endpoint it confirms is what
+     * The call's audio output, routed by Telecom alone: the endpoint it confirms is what
      * our loudspeaker button shows (also one picked in the system's call UI, or headphones it
      * moved to), and a press of the button is carried out by asking Telecom ([TelecomRoute]).
      */

@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /*
- * A call's recording (#49): PJSIP writes both voices to a WAV, which is then encoded to AAC
+ * A call's recording: PJSIP writes both voices to a WAV, which is then encoded to AAC
  * in an M4A (about a tenth of the size) with the phone's own encoder, and kept with the call
  * in the history.
  */

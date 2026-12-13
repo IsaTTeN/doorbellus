@@ -98,7 +98,7 @@ class CallService : Service() {
                 notifications.look = it
             }
         }
-        // The calling doorbell's name, from the settings as they are now (#17).
+        // The calling doorbell's name, from the settings as they are now.
         val alerts = combine(app.engine.call, app.settings.config) { call, config ->
             callAlert(call, config.doorbells)
         }
@@ -147,7 +147,7 @@ class CallService : Service() {
     }
 
     /**
-     * Writes each call to the history (#25), and fetches the caller's photo when it rings.
+     * Writes each call to the history, and fetches the caller's photo when it rings.
      * Follows the call without suspending, so no state is skipped; the writes queue up.
      */
     private fun followHistory(app: DoorBellusApp) {
@@ -170,7 +170,7 @@ class CallService : Service() {
                 }
             }
         }
-        // A call's recording, once it has ended (#49): to M4A, with the video if recorded, then
+        // A call's recording, once it has ended: to M4A, with the video if recorded, then
         // into its history entry and the chosen folder.
         scope.launch(Dispatchers.IO) {
             app.engine.recordings.collect { (callId, wav) ->

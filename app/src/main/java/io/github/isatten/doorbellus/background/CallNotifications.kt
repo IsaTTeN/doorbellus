@@ -32,7 +32,7 @@ import io.github.isatten.doorbellus.sip.RegistrationState
  * While one of the app's screens is in front and the phone is unlocked, the call screen is
  * already showing: the incoming call notification would only cover it as a heads-up. Then
  * it moves to a channel with the same sound and no heads-up and keeps ringing under the
- * call screen (Ringing.SCREEN, #39, #47), so the volume buttons still silence it.
+ * call screen (Ringing.SCREEN), so the volume buttons still silence it.
  */
 internal class CallNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -158,7 +158,7 @@ internal class CallNotifications(private val context: Context) {
      * Ringing: Answer / Decline / View, and the call screen at once when the phone is locked.
      *
      * [onScreen]: the call screen is in front, unlocked: the app was open when the call came,
-     * or the user tapped View (#39, #47). Posted, or updated (not replaced), on a channel without
+     * or the user tapped View. Posted, or updated (not replaced), on a channel without
      * heads-up: the heads-up over the call screen
      * goes away while the ringtone, an insistent sound, goes on without restarting, and the
      * volume buttons still silence it (Android silences notification sounds itself; while a

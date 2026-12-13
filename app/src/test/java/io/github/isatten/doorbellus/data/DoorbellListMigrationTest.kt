@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** From one doorbell's flat keys to the doorbell list (#17): nobody sets the app up again. */
+/** From one doorbell's flat keys to the doorbell list: nobody sets the app up again. */
 class DoorbellListMigrationTest {
     @get:Rule val tmp = TemporaryFolder()
 

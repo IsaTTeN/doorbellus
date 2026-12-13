@@ -12,7 +12,7 @@ class DoorbellConfigTest {
     private val sip =
         DoorbellConfig(sipServer = "pbx.example", sipUser = "9002", sipPassword = "secret")
 
-    // ---- SIP line switch (#24) ----------------------------------------------
+    // ---- SIP line switch ----------------------------------------------
 
     @Test fun `switched off line means no account`() =
         assertNull(sip.copy(sipEnabled = false).sipAccount())
@@ -84,7 +84,6 @@ class DoorbellConfigTest {
     @Test fun `non numeric port means no account`() =
         assertNull(sip.copy(sipServer = "pbx.example:sip").sipAccount())
 
-    // #12
     @Test fun `port without host means no account`() =
         assertNull(sip.copy(sipServer = ":5070").sipAccount())
 

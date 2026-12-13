@@ -141,7 +141,7 @@ class PjsipEngine(context: Context) : SipEngine {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
         // Each call starts with the microphone on (unless the system muted it already), on
-        // the loudspeaker or on headphones if connected (#91). Once only: an answer from the
+        // the loudspeaker or on headphones if connected. Once only: an answer from the
         // app and one from a watch at once must not reset the first one's state.
         val telecom = telecomCall == callId
         if (!audioControl.answer(callId, telecom)) return@post
@@ -179,7 +179,7 @@ class PjsipEngine(context: Context) : SipEngine {
      * Sends the door code. A comma is a pause, as in Wadophone: "1,2,3" sends 1, waits
      * [DTMF_PAUSE_MS], sends 2, and so on. Some door stations miss digits sent back to back.
      * Digits still pending when the call that started the code is no longer the current
-     * one are dropped, never sent to a newer call (#13).
+     * one are dropped, never sent to a newer call.
      */
     override fun sendDtmf(callId: Long, digits: String) {
         dtmfGroups(digits).forEachIndexed { i, group ->
@@ -273,7 +273,7 @@ class PjsipEngine(context: Context) : SipEngine {
         current?.id == callId && audioControl.state.value.callId == callId
 
     /**
-     * Mutes our side inside PJSIP (#91), not the phone's microphone: the capture port's level
+     * Mutes our side inside PJSIP, not the phone's microphone: the capture port's level
      * on the conference bridge, so neither the call nor the recording gets our voice while
      * the door station's audio keeps flowing to both. Not the system-wide
      * AudioManager.setMicrophoneMute(), which would reach other apps too.
@@ -425,7 +425,7 @@ class PjsipEngine(context: Context) : SipEngine {
             prm.encFmt = prm.encFmt.apply {
                 // The size we send. With the door station's offer (H.264 with no fmtp,
                 // so level 1.0) PJSIP caps it at 176x144 anyway. The receive-side
-                // packet limit no longer depends on it: see build-android.sh (#10).
+                // packet limit does not depend on it: see build-android.sh.
                 width = 176
                 height = 144
                 // Asterisk switches its RTP target only after a few packets in a row from
@@ -456,7 +456,7 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     private fun setWindow(target: Surface?) {
-        current?.dropGoneVideoWindow() // never hand a surface to a destroyed window (#90)
+        current?.dropGoneVideoWindow() // never hand a surface to a destroyed window
         val window = videoWindow ?: return
         window.setWindow(VideoWindowHandle().apply { handle.setWindow(target) })
     }
@@ -533,11 +533,11 @@ class PjsipEngine(context: Context) : SipEngine {
         /** The user declined it while it rang. */
         var declined = false
 
-        /** This call's recorder and its WAV, while it records (#49). */
+        /** This call's recorder and its WAV, while it records. */
         private var recorder: AudioMediaRecorder? = null
         private var recording: File? = null
 
-        /** The call's audio port our microphone goes to, and whether it is connected (#91). */
+        /** The call's audio port our microphone goes to, and whether it is connected. */
         var micPort: AudioMedia? = null
         var micConnected = false
 
@@ -574,8 +574,8 @@ class PjsipEngine(context: Context) : SipEngine {
 
         /**
          * Media ready. Video first, and each part guarded: an exception thrown out of this
-         * PJSIP callback is swallowed silently and used to skip the video (no SIP picture
-         * on 2 of 4 calls).
+         * PJSIP callback is swallowed silently, and would leave the call without its SIP
+         * picture.
          */
         override fun onCallMediaState(prm: OnCallMediaStateParam) {
             if (current !== this) return // a call turned away as busy has no media of ours
@@ -597,7 +597,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     ) {
                         val callAudio = getAudioMedia(i)
                         callAudio.startTransmit(devices.playbackDevMedia)
-                        // Each time: renewed media (#90) brings a new call audio port.
+                        // Each time: renewed media brings a new call audio port.
                         startRecording(callAudio)
                         // Our microphone last, and only if its level is right: the level is
                         // set again first (also after a re-INVITE), so a muted microphone
@@ -615,10 +615,10 @@ class PjsipEngine(context: Context) : SipEngine {
         }
 
         /**
-         * Records both voices (#49): the door's (the call's audio) and ours (the microphone,
+         * Records both voices: the door's (the call's audio) and ours (the microphone,
          * connected by [wireMicrophone]), which PJSIP's conference bridge mixes into one WAV. One recorder per call, only if
          * recording is on; a failure only logs, the call goes on. When PJSIP renews the call's
-         * media (network change, #90) the call audio is a new port: connect it to the same
+         * media (network change) the call audio is a new port: connect it to the same
          * recorder (connecting a pair twice only logs "already exists").
          */
         private fun startRecording(callAudio: AudioMedia) {
@@ -691,7 +691,7 @@ class PjsipEngine(context: Context) : SipEngine {
         /**
          * Hooks the incoming SIP video to the screen, once per video window (also called from
          * video events, in case the media-state callback missed it). After a network change
-         * PJSIP renews the media with a new window (#90): hook that one too.
+         * PJSIP renews the media with a new window: hook that one too.
          */
         fun startVideo() {
             if (current !== this) return
@@ -830,7 +830,7 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     private companion object {
-        /** Retry of a microphone level that could not be set (#91). */
+        /** Retry of a microphone level that could not be set. */
         const val MIC_RETRY_MS = 1000L
 
         /** How long our microphone waits for Telecom's mute before going on without it. */

@@ -16,7 +16,7 @@ internal const val DTMF_PAUSE_MS = 500L
  */
 internal const val REGISTRATION_EXPIRES_SEC = 30 * 60
 
-/** `"Doorbell" <sip:9001@host>` -> `9001`: who calls, to find the doorbell (#17); blank if none. */
+/** `"Doorbell" <sip:9001@host>` -> `9001`: who calls, to find the doorbell; blank if none. */
 internal fun sipUser(uri: String): String =
     Regex("sips?:([^@>;:]+)@").find(uri)?.groupValues?.get(1)?.trim().orEmpty()
 
@@ -36,7 +36,7 @@ internal fun dtmfGroups(digits: String): List<String> =
 /**
  * Whether a door code group, sent after a pause, may still go out: only to the call
  * where the code was started, while it is answered. If that call ended and another one
- * came in during the pause, the pending digits are dropped (#13).
+ * came in during the pause, the pending digits are dropped.
  */
 internal fun <T : Any> shouldSendPendingDtmf(startedOn: T, current: T?, state: CallState): Boolean =
     current === startedOn && state is CallState.Active
@@ -77,7 +77,7 @@ internal fun needsReRegister(state: RegistrationState): Boolean =
 
 /**
  * The video window we draw into ([attached]) no longer belongs to the call: PJSIP renewed
- * the call's media (a re-INVITE with REINIT_MEDIA after a network change, #90) and the
+ * the call's media (a re-INVITE with REINIT_MEDIA after a network change) and the
  * call's incoming window is now [incoming], or none yet. That window was destroyed and must
  * never be touched again. A window id may be reused by the new stream, so the caller must
  * also check when the media is torn down, before the new window exists.

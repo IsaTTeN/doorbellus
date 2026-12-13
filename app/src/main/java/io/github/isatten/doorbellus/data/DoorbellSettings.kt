@@ -32,7 +32,7 @@ data class DoorbellConfig(
     /** In the user's order; at least one once the store has been read (DoorbellListMigration). */
     val doorbells: List<Doorbell> = emptyList(),
     // SIP account of this phone on the PBX. sipEnabled off keeps it saved but not
-    // registered (e.g. the debug and the release build on the same phone, #24).
+    // registered (e.g. the debug and the release build on the same phone).
     val sipEnabled: Boolean = true,
     val sipServer: String = "",
     val sipUser: String = "",
@@ -47,9 +47,9 @@ data class DoorbellConfig(
     val sipLed: Boolean = true,
     /** Each home card's camera LED; off, the cameras aren't probed either. */
     val cameraLed: Boolean = true,
-    /** Record answered calls, both voices (#49). Off unless the user turns it on (privacy). */
+    /** Record answered calls, both voices. Off unless the user turns it on (privacy). */
     val recordCalls: Boolean = false,
-    /** Record the doorbell's video too (#49); records the voices as well, see [recordsAudio]. */
+    /** Record the doorbell's video too; records the voices as well, see [recordsAudio]. */
     val recordVideo: Boolean = false,
     /**
      * Where recordings go: empty for Downloads, "app", or a folder's SAF tree URI (see
@@ -60,7 +60,7 @@ data class DoorbellConfig(
     val recordingDays: Int = KEEP_FOREVER,
     /** Space the recordings may take, in MB, the oldest going first; 0: no limit. */
     val recordingMaxMb: Int = 0,
-    /** Days the call history keeps a call (#25); KEEP_FOREVER (0): always. */
+    /** Days the call history keeps a call; KEEP_FOREVER (0): always. */
     val historyDays: Int = DEFAULT_HISTORY_DAYS,
     /** Whether the app writes debug logs at all; off, none can be sent either. */
     val writeLogs: Boolean = true,
@@ -185,7 +185,7 @@ internal object Keys {
     val sipUser = stringPreferencesKey("sip_user")
     val sipPassword = stringPreferencesKey("sip_password")
 
-    // Button colours of the call notification, removed (#43): Android ignores them.
+    // Button colours of the call notification, removed: Android ignores them.
     val oldAnswerColor = stringPreferencesKey("answer_color")
     val oldDeclineColor = stringPreferencesKey("decline_color")
     val videoCallIcon = booleanPreferencesKey("video_call_icon")
@@ -257,7 +257,7 @@ class DoorbellSettings(
     }
 
     /**
-     * Every stored setting by its key name, secrets in clear, for a backup (#63): the
+     * Every stored setting by its key name, secrets in clear, for a backup: the
      * backup has its own password, and this phone's key can't decrypt anything elsewhere.
      */
     suspend fun export(): Map<String, Any> = store.data.first().revealed(cipher).asMap().mapKeys {
@@ -366,7 +366,8 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     doorbells = this[Keys.doorbellIds].orEmpty().split(',').filter {
         it.isNotBlank()
     }.map(::doorbell),
-    sipEnabled = this[Keys.sipEnabled] ?: true, // on for installs from before #24
+    // On for installs from before this setting.
+    sipEnabled = this[Keys.sipEnabled] ?: true,
     sipServer = this[Keys.sipServer].orEmpty(),
     sipUser = this[Keys.sipUser].orEmpty(),
     sipPassword = this[Keys.sipPassword].orEmpty(),

@@ -20,7 +20,7 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.BACKUP_PASSWORD_MIN
 
 /*
- * Settings backup (#63): a section in Settings, and the password dialogs to make a backup and
+ * Settings backup: a section in Settings, and the password dialogs to make a backup and
  * to restore one. The work itself is the caller's (MainActivity), as is choosing the file.
  */
 

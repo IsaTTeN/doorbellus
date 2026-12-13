@@ -60,8 +60,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * The call history (#25): every doorbell call, newest first, with the caller's photo when
- * there is one. A tap shows the call larger, with Keep and Delete. Kept calls (#83) show a
+ * The call history: every doorbell call, newest first, with the caller's photo when
+ * there is one. A tap shows the call larger, with Keep and Delete. Kept calls show a
  * pin and stay through every cleanup.
  */
 @Composable
