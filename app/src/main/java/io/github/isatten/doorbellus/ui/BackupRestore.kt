@@ -27,6 +27,7 @@ import io.github.isatten.doorbellus.data.restoreBackup
 import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.saveToDownloads
 import io.github.isatten.doorbellus.log.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -171,6 +172,8 @@ internal class BackupRestore(
                         BackupException.Reason.NOT_A_BACKUP -> R.string.restore_not_a_backup
                     },
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Restore failed", e)
                 restoreError = context.getString(R.string.restore_not_a_backup)
