@@ -138,10 +138,11 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 
 ## Fase 3: publicación en Google Play
 Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
+- [x] Versión 1.0.0 (versionCode 10), la que se sube a Play.
 - [x] Paquete de Play con todos los idiomas, porque el idioma se elige en Ajustes.
 - [x] Política de privacidad (`PRIVACY.md`, #94) y enlace en «Acerca de»; grabaciones
       dentro de la app por defecto y registros remotos que tapan más secretos (#85).
-- [ ] Ficha de Play y capturas.
+- [ ] Ficha de Play y capturas (capturas e icono listos; faltan los textos).
 - [ ] Justificación del servicio en primer plano y de los permisos.
 - [ ] Instrucciones de acceso para revisores (Google necesitará poder probarla).
 

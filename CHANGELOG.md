@@ -6,12 +6,30 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+The first version on Google Play. Same features as 0.9.0, with the settings' secrets
+encrypted, the logo on the home screen, a switch to turn the logs off and call audio
+that follows the system.
+
+### Added
+- Settings → Debug logs: a **Write logs** switch, on by default. Off, the app writes
+  none of its own log lines, PJSIP's or the video player's, and sending logs to a
+  server is off too [#121].
+
 ### Changed
 - Passwords, door codes and the Home Assistant token are stored encrypted with a key
   kept in Android's keystore; values stored in clear by older versions are encrypted
   at start [#105].
 - The home screen shows the DoorBellus logo as its title, in the design's colours on
   the dark theme and in blues on the light one [#114].
+
+### Fixed
+- Mute and the audio output follow the system: unmuting in the app after a mute from
+  a headset, watch or the system's call screen turns the microphone on at once, and
+  the output button shows the output really in use, also with several Bluetooth
+  devices [#109].
+- Turning "Send logs to my server" off was logged as a failure [#125].
 
 ## [0.9.0] - 2026-12-12
 
