@@ -1,9 +1,6 @@
 package io.github.isatten.doorbellus.sip
 
 import android.content.Context
-import android.net.wifi.WifiManager
-import android.os.Build
-import android.os.PowerManager
 import android.view.Surface
 import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.log.Log
@@ -13,19 +10,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import org.pjsip.pjsua2.Account
-import org.pjsip.pjsua2.AccountConfig
 import org.pjsip.pjsua2.AudioMedia
 import org.pjsip.pjsua2.AudioMediaRecorder
-import org.pjsip.pjsua2.AuthCredInfo
 import org.pjsip.pjsua2.Call
 import org.pjsip.pjsua2.CallOpParam
-import org.pjsip.pjsua2.CallSendRequestParam
 import org.pjsip.pjsua2.Endpoint
-import org.pjsip.pjsua2.EpConfig
 import org.pjsip.pjsua2.IpChangeParam
-import org.pjsip.pjsua2.LogEntry
 import org.pjsip.pjsua2.LogWriter
 import org.pjsip.pjsua2.OnCallMediaEventParam
 import org.pjsip.pjsua2.OnCallMediaStateParam
@@ -33,22 +24,15 @@ import org.pjsip.pjsua2.OnCallSdpCreatedParam
 import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
-import org.pjsip.pjsua2.SipTxOption
-import org.pjsip.pjsua2.TransportConfig
 import org.pjsip.pjsua2.VideoWindow
 import org.pjsip.pjsua2.VideoWindowHandle
-import org.pjsip.pjsua2.pjmedia_dir
 import org.pjsip.pjsua2.pjmedia_event_type
 import org.pjsip.pjsua2.pjmedia_type
 import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
-import org.pjsip.pjsua2.pjsip_transport_type_e
 import org.pjsip.pjsua2.pjsua_call_media_status
 import java.io.File
 import java.lang.ref.Reference
-import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /**
  * [SipEngine] on PJSIP (pjsua2).
@@ -74,6 +58,8 @@ class PjsipEngine(context: Context) : SipEngine {
     private val _recording = MutableStateFlow<ActiveRecording?>(null)
     override val recording: StateFlow<ActiveRecording?> = _recording.asStateFlow()
 
+    private val pjsip = PjsipThread { endpoint }
+
     // Its routing runs on the pjsip thread too, device changes included: never mid-teardown.
     private val audio: AudioRoute = AudioRoute(context, run = ::post) { output, personal ->
         audioControl.routed(audioControl.state.value.callId, output, personal)
@@ -90,11 +76,6 @@ class PjsipEngine(context: Context) : SipEngine {
     /** The call a microphone retry is scheduled for, so only one is. */
     private var retrying = 0L
     private val awake = CallLocks(context)
-    private val jobs = LinkedBlockingQueue<() -> Unit>()
-    private val delayer = Executors.newSingleThreadScheduledExecutor { r ->
-        Thread(r, "pjsip-delay").apply { isDaemon = true }
-    }
-    private var thread: Thread? = null
 
     // Only touched on the pjsip thread.
     private var endpoint: Endpoint? = null
@@ -148,12 +129,10 @@ class PjsipEngine(context: Context) : SipEngine {
         audio.begin(routing = !telecom)
         if (telecom && !audioControl.state.value.systemMuteKnown) {
             // Telecom tells its mute right away; never keep our microphone out for good.
-            delayer.schedule({
-                post {
-                    audioControl.systemMuteUnknown(callId)
-                    microphoneChanged()
-                }
-            }, MUTE_WAIT_MS, TimeUnit.MILLISECONDS)
+            pjsip.postDelayed(MUTE_WAIT_MS) {
+                audioControl.systemMuteUnknown(callId)
+                microphoneChanged()
+            }
         }
         microphoneChanged()
         call.answer(
@@ -190,7 +169,7 @@ class PjsipEngine(context: Context) : SipEngine {
             if (i == 0) {
                 post(send)
             } else {
-                delayer.schedule({ post(send) }, i * DTMF_PAUSE_MS, TimeUnit.MILLISECONDS)
+                pjsip.postDelayed(i * DTMF_PAUSE_MS, send)
             }
         }
     }
@@ -258,14 +237,12 @@ class PjsipEngine(context: Context) : SipEngine {
         val state = audioControl.state.value
         if (state.callId != call.id || !state.microphonePending || retrying == call.id) return
         retrying = call.id
-        delayer.schedule({
-            post {
-                retrying = 0
-                if (current?.id != call.id) return@post
-                audioControl.retry(call.id)
-                microphoneChanged()
-            }
-        }, MIC_RETRY_MS, TimeUnit.MILLISECONDS)
+        pjsip.postDelayed(MIC_RETRY_MS) {
+            retrying = 0
+            if (current?.id != call.id) return@postDelayed
+            audioControl.retry(call.id)
+            microphoneChanged()
+        }
     }
 
     /** Call [callId] is the current one and was answered here. */
@@ -311,62 +288,11 @@ class PjsipEngine(context: Context) : SipEngine {
 
     override fun acknowledgeEnded(callId: Long) = _call.acknowledgeEnded(callId)
 
-    // ---- pjsip thread -------------------------------------------------------
-
-    private fun post(job: () -> Unit) {
-        ensureThread()
-        jobs.add(job)
-    }
-
-    @Synchronized
-    private fun ensureThread() {
-        if (thread != null) return
-        thread = Thread({ loop() }, "pjsip").apply {
-            isDaemon = true
-            start()
-        }
-    }
-
-    private fun loop() {
-        while (true) {
-            while (true) {
-                val job = jobs.poll() ?: break
-                try {
-                    job()
-                } catch (e: Exception) {
-                    Log.e(TAG, "PJSIP operation failed", e)
-                }
-            }
-            endpoint?.libHandleEvents(EVENT_WAIT_MS) ?: Thread.sleep(EVENT_WAIT_MS)
-        }
-    }
+    private fun post(job: () -> Unit) = pjsip.post(job)
 
     private fun createEndpoint(): Endpoint {
-        System.loadLibrary("c++_shared")
-        System.loadLibrary("pjsua2")
-        val ep = Endpoint()
-        ep.libCreate()
-        val writer = object : LogWriter() {
-            override fun write(entry: LogEntry) {
-                Log.d("PJSIP", entry.msg.trimEnd())
-            }
-        }
-        logWriter = writer
-        val epConfig = EpConfig().apply {
-            uaConfig.threadCnt = 0
-            uaConfig.mainThreadOnly = false
-            uaConfig.userAgent = "DoorBellus"
-            logConfig.writer = writer
-            logConfig.level = 4
-            logConfig.consoleLevel = 4
-        }
-        ep.libInit(epConfig)
-        ep.transportCreate(
-            pjsip_transport_type_e.PJSIP_TRANSPORT_UDP,
-            TransportConfig().apply { port = 0 }, // any free port
-        )
-        ep.libStart()
-        setUpFillerVideo(ep)
+        val ep = startPjsip { logWriter = it }
+        setUpFillerVideo(ep) { fillerDevice = it }
         endpoint = ep
         Log.i(TAG, "PJSIP ${ep.libVersion().full} started")
         return ep
@@ -374,30 +300,7 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private fun register(ep: Endpoint, sip: SipAccount) {
         unregister()
-        // A domain with no port may take its SIP elsewhere (DNS SRV), as public providers do.
-        val srv = if (sip.portGiven || isIpAddress(sip.server)) null else lookUpSipSrv(sip.server)
-        if (srv != null) Log.i(TAG, "SIP server found through DNS SRV")
-        val accountConfig = AccountConfig().apply {
-            idUri = "sip:${sip.username}@${sip.server}"
-            if (srv == null) {
-                regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
-            } else {
-                // The account stays on the domain; requests go through the server SRV named.
-                regConfig.registrarUri = "sip:${sip.server}"
-                sipConfig.proxies.add("sip:${srv.target}:${srv.port};lr")
-            }
-            regConfig.timeoutSec = REGISTRATION_EXPIRES_SEC.toLong()
-            // PJSIP waits 300 s after a failed REGISTER by default: far too long for a doorbell.
-            regConfig.firstRetryIntervalSec = 5
-            regConfig.retryIntervalSec = 30
-            sipConfig.authCreds.add(AuthCredInfo("digest", "*", sip.username, 0, sip.password))
-            // We send no camera, ever. But a phone behind NAT/VPN must send *some* video
-            // RTP or the server (rtp_symmetric) never learns where to send the door's
-            // video: colour bars, tiny and slow (see setUpFillerVideo).
-            videoConfig.autoTransmitOutgoing = fillerDevice >= 0
-            if (fillerDevice >= 0) videoConfig.defaultCaptureDevice = fillerDevice
-            videoConfig.autoShowIncoming = true // shown only once the UI hands us a surface
-        }
+        val accountConfig = accountConfig(sip, fillerDevice)
         _registration.value = RegistrationState.Registering
         account = DoorAccount(ep).apply { create(accountConfig) }
     }
@@ -410,51 +313,6 @@ class PjsipEngine(context: Context) : SipEngine {
         }
         account = null
         _registration.value = RegistrationState.Unregistered
-    }
-
-    /**
-     * Picks PJSIP's colour-bar generator as the only video source (never the camera),
-     * makes the H.264 we send tiny (176x144 at 10 fps of a still picture) and lets the decoder
-     * take up to 1080p.
-     */
-    private fun setUpFillerVideo(ep: Endpoint) {
-        val devices = ep.vidDevManager().enumDev2()
-        val bars = devices.firstOrNull {
-            it.name.contains("Colorbar", ignoreCase = true) &&
-                (it.dir and pjmedia_dir.PJMEDIA_DIR_CAPTURE) != 0
-        }
-        if (bars == null) {
-            Log.w(TAG, "No colour-bar source: SIP video may not reach us behind NAT/VPN")
-            return
-        }
-        fillerDevice = bars.id
-        for (codec in ep.videoCodecEnum2()) {
-            if (!codec.codecId.startsWith("H264", ignoreCase = true)) continue
-            val prm = ep.getVideoCodecParam(codec.codecId)
-            prm.encFmt = prm.encFmt.apply {
-                // The size we send. With the door station's offer (H.264 with no fmtp,
-                // so level 1.0) PJSIP caps it at 176x144 anyway. The receive-side
-                // packet limit does not depend on it: see build-android.sh.
-                width = 176
-                height = 144
-                // Asterisk switches its RTP target only after a few packets in a row from
-                // the new address (strictrtp probation): at 2 fps that took ~2 s and the
-                // key frame we asked for on answer was sent nowhere. 10 fps of a still
-                // picture is still only a few kbps.
-                fpsNum = 10
-                fpsDenum = 1
-                avgBps = 32_000
-                maxBps = 48_000
-            }
-            // PJSIP sizes its decoded-picture buffer from decFmt (default 352x288): a
-            // 720p door station then fails ~9 of 10 frames ("frame too short").
-            prm.decFmt = prm.decFmt.apply {
-                width = 1920
-                height = 1080
-            }
-            ep.setVideoCodecParam(codec.codecId, prm)
-        }
-        Log.i(TAG, "Filler video: ${bars.name} (device ${bars.id})")
     }
 
     /** Draws the incoming SIP video into the UI's surface, once both exist. */
@@ -728,15 +586,13 @@ class PjsipEngine(context: Context) : SipEngine {
             // keeps the last picture's size, so then ask again regardless.
             requestKeyFrame()
             for (delaySec in 1L..2L) {
-                delayer.schedule({
-                    post {
-                        if (current === this && videoWindowId == windowId &&
-                            (renewed || _videoSize.value == null)
-                        ) {
-                            requestKeyFrame()
-                        }
+                pjsip.postDelayed(delaySec * 1000) {
+                    if (current === this && videoWindowId == windowId &&
+                        (renewed || _videoSize.value == null)
+                    ) {
+                        requestKeyFrame()
                     }
-                }, delaySec, TimeUnit.SECONDS)
+                }
             }
         }
 
@@ -781,17 +637,7 @@ class PjsipEngine(context: Context) : SipEngine {
         /** SIP INFO picture_fast_update: the door station sends a key frame at once. */
         fun requestKeyFrame() {
             try {
-                sendRequest(
-                    CallSendRequestParam().apply {
-                        method = "INFO"
-                        txOption = SipTxOption().apply {
-                            contentType = "application/media_control+xml"
-                            msgBody = "<?xml version=\"1.0\" encoding=\"utf-8\" ?>" +
-                                "<media_control><vc_primitive><to_encoder><picture_fast_update/>" +
-                                "</to_encoder></vc_primitive></media_control>"
-                        }
-                    },
-                )
+                sendRequest(keyFrameRequest())
                 Log.i(TAG, "Key frame requested (SIP INFO)")
             } catch (e: Exception) {
                 Log.w(TAG, "Key frame request failed", e)
@@ -844,49 +690,5 @@ class PjsipEngine(context: Context) : SipEngine {
 
         /** How long our microphone waits for Telecom's mute before going on without it. */
         const val MUTE_WAIT_MS = 2000L
-
-        /**
-         * The longest the PJSIP thread waits for network events before it runs its own jobs
-         * again; also its pause while there is no endpoint.
-         */
-        const val EVENT_WAIT_MS = 20L
-    }
-}
-
-/**
- * Keeps the phone awake from the moment an INVITE arrives until the call ends, like
- * liblinphone does around its SIP transactions: the CPU, so it rings even if the phone
- * woke up only for that packet, and Wi-Fi out of power save, so audio and video do not stall.
- */
-private class CallLocks(context: Context) {
-    private val cpu = context.getSystemService(PowerManager::class.java)
-        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DoorBellus:call")
-        .apply { setReferenceCounted(false) }
-
-    // Since Android 14 a HIGH_PERF lock is turned into LOW_LATENCY, which only acts with the
-    // screen on and the app in front: true for the call screen, which keeps the screen on.
-    private val wifi = context.getSystemService(WifiManager::class.java).createWifiLock(
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-        } else {
-            @Suppress("DEPRECATION")
-            WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        },
-        "DoorBellus:call",
-    ).apply { setReferenceCounted(false) }
-
-    fun acquire() {
-        cpu.acquire(MAX_CALL_MS)
-        // Best effort: the call works without it.
-        runCatching { wifi.acquire() }.onFailure { Log.w(TAG, "No Wi-Fi lock", it) }
-    }
-
-    fun release() {
-        runCatching { if (cpu.isHeld) cpu.release() }
-        runCatching { if (wifi.isHeld) wifi.release() }
-    }
-
-    private companion object {
-        const val MAX_CALL_MS = 60 * 60 * 1000L // safety net if a call never ends
     }
 }
