@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import io.github.isatten.doorbellus.TAG
 import java.net.Inet4Address
 
 /**
@@ -191,8 +192,4 @@ class PhoneMonitor(private val context: Context, private val onNetworkChange: ()
         NetworkCapabilities.TRANSPORT_ETHERNET to "ethernet",
         NetworkCapabilities.TRANSPORT_BLUETOOTH to "bluetooth",
     ).filter { caps.hasTransport(it.first) }.joinToString(",") { it.second }.ifEmpty { "other" }
-
-    private companion object {
-        const val TAG = "DoorBellus"
-    }
 }

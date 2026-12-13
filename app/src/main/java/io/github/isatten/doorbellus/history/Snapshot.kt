@@ -2,6 +2,7 @@ package io.github.isatten.doorbellus.history
 
 import android.net.Uri
 import android.util.Log
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.RTSP_HOST
 import io.github.isatten.doorbellus.data.RTSP_PASS
@@ -97,4 +98,3 @@ private fun HttpURLConnection.useResponse(): ByteArray? = use {
 
 private val TIMEOUTS = HttpTimeouts(connectMs = 4_000, readMs = 6_000)
 private const val MAX_BYTES = 3 * 1024 * 1024
-private const val TAG = "DoorBellus"

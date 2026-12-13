@@ -1,6 +1,7 @@
 package io.github.isatten.doorbellus.history
 
 import android.util.Log
+import io.github.isatten.doorbellus.TAG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -180,10 +181,6 @@ class CallHistory(
         val tmp = File(dir, "calls.json.tmp")
         tmp.writeText(encodeRecords(records))
         if (!tmp.renameTo(file)) Log.e(TAG, "Could not store the call history")
-    }
-
-    private companion object {
-        const val TAG = "DoorBellus"
     }
 }
 

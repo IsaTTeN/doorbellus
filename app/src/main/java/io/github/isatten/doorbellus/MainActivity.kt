@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            Log.w("DoorBellus", "No settings screen for $issue", e)
+            Log.w(TAG, "No settings screen for $issue", e)
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
         }
     }

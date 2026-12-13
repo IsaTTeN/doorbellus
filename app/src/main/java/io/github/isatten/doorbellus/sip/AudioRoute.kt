@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.RequiresApi
+import io.github.isatten.doorbellus.TAG
 
 /**
  * Puts the phone in call mode and, for a call Telecom does not route (it is not available, or
@@ -168,9 +169,5 @@ class AudioRoute(
         }
         val (output, personal) = confirmedAudio(inUse, outputs)
         onChange(output, personal)
-    }
-
-    private companion object {
-        const val TAG = "DoorBellus"
     }
 }

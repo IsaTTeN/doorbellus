@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.net.HttpTimeouts
 import io.github.isatten.doorbellus.net.openHttp
 import io.github.isatten.doorbellus.net.use
@@ -302,7 +303,6 @@ class RemoteLogs(private val context: Context) {
     }
 
     private companion object {
-        const val TAG = "DoorBellus"
         const val CHECK_EVERY_S = 30L
         const val SNAPSHOT_EVERY_S = 5 * 60L
         const val NETWORK_SETTLE_S = 3L

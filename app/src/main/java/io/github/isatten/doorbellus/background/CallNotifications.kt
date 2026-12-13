@@ -15,6 +15,7 @@ import androidx.core.app.Person
 import io.github.isatten.doorbellus.CallActivity
 import io.github.isatten.doorbellus.MainActivity
 import io.github.isatten.doorbellus.R
+import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.sip.RegistrationState
 
 /**
@@ -274,7 +275,6 @@ internal class CallNotifications(private val context: Context) {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
         private const val CHANNEL_SERVICE = "service"
-        private const val TAG = "DoorBellus"
         private const val CHANNEL_CALLS = "calls"
         private const val CHANNEL_CALLS_ON_SCREEN = "calls_on_screen"
         private const val CHANNEL_ONGOING = "ongoing"
