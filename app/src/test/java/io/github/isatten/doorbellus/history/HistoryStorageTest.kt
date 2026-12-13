@@ -157,7 +157,7 @@ class HistoryStorageTest {
         assertEquals("[]", File(h.photoFile("x").parentFile!!.parentFile, "calls.json").readText())
     }
 
-    @Test fun `delete all leaves the kept calls with their photo and recording (#83)`() = runBlocking {
+    @Test fun `delete all leaves the kept calls with their photo and recording`() = runBlocking {
         val h = CallHistory(tmp.newFolder(), scope)
         h.put(answered.copy(photo = h.savePhoto(7, byteArrayOf(1))))
         h.newRecordingFile(7).writeBytes(byteArrayOf(1))

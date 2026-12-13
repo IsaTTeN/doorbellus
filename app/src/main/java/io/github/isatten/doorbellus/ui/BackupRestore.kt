@@ -163,16 +163,16 @@ internal class BackupRestore(
                 context.toast(R.string.restored)
                 // Last: a new language can recreate this screen.
                 language?.let { chooseLanguage(context, it) }
-            } catch (ex: BackupException) {
+            } catch (e: BackupException) {
                 restoreError = context.getString(
-                    when (ex.reason) {
+                    when (e.reason) {
                         BackupException.Reason.WRONG_PASSWORD -> R.string.restore_wrong_password
                         BackupException.Reason.TOO_NEW -> R.string.restore_too_new
                         BackupException.Reason.NOT_A_BACKUP -> R.string.restore_not_a_backup
                     },
                 )
-            } catch (ex: Exception) {
-                Log.e(TAG, "Restore failed", ex)
+            } catch (e: Exception) {
+                Log.e(TAG, "Restore failed", e)
                 restoreError = context.getString(R.string.restore_not_a_backup)
             }
             working = false

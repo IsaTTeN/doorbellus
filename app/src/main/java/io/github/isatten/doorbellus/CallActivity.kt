@@ -53,27 +53,27 @@ class CallActivity : ComponentActivity() {
 
         setContent {
             DoorBellusTheme {
-                val config by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
+                val loaded by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
                 val call by app.engine.call.collectAsStateWithLifecycle()
                 val videoSize by app.engine.videoSize.collectAsStateWithLifecycle()
                 val audio by app.engine.callAudio.collectAsStateWithLifecycle()
                 LaunchedEffect(call) { if (callScreenDone(call)) finish() }
 
-                val cfg = config ?: return@DoorBellusTheme
+                val config = loaded ?: return@DoorBellusTheme
                 if (callScreenDone(call)) return@DoorBellusTheme
                 // Read from Home Assistant only while the call is answered.
                 val doorState by rememberDoorState(
-                    server = cfg.haServer,
-                    token = cfg.haToken,
-                    entity = cfg.doorbellFor(call.caller)?.doorSensor.orEmpty(),
+                    server = config.haServer,
+                    token = config.haToken,
+                    entity = config.doorbellFor(call.caller)?.doorSensor.orEmpty(),
                     active = call is CallState.Active,
                 )
                 CallScreen(
                     call = call,
                     // The calling doorbell (#17); none for an unknown caller.
-                    doorbell = cfg.doorbellFor(call.caller),
+                    doorbell = config.doorbellFor(call.caller),
                     sipVideoSize = videoSize,
-                    showVideoInfo = cfg.videoInfo,
+                    showVideoInfo = config.videoInfo,
                     doorState = doorState,
                     onVideoSurface = app.videoTee::setDisplay,
                     onVideoRendered = app.engine::videoRendered,
@@ -81,7 +81,7 @@ class CallActivity : ComponentActivity() {
                     onHangUp = { call.callId?.let(app.engine::hangUp) },
                     onOpenDoor = {
                         // Only the calling doorbell's own code, never another's.
-                        val code = cfg.doorbellFor(call.caller)?.dtmfCode.orEmpty()
+                        val code = config.doorbellFor(call.caller)?.dtmfCode.orEmpty()
                         val id = call.callId
                         if (id != null && code.isNotBlank()) app.engine.sendDtmf(id, code)
                     },

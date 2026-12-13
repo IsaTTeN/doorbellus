@@ -49,7 +49,7 @@ import io.github.isatten.doorbellus.ui.rememberBackupRestore
 import io.github.isatten.doorbellus.ui.toast
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Settings, Doorbell, Live, Calls }
+private enum class Screen { HOME, SETTINGS, DOORBELL, LIVE, CALLS }
 
 /**
  * The screens of [MainActivity] and how to move between them: home, live view, call history,
@@ -64,10 +64,10 @@ internal fun MainNavigation(
     onPlay: (CallRecord) -> Unit,
     onShare: (CallRecord) -> Unit,
 ) {
-    val config by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
+    val loaded by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
     val registration by app.engine.registration.collectAsStateWithLifecycle()
     val call by app.engine.call.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.Home) }
+    var screen by remember { mutableStateOf(Screen.HOME) }
     // What Settings and the doorbell screen edit, one copy for both while they are
     // open: the store may not have the last edit yet (SettingsSaver waits for a pause).
     var editing by remember { mutableStateOf<DoorbellConfig?>(null) }
@@ -83,44 +83,44 @@ internal fun MainNavigation(
 
     // The call screen takes over: close the live view (it holds its own RTSP stream).
     LaunchedEffect(call) {
-        if (call != CallState.Idle && screen == Screen.Live) {
-            screen = Screen.Home
+        if (call != CallState.Idle && screen == Screen.LIVE) {
+            screen = Screen.HOME
         }
     }
 
-    val cfg = config ?: return
+    val config = loaded ?: return
     when (screen) {
-        Screen.Live -> LiveRoute(cfg, liveId, onClose = { screen = Screen.Home })
+        Screen.LIVE -> LiveRoute(config, liveId, onClose = { screen = Screen.HOME })
 
         else -> Scaffold(Modifier.fillMaxSize()) { padding ->
-            val e = editing ?: cfg
-            val doorbell = e.doorbells.firstOrNull { it.id == doorbellId }
-            if (screen == Screen.Doorbell && doorbell != null) {
+            val latest = editing ?: config
+            val doorbell = latest.doorbells.firstOrNull { it.id == doorbellId }
+            if (screen == Screen.DOORBELL && doorbell != null) {
                 DoorbellRoute(
                     settingsSaver = app.settingsSaver,
                     context = context,
-                    config = e,
+                    config = latest,
                     doorbell = doorbell,
                     photoVersion = photoVersion,
                     onPhotoChanged = { photoVersion++ },
                     onChange = ::edit,
-                    onBack = { screen = Screen.Settings },
+                    onBack = { screen = Screen.SETTINGS },
                     modifier = Modifier.padding(padding),
                 )
-            } else if (screen == Screen.Calls) {
+            } else if (screen == Screen.CALLS) {
                 CallsRoute(
                     history = app.history,
                     onPlay = onPlay,
                     onShare = onShare,
-                    onBack = { screen = Screen.Home },
+                    onBack = { screen = Screen.HOME },
                     modifier = Modifier.padding(padding),
                 )
-            } else if (screen == Screen.Settings || screen == Screen.Doorbell) {
+            } else if (screen == Screen.SETTINGS || screen == Screen.DOORBELL) {
                 // Also a doorbell deleted while its screen was open: back to the list.
                 SettingsRoute(
                     app = app,
                     context = context,
-                    config = e,
+                    config = latest,
                     onChange = ::edit,
                     onRecordingFolderPicked = { uri ->
                         editing?.let {
@@ -133,10 +133,10 @@ internal fun MainNavigation(
                     },
                     onEditDoorbell = {
                         doorbellId = it
-                        screen = Screen.Doorbell
+                        screen = Screen.DOORBELL
                     },
                     onBack = {
-                        screen = Screen.Home
+                        screen = Screen.HOME
                         editing = null
                     },
                     modifier = Modifier.padding(padding),
@@ -144,21 +144,21 @@ internal fun MainNavigation(
             } else {
                 HomeScreen(
                     registration = registration,
-                    sipOff = !cfg.sipEnabled,
-                    issues = if (shouldRunService(cfg)) issues else emptyList(),
+                    sipOff = !config.sipEnabled,
+                    issues = if (shouldRunService(config)) issues else emptyList(),
                     onFix = onFix,
-                    doorbells = cfg.doorbells,
+                    doorbells = config.doorbells,
                     onWatch = {
                         liveId = it
-                        screen = Screen.Live
+                        screen = Screen.LIVE
                     },
                     photoVersion = photoVersion,
-                    sipLed = cfg.sipLed,
-                    cameraLed = cfg.cameraLed,
-                    onCalls = { screen = Screen.Calls },
+                    sipLed = config.sipLed,
+                    cameraLed = config.cameraLed,
+                    onCalls = { screen = Screen.CALLS },
                     onSettings = {
-                        editing = cfg
-                        screen = Screen.Settings
+                        editing = config
+                        screen = Screen.SETTINGS
                     },
                     modifier = Modifier.padding(padding),
                 )
@@ -290,8 +290,8 @@ private fun SettingsRoute(
         try {
             context.contentResolver.takePersistableUriPermission(uri, FOLDER_ACCESS)
             onRecordingFolderPicked(uri)
-        } catch (ex: SecurityException) {
-            Log.e(TAG, "No lasting access to the chosen folder", ex)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "No lasting access to the chosen folder", e)
             context.toast(R.string.folder_not_usable)
         }
     }

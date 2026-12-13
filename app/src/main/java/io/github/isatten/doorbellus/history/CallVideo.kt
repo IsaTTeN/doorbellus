@@ -67,30 +67,33 @@ fun mergeTracks(inputs: List<Pair<File, Long>>, out: File) {
     val offsets = extractors.zip(inputs.map { it.second }).toMap()
     val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     try {
-        val tracks = extractors.flatMap { ex ->
-            (0 until ex.trackCount).map { i -> Triple(ex, i, muxer.addTrack(ex.getTrackFormat(i))) }
+        val tracks = extractors.flatMap { extractor ->
+            (0 until extractor.trackCount).map { i ->
+                Triple(extractor, i, muxer.addTrack(extractor.getTrackFormat(i)))
+            }
         }
         muxer.start()
         val buffer = ByteBuffer.allocate(2 * 1024 * 1024)
         val info = MediaCodec.BufferInfo()
-        for ((ex, track, target) in tracks) {
-            ex.unselectAllTracks()
-            ex.selectTrack(track)
-            ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+        for ((extractor, track, target) in tracks) {
+            extractor.unselectAllTracks()
+            extractor.selectTrack(track)
+            extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
             var first = true
             while (true) {
-                info.size = ex.readSampleData(buffer, 0)
+                info.size = extractor.readSampleData(buffer, 0)
                 if (info.size < 0) break
                 info.offset = 0
-                info.presentationTimeUs = mergedTime(ex.sampleTime, offsets[ex] ?: 0L, first)
+                info.presentationTimeUs =
+                    mergedTime(extractor.sampleTime, offsets[extractor] ?: 0L, first)
                 first = false
-                info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                info.flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
                     MediaCodec.BUFFER_FLAG_KEY_FRAME
                 } else {
                     0
                 }
                 muxer.writeSampleData(target, buffer, info)
-                ex.advance()
+                extractor.advance()
             }
         }
         muxer.stop()

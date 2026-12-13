@@ -352,7 +352,7 @@ class PjsipEngine(context: Context) : SipEngine {
             }
         }
         logWriter = writer
-        val cfg = EpConfig().apply {
+        val epConfig = EpConfig().apply {
             uaConfig.threadCnt = 0
             uaConfig.mainThreadOnly = false
             uaConfig.userAgent = "DoorBellus"
@@ -360,7 +360,7 @@ class PjsipEngine(context: Context) : SipEngine {
             logConfig.level = 4
             logConfig.consoleLevel = 4
         }
-        ep.libInit(cfg)
+        ep.libInit(epConfig)
         ep.transportCreate(
             pjsip_transport_type_e.PJSIP_TRANSPORT_UDP,
             TransportConfig().apply { port = 0 }, // any free port
@@ -374,7 +374,7 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private fun register(ep: Endpoint, sip: SipAccount) {
         unregister()
-        val cfg = AccountConfig().apply {
+        val accountConfig = AccountConfig().apply {
             idUri = "sip:${sip.username}@${sip.server}"
             regConfig.registrarUri = "sip:${sip.server}:${sip.port}"
             regConfig.timeoutSec = REGISTRATION_EXPIRES_SEC.toLong()
@@ -390,7 +390,7 @@ class PjsipEngine(context: Context) : SipEngine {
             videoConfig.autoShowIncoming = true // shown only once the UI hands us a surface
         }
         _registration.value = RegistrationState.Registering
-        account = DoorAccount(ep).apply { create(cfg) }
+        account = DoorAccount(ep).apply { create(accountConfig) }
     }
 
     private fun unregister() {
@@ -516,8 +516,8 @@ class PjsipEngine(context: Context) : SipEngine {
                             statusCode = pjsip_status_code.PJSIP_SC_INTERNAL_SERVER_ERROR
                         },
                     )
-                } catch (e2: Exception) {
-                    Log.w(TAG, "Could not end the failed call", e2)
+                } catch (hangupError: Exception) {
+                    Log.w(TAG, "Could not end the failed call", hangupError)
                 }
             }
         }
@@ -718,7 +718,7 @@ class PjsipEngine(context: Context) : SipEngine {
             // next scheduled one, and again while there is still no picture. Renewed media
             // keeps the last picture's size, so then ask again regardless.
             requestKeyFrame()
-            for (sec in 1L..2L) {
+            for (delaySec in 1L..2L) {
                 delayer.schedule({
                     post {
                         if (current === this && videoWindowId == windowId &&
@@ -727,7 +727,7 @@ class PjsipEngine(context: Context) : SipEngine {
                             requestKeyFrame()
                         }
                     }
-                }, sec, TimeUnit.SECONDS)
+                }, delaySec, TimeUnit.SECONDS)
             }
         }
 

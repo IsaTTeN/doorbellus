@@ -39,8 +39,8 @@ class LogcatLineTest {
 }
 
 class LineMergerTest {
-    private fun rec(ms: Long, msg: String, tid: Int = 2, tag: String = "PJSIP") =
-        LogRecord(ms, 1, tid, 'D', tag, msg)
+    private fun rec(ms: Long, message: String, tid: Int = 2, tag: String = "PJSIP") =
+        LogRecord(ms, 1, tid, 'D', tag, message)
 
     @Test fun `joins the lines of one multi-line entry`() {
         val m = LineMerger()
@@ -164,7 +164,7 @@ class RedactorTest {
 }
 
 class JsonLineTest {
-    private val ctx = LogContext(
+    private val context = LogContext(
         app = "io.github.isatten.doorbellus.debug",
         device = "Google Pixel",
         version = "0.1.0-debug",
@@ -187,12 +187,12 @@ class JsonLineTest {
                 """"device":"Google Pixel","version":"0.1.0-debug","call":"call-1",""" +
                 """"net":"vpn,wifi","vpn":true,"validated":true,""" +
                 """"wifi_rssi":-61,"wifi_mhz":5180,"wifi_mbps":864}""",
-            toJsonLine(r, ctx.copy(call = "call-1", network = net)),
+            toJsonLine(r, context.copy(call = "call-1", network = net)),
         )
     }
 
     @Test fun `leaves out unknown fields`() {
-        val line = toJsonLine(LogRecord(0, 1, 1, 'I', "t", "m"), ctx)
+        val line = toJsonLine(LogRecord(0, 1, 1, 'I', "t", "m"), context)
         assertFalse(line.contains("call"))
         assertFalse(line.contains("net"))
     }
@@ -206,7 +206,7 @@ class JsonLineTest {
         assertTrue(
             toJsonLine(
                 LogRecord(0, 1, 1, 'D', "PJSIP", sip),
-                ctx,
+                context,
             ).contains(""""sip_call_id":"fc1abcaa-570d""""),
         )
     }
