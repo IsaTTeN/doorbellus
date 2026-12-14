@@ -55,11 +55,10 @@ import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.HomePicture
 import io.github.isatten.doorbellus.data.homePhotoFile
 import io.github.isatten.doorbellus.data.lastStillFile
-import io.github.isatten.doorbellus.history.fetchSnapshot
+import io.github.isatten.doorbellus.history.cameraStills
 import io.github.isatten.doorbellus.history.snapshotUrl
-import io.github.isatten.doorbellus.video.probeRtsp
+import io.github.isatten.doorbellus.video.rtspAnswers
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -237,8 +236,8 @@ private fun LiveCard(
 }
 
 /**
- * A still from [doorbell]'s camera, taken again every [STILL_EVERY_MS] while the app is on
- * screen. Until the first one arrives, the last one taken shows: kept in memory while the
+ * A still from [doorbell]'s camera, taken again every minute while the app is on screen
+ * ([cameraStills]). Until the first one arrives, the last one taken shows: kept in memory while the
  * app runs, and in a file for the next start, so coming back to the home screen shows no
  * empty card.
  */
@@ -261,15 +260,13 @@ private fun cameraStill(doorbell: Doorbell): Still {
             }
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                val jpeg = fetchSnapshot(doorbell)
+            cameraStills(doorbell).collect { jpeg ->
                 val image = jpeg?.let { decode(it) }
                 if (image != null) {
                     lastStills[doorbell.id] = image
                     withContext(Dispatchers.IO) { runCatching { writeAtomically(file, jpeg) } }
                 }
                 value = image?.let(Still::Shown) ?: Still.Failed
-                delay(STILL_EVERY_MS)
             }
         }
     }
@@ -277,8 +274,8 @@ private fun cameraStill(doorbell: Doorbell): Still {
 }
 
 /**
- * Whether [doorbell]'s camera answers an RTSP DESCRIBE, asked every [PROBE_EVERY_MS] while
- * the app is on screen; null until the first answer.
+ * Whether [doorbell]'s camera answers an RTSP DESCRIBE, asked every 10 seconds while the
+ * app is on screen ([rtspAnswers]); null until the first answer.
  */
 @Composable
 private fun cameraUp(doorbell: Doorbell): Boolean? {
@@ -286,11 +283,9 @@ private fun cameraUp(doorbell: Doorbell): Boolean? {
     val up by produceState(lastProbes[doorbell.id], doorbell) {
         val url = doorbell.rtspUrl()
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                val answer = probeRtsp(url)
+            rtspAnswers(url).collect { answer ->
                 lastProbes[doorbell.id] = answer
                 value = answer
-                delay(PROBE_EVERY_MS)
             }
         }
     }
@@ -330,6 +325,3 @@ private suspend fun decode(jpeg: ByteArray): ImageBitmap? = withContext(Dispatch
         BitmapFactory.Options().apply { inSampleSize = 2 },
     )?.asImageBitmap()
 }
-
-private const val STILL_EVERY_MS = 60_000L
-private const val PROBE_EVERY_MS = 10_000L

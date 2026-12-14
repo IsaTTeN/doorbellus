@@ -11,8 +11,10 @@ import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.net.HttpTimeouts
 import io.github.isatten.doorbellus.net.authorization
 import io.github.isatten.doorbellus.net.openHttp
+import io.github.isatten.doorbellus.net.polled
 import io.github.isatten.doorbellus.net.use
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -96,5 +98,13 @@ private fun HttpURLConnection.useResponse(): ByteArray? = use {
     }
 }
 
+/**
+ * [doorbell]'s still image, fetched at once and then every [STILL_EVERY_MS] for as long as
+ * it is collected: the home screen's card. Null for each fetch that fails.
+ */
+fun cameraStills(doorbell: Doorbell): Flow<ByteArray?> =
+    polled(STILL_EVERY_MS) { fetchSnapshot(doorbell) }
+
+private const val STILL_EVERY_MS = 60_000L
 private val TIMEOUTS = HttpTimeouts(connectMs = 4_000, readMs = 6_000)
 private const val MAX_BYTES = 3 * 1024 * 1024
