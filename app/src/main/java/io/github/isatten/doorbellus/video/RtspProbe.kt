@@ -4,7 +4,9 @@ import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.net.authorization
 import io.github.isatten.doorbellus.net.digestParams
+import io.github.isatten.doorbellus.net.polled
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.net.InetSocketAddress
@@ -32,6 +34,12 @@ suspend fun probeRtsp(url: String, timeoutMs: Int = PROBE_TIMEOUT_MS): Boolean =
         if (why != null) Log.d(TAG, "Camera check failed: $why")
         why == null
     }
+
+/**
+ * Whether the camera at [url] answers, asked with [probeRtsp] at once and then every
+ * [PROBE_EVERY_MS] for as long as it is collected.
+ */
+fun rtspAnswers(url: String): Flow<Boolean> = polled(PROBE_EVERY_MS) { probeRtsp(url) }
 
 /** Null when the camera describes the stream; otherwise why not. */
 private fun describe(url: String, timeoutMs: Int): String? {
@@ -177,6 +185,7 @@ private fun skip(input: InputStream, bytes: Int) {
 }
 
 private const val RTSP_PORT = 554
+private const val PROBE_EVERY_MS = 10_000L
 private const val PROBE_TIMEOUT_MS = 4_000
 private const val RETRY_TIMEOUT_MS = 2_000
 private const val MAX_LINE = 8 * 1024
