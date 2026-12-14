@@ -39,6 +39,7 @@ import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.ui.BackupRestoreDialogs
 import io.github.isatten.doorbellus.ui.CallsScreen
+import io.github.isatten.doorbellus.ui.CallsViewModel
 import io.github.isatten.doorbellus.ui.DoorbellScreen
 import io.github.isatten.doorbellus.ui.HomeScreen
 import io.github.isatten.doorbellus.ui.LiveScreen
@@ -220,16 +221,16 @@ private fun CallsRoute(
     modifier: Modifier,
 ) {
     BackHandler { onBack() }
-    val records by history.records.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val calls = viewModel { CallsViewModel(history) }
+    val records by calls.records.collectAsStateWithLifecycle()
     CallsScreen(
         records = records,
-        photoFile = history::photoFile,
+        photoFile = calls::photoFile,
         onPlay = onPlay,
         onShare = onShare,
-        onDelete = { id -> scope.launch { history.delete(id) } },
-        onPin = { id, pinned -> scope.launch { history.setPinned(id, pinned) } },
-        onClear = { scope.launch { history.clear() } },
+        onDelete = calls::delete,
+        onPin = calls::setPinned,
+        onClear = calls::clear,
         onBack = onBack,
         modifier = modifier,
     )
