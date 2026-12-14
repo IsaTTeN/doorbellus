@@ -13,13 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.isatten.doorbellus.background.BackgroundIssue
 import io.github.isatten.doorbellus.background.shouldRunService
 import io.github.isatten.doorbellus.data.Doorbell
@@ -49,8 +48,6 @@ import io.github.isatten.doorbellus.ui.rememberDoorState
 import io.github.isatten.doorbellus.ui.toast
 import kotlinx.coroutines.launch
 
-private enum class Screen { HOME, SETTINGS, DOORBELL, LIVE, CALLS }
-
 /**
  * The screens of [MainActivity] and how to move between them: home, live view, call history,
  * settings and a doorbell's settings. [context] is the activity: it opens pickers and toasts.
@@ -67,44 +64,34 @@ internal fun MainNavigation(
     val loaded by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
     val registration by app.engine.registration.collectAsStateWithLifecycle()
     val call by app.engine.call.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(Screen.HOME) }
-    // What Settings and the doorbell screen edit, one copy for both while they are
-    // open: the store may not have the last edit yet (SettingsSaver waits for a pause).
-    var editing by remember { mutableStateOf<DoorbellConfig?>(null) }
-    var doorbellId by remember { mutableStateOf<String?>(null) }
-    var liveId by remember { mutableStateOf<String?>(null) }
-    // Bumped when a doorbell's own home photo is picked, so its card shows it.
-    var photoVersion by remember { mutableIntStateOf(0) }
-    fun edit(new: DoorbellConfig, immediate: Boolean) {
-        if (new == editing) return
-        editing = new
-        app.settingsSaver.edit(new, immediate)
-    }
+    val nav = viewModel { NavigationViewModel(app.settingsSaver, createSavedStateHandle()) }
+    val screen = nav.screen
 
     // The call screen takes over: close the live view (it holds its own RTSP stream).
     LaunchedEffect(call) {
-        if (call != CallState.Idle && screen == Screen.LIVE) {
-            screen = Screen.HOME
+        if (call != CallState.Idle && nav.screen == Screen.LIVE) {
+            nav.show(Screen.HOME)
         }
     }
 
     val config = loaded ?: return
     when (screen) {
-        Screen.LIVE -> LiveRoute(config, liveId, onClose = { screen = Screen.HOME })
+        Screen.LIVE -> LiveRoute(config, nav.liveId, onClose = { nav.show(Screen.HOME) })
 
         else -> Scaffold(Modifier.fillMaxSize()) { padding ->
-            val latest = editing ?: config
-            val doorbell = latest.doorbells.firstOrNull { it.id == doorbellId }
+            // After Android stopped the process, Settings comes back on the stored settings.
+            val latest = nav.editing ?: config
+            val doorbell = latest.doorbells.firstOrNull { it.id == nav.doorbellId }
             if (screen == Screen.DOORBELL && doorbell != null) {
                 DoorbellRoute(
                     settingsSaver = app.settingsSaver,
                     context = context,
                     config = latest,
                     doorbell = doorbell,
-                    photoVersion = photoVersion,
-                    onPhotoChanged = { photoVersion++ },
-                    onChange = ::edit,
-                    onBack = { screen = Screen.SETTINGS },
+                    photoVersion = nav.photoVersion,
+                    onPhotoChanged = nav::photoChanged,
+                    onChange = nav::edit,
+                    onBack = { nav.show(Screen.SETTINGS) },
                     modifier = Modifier.padding(padding),
                 )
             } else if (screen == Screen.CALLS) {
@@ -112,7 +99,7 @@ internal fun MainNavigation(
                     history = app.history,
                     onPlay = onPlay,
                     onShare = onShare,
-                    onBack = { screen = Screen.HOME },
+                    onBack = { nav.show(Screen.HOME) },
                     modifier = Modifier.padding(padding),
                 )
             } else if (screen == Screen.SETTINGS || screen == Screen.DOORBELL) {
@@ -121,24 +108,15 @@ internal fun MainNavigation(
                     app = app,
                     context = context,
                     config = latest,
-                    onChange = ::edit,
+                    onChange = nav::edit,
                     onRecordingFolderPicked = { uri ->
-                        editing?.let {
-                            edit(it.copy(recordingFolder = uri.toString()), immediate = true)
-                        }
+                        // Read now: an edit may have come in since this screen was drawn.
+                        val current = nav.editing ?: config
+                        nav.edit(current.copy(recordingFolder = uri.toString()), immediate = true)
                     },
-                    onRestored = {
-                        editing = it
-                        photoVersion++
-                    },
-                    onEditDoorbell = {
-                        doorbellId = it
-                        screen = Screen.DOORBELL
-                    },
-                    onBack = {
-                        screen = Screen.HOME
-                        editing = null
-                    },
+                    onRestored = nav::restored,
+                    onEditDoorbell = nav::editDoorbell,
+                    onBack = nav::closeSettings,
                     modifier = Modifier.padding(padding),
                 )
             } else {
@@ -148,18 +126,12 @@ internal fun MainNavigation(
                     issues = if (shouldRunService(config)) issues else emptyList(),
                     onFix = onFix,
                     doorbells = config.doorbells,
-                    onWatch = {
-                        liveId = it
-                        screen = Screen.LIVE
-                    },
-                    photoVersion = photoVersion,
+                    onWatch = nav::watch,
+                    photoVersion = nav.photoVersion,
                     sipLed = config.sipLed,
                     cameraLed = config.cameraLed,
-                    onCalls = { screen = Screen.CALLS },
-                    onSettings = {
-                        editing = config
-                        screen = Screen.SETTINGS
-                    },
+                    onCalls = { nav.show(Screen.CALLS) },
+                    onSettings = { nav.openSettings(config) },
                     modifier = Modifier.padding(padding),
                 )
             }

@@ -1,0 +1,99 @@
+package io.github.isatten.doorbellus
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.SettingsSaver
+
+internal enum class Screen { HOME, SETTINGS, DOORBELL, LIVE, CALLS }
+
+/**
+ * Where [MainNavigation] is, and the settings being edited. The screen and the doorbell it
+ * shows are kept in [saved], so they come back when the activity is recreated (a turn of the
+ * phone) and after Android stops the process. The settings being edited are kept only while
+ * the process lives: they hold passwords, and the store has them once [settingsSaver] is done.
+ */
+internal class NavigationViewModel(
+    private val settingsSaver: SettingsSaver,
+    private val saved: SavedStateHandle,
+) : ViewModel() {
+    var screen by mutableStateOf(
+        saved.get<String>(SCREEN)?.let { name -> Screen.entries.firstOrNull { it.name == name } }
+            ?: Screen.HOME,
+    )
+        private set
+
+    /** The doorbell whose own settings are open. */
+    var doorbellId by mutableStateOf(saved.get<String>(DOORBELL_ID))
+        private set
+
+    /** The doorbell watched in the live view. */
+    var liveId by mutableStateOf(saved.get<String>(LIVE_ID))
+        private set
+
+    /**
+     * What Settings and the doorbell screen edit, one copy for both while they are open: the
+     * store may not have the last edit yet (SettingsSaver waits for a pause).
+     */
+    var editing by mutableStateOf<DoorbellConfig?>(null)
+        private set
+
+    /** Bumped when a doorbell's own home photo is picked, so its card shows it. */
+    var photoVersion by mutableIntStateOf(0)
+        private set
+
+    fun show(to: Screen) {
+        screen = to
+        saved[SCREEN] = to.name
+    }
+
+    fun watch(doorbellId: String) {
+        liveId = doorbellId
+        saved[LIVE_ID] = doorbellId
+        show(Screen.LIVE)
+    }
+
+    fun editDoorbell(doorbellId: String) {
+        this.doorbellId = doorbellId
+        saved[DOORBELL_ID] = doorbellId
+        show(Screen.DOORBELL)
+    }
+
+    /** Opens Settings on [config], the stored settings. */
+    fun openSettings(config: DoorbellConfig) {
+        editing = config
+        show(Screen.SETTINGS)
+    }
+
+    fun closeSettings() {
+        show(Screen.HOME)
+        editing = null
+    }
+
+    /** [immediate]: a switch or a choice; false for text, stored once typing pauses. */
+    fun edit(new: DoorbellConfig, immediate: Boolean) {
+        if (new == editing) return
+        editing = new
+        settingsSaver.edit(new, immediate)
+    }
+
+    /** A backup was restored: [config] is what the store now holds. */
+    fun restored(config: DoorbellConfig) {
+        editing = config
+        photoVersion++
+    }
+
+    fun photoChanged() {
+        photoVersion++
+    }
+
+    private companion object {
+        const val SCREEN = "screen"
+        const val DOORBELL_ID = "doorbellId"
+        const val LIVE_ID = "liveId"
+    }
+}
