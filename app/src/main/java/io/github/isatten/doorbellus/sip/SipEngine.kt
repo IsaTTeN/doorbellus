@@ -91,6 +91,25 @@ interface SipEngine {
      */
     fun setSystemMuted(callId: Long, muted: Boolean)
 
+    /**
+     * The transfer of the answered call going on, or the last one that failed while it is
+     * shown; null otherwise (see Transfer.kt).
+     */
+    val transfer: StateFlow<Transfer?>
+
+    /**
+     * Puts answered call [callId] on hold and calls extension [number] (shown as [name]), audio
+     * only. Ignored if that call is not the current answered one, a transfer is already going
+     * on, or [number] is not an extension ([isExtensionNumber]): never free text.
+     */
+    fun startTransfer(callId: Long, name: String, number: String)
+
+    /** The extension answered: passes the door call to it and leaves both calls. */
+    fun completeTransfer(callId: Long)
+
+    /** Hangs up on the extension and takes the door call off hold. */
+    fun cancelTransfer(callId: Long)
+
     /** Back to [CallState.Idle] once the [CallState.Ended] of call [callId] was shown. */
     fun acknowledgeEnded(callId: Long)
 
@@ -148,6 +167,9 @@ enum class EndReason {
 
     /** Declined here while it rang (the history tells it from a missed call). */
     DECLINED,
+
+    /** Passed to another extension of the house ([CallState.Ended.transferredTo]). */
+    TRANSFERRED,
 }
 
 /**
@@ -160,7 +182,10 @@ sealed interface CallState {
     /** [from]: the caller's name for display; [caller]: its SIP user (extension), to tell doorbells apart. */
     data class Incoming(val from: String, val id: Long = 0, val caller: String = "") : CallState
     data class Active(val from: String, val id: Long = 0, val caller: String = "") : CallState
-    data class Ended(val reason: EndReason, val id: Long = 0) : CallState
+
+    /** [transferredTo]: the extension's name when [reason] is [EndReason.TRANSFERRED]. */
+    data class Ended(val reason: EndReason, val id: Long = 0, val transferredTo: String = "") :
+        CallState
 }
 
 /** The caller's SIP user (extension) while the call rings or goes on; blank otherwise. */

@@ -27,9 +27,9 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.EXTENSIONS_MAX
 import io.github.isatten.doorbellus.data.EXTENSION_NAME_MAX
 import io.github.isatten.doorbellus.data.HouseExtension
-import io.github.isatten.doorbellus.data.isExtensionNumber
 import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
+import io.github.isatten.doorbellus.sip.isExtensionNumber
 
 /**
  * Settings, stored as they are edited: [onChange] gets the whole config after every

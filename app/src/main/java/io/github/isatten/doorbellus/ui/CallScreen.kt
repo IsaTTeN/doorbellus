@@ -26,14 +26,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.data.HouseExtension
 import io.github.isatten.doorbellus.home.DoorState
 import io.github.isatten.doorbellus.sip.CallAudio
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
+import io.github.isatten.doorbellus.sip.Transfer
+import io.github.isatten.doorbellus.sip.TransferFailure
 import io.github.isatten.doorbellus.sip.VideoSize
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspStatus
@@ -71,6 +77,12 @@ fun CallScreen(
     onMute: (Boolean) -> Unit = {},
     /** No microphone permission: the visitor won't hear the user, so the screen says so. */
     micMissing: Boolean = false,
+    /** The transfer going on, or one that just failed; the extensions Transfer offers. */
+    transfer: Transfer? = null,
+    transferTargets: List<HouseExtension> = emptyList(),
+    onTransfer: (HouseExtension) -> Unit = {},
+    onCompleteTransfer: () -> Unit = {},
+    onCancelTransfer: () -> Unit = {},
 ) {
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -86,6 +98,7 @@ fun CallScreen(
             EndReason.ANSWERED_ELSEWHERE -> stringResource(R.string.answered_elsewhere)
             EndReason.MISSED -> stringResource(R.string.missed)
             EndReason.HUNG_UP, EndReason.DECLINED -> stringResource(R.string.call_ended)
+            EndReason.TRANSFERRED -> stringResource(R.string.transferred_to, call.transferredTo)
         }
         CallState.Idle -> ""
     }
@@ -118,6 +131,29 @@ fun CallScreen(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            )
+        }
+
+        // A transfer that did not go through: the door is back, and why.
+        val failure = transfer?.takeIf { call is CallState.Active && it.callId == call.id }?.failure
+        if (failure != null) {
+            Text(
+                when (failure) {
+                    TransferFailure.NO_ANSWER ->
+                        stringResource(R.string.transfer_no_answer, transfer.name)
+                    TransferFailure.HUNG_UP -> stringResource(
+                        R.string.transfer_hung_up,
+                        transfer.name,
+                    )
+                    TransferFailure.REFUSED -> stringResource(R.string.transfer_refused)
+                },
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
 
@@ -177,7 +213,21 @@ fun CallScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CallButtons(call, doorbell, audio, onAnswer, onHangUp, onOpenDoor, onSpeaker, onMute)
+            CallButtons(
+                call,
+                doorbell,
+                audio,
+                onAnswer,
+                onHangUp,
+                onOpenDoor,
+                onSpeaker,
+                onMute,
+                transfer,
+                transferTargets,
+                onTransfer,
+                onCompleteTransfer,
+                onCancelTransfer,
+            )
         }
     }
 
