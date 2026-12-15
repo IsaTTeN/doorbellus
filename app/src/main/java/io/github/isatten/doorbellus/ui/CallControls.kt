@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,12 +62,16 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
+import io.github.isatten.doorbellus.data.HouseExtension
 import io.github.isatten.doorbellus.sip.AudioOutput
 import io.github.isatten.doorbellus.sip.CallAudio
 import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.Transfer
+import io.github.isatten.doorbellus.sip.TransferStep
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.microphoneOff
 import io.github.isatten.doorbellus.sip.speaker
@@ -81,7 +87,9 @@ private val BUTTON_SLOT = 88.dp
 
 /**
  * The call's buttons: answer and decline while ringing; once answered, hang up and the
- * door, with the loudspeaker and microphone above them. None once the call has ended.
+ * door, with the loudspeaker and microphone above them, and Transfer between those when
+ * there are [transferTargets]. While a transfer goes on, Cancel and Complete take the place
+ * of hang up and the door. None once the call has ended.
  */
 @Composable
 internal fun CallButtons(
@@ -93,6 +101,11 @@ internal fun CallButtons(
     onOpenDoor: () -> Unit,
     onSpeaker: (Boolean) -> Unit,
     onMute: (Boolean) -> Unit,
+    transfer: Transfer? = null,
+    transferTargets: List<HouseExtension> = emptyList(),
+    onTransfer: (HouseExtension) -> Unit = {},
+    onCompleteTransfer: () -> Unit = {},
+    onCancelTransfer: () -> Unit = {},
 ) {
     when (call) {
         is CallState.Incoming -> TwoSlots(
@@ -114,15 +127,30 @@ internal fun CallButtons(
             },
         )
 
-        // Same places as while ringing, so nothing moves: hang up where "decline"
-        // was, open the door where "answer" was.
-        is CallState.Active -> DoorControls(
-            callId = call.id,
-            hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
-            onHangUp = onHangUp,
-            onOpenDoor = onOpenDoor,
-        ) {
-            if (audio.callId == call.id) AudioControls(audio, onSpeaker, onMute)
+        is CallState.Active -> if (transfer?.callId == call.id && transfer.inProgress) {
+            TransferControls(transfer, onCancelTransfer, onCompleteTransfer) {
+                if (audio.callId == call.id) AudioControls(audio, onSpeaker, onMute)
+            }
+        } else {
+            // Same places as while ringing, so nothing moves: hang up where "decline"
+            // was, open the door where "answer" was.
+            DoorControls(
+                callId = call.id,
+                hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
+                onHangUp = onHangUp,
+                onOpenDoor = onOpenDoor,
+            ) {
+                if (audio.callId == call.id) {
+                    AudioControls(audio, onSpeaker, onMute) {
+                        if (transferTargets.isNotEmpty()) {
+                            TransferButton(
+                                transferTargets,
+                                onTransfer,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         else -> Unit
@@ -198,6 +226,97 @@ private fun DoorControls(
                         now = t
                         onOpenDoor()
                     },
+                )
+            },
+        )
+    }
+}
+
+/**
+ * Transfer: picks the house extension to pass the door to, from a list (never a typed
+ * number), so a tap by mistake does nothing yet.
+ */
+@Composable
+private fun TransferButton(targets: List<HouseExtension>, onTransfer: (HouseExtension) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    SmallButton(stringResource(R.string.transfer), R.drawable.ic_phone_forwarded) {
+        picking = true
+    }
+    if (!picking) return
+    AlertDialog(
+        onDismissRequest = { picking = false },
+        title = { Text(stringResource(R.string.transfer_to)) },
+        text = {
+            Column {
+                targets.forEach { target ->
+                    TextButton(
+                        onClick = {
+                            picking = false
+                            onTransfer(target)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(R.string.extension_label, target.name, target.number),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+/**
+ * While the door waits on hold: what the transfer is doing, the loudspeaker and microphone
+ * (now for the extension), then Cancel, back to the door, where hang up was, and Complete,
+ * once the extension answered, where the door button was.
+ */
+@Composable
+private fun TransferControls(
+    transfer: Transfer,
+    onCancel: () -> Unit,
+    onComplete: () -> Unit,
+    audioControls: @Composable () -> Unit,
+) {
+    Text(
+        when (transfer.step) {
+            TransferStep.CALLING ->
+                stringResource(R.string.transfer_calling, transfer.name, transfer.number)
+            TransferStep.TALKING -> stringResource(R.string.transfer_talking, transfer.name)
+            else -> stringResource(R.string.transfer_completing, transfer.name)
+        },
+        color = Color.White,
+        maxLines = 2,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    val completing = transfer.step == TransferStep.COMPLETING
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        audioControls()
+        TwoSlots(
+            {
+                RoundButton(
+                    stringResource(R.string.cancel),
+                    R.drawable.ic_call_end,
+                    Red,
+                    onCancel,
+                    enabled = !completing,
+                )
+            },
+            {
+                RoundButton(
+                    stringResource(R.string.transfer_complete),
+                    R.drawable.ic_phone_forwarded,
+                    Green,
+                    onComplete,
+                    enabled = transfer.step == TransferStep.TALKING,
                 )
             },
         )
@@ -326,6 +445,8 @@ private fun AudioControls(
     audio: CallAudio,
     onSpeaker: (Boolean) -> Unit,
     onMute: (Boolean) -> Unit,
+    /** A button between them, e.g. Transfer. */
+    middle: @Composable () -> Unit = {},
 ) {
     val personal = when (audio.personal) {
         AudioOutput.WIRED_HEADSET ->
@@ -337,6 +458,20 @@ private fun AudioControls(
     }
     val speaker = stringResource(R.string.speaker)
     // As in the phone app: mute on the left (over hang up), loudspeaker on the right.
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        AudioPair(audio, personal, speaker, onSpeaker, onMute)
+        middle()
+    }
+}
+
+@Composable
+private fun AudioPair(
+    audio: CallAudio,
+    personal: Pair<Int, String>,
+    speaker: String,
+    onSpeaker: (Boolean) -> Unit,
+    onMute: (Boolean) -> Unit,
+) {
     TwoSlots({
         ToggleButton(
             label = stringResource(R.string.mute),
@@ -359,6 +494,34 @@ private fun AudioControls(
             checkedContent = Brand.Night,
             onChange = onSpeaker,
             enabled = audio.personal != null,
+        )
+    }
+}
+
+/** A smaller round button with its label underneath, the size of the audio buttons. */
+@Composable
+private fun SmallButton(label: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = Color.White.copy(alpha = 0.18f),
+                contentColor = Color.White,
+            ),
+            modifier = Modifier.size(56.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(26.dp))
+        }
+        Text(
+            label,
+            color = Color.White,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .clearAndSetSemantics {} // the button says it already: one TalkBack stop
+                .padding(top = 4.dp)
+                .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }

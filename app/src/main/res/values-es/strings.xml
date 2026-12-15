@@ -63,6 +63,17 @@
     <string name="mute_microphone">Silenciar micrófono</string>
     <string name="answered_elsewhere">Contestado en otro teléfono</string>
     <string name="missed">Llamada perdida</string>
+    <string name="transfer">Transferir</string>
+    <string name="transfer_to">Pasar la puerta a</string>
+    <string name="extension_label">%1$s (%2$s)</string>
+    <string name="transfer_calling">Llamando a %1$s (%2$s)…</string>
+    <string name="transfer_talking">Hablando con %1$s · la puerta está en espera</string>
+    <string name="transfer_completing">Pasando la puerta a %1$s…</string>
+    <string name="transfer_complete">Completar</string>
+    <string name="transfer_no_answer">%1$s no contestó: vuelves con la puerta</string>
+    <string name="transfer_hung_up">%1$s colgó: vuelves con la puerta</string>
+    <string name="transfer_refused">No se pudo transferir: vuelves con la puerta</string>
+    <string name="transferred_to">Transferida a %1$s</string>
     <string name="call_ended">Llamada terminada</string>
     <string name="show_hidden">Mostrar contraseña</string>
     <string name="hide_hidden">Ocultar contraseña</string>
@@ -146,6 +157,7 @@
     <string name="result_answered_elsewhere">Contestada en otro teléfono</string>
     <string name="result_missed">Perdida</string>
     <string name="result_declined">Rechazada</string>
+    <string name="result_transferred">Transferida a %1$s</string>
     <string name="result_ongoing">En curso</string>
     <string name="section_history">Historial de llamadas</string>
     <string name="history_days">Guardar las llamadas</string>

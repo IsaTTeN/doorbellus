@@ -42,6 +42,7 @@ enum class CallResult(
  *   user chose; null if none.
  * @param recordingBytes the recording's size; null if unknown (recorded before it was kept).
  * @param recordingVideo whether the recording has the video, or only the voices.
+ * @param transferredTo the name of the house extension it was transferred to; null if none.
  * @param pinned kept by the user: no cleanup deletes it (days, space, Delete all);
  *   only the user, one by one.
  */
@@ -58,6 +59,8 @@ data class CallRecord(
     val recordingBytes: Long? = null,
     val recordingVideo: Boolean = false,
     val pinned: Boolean = false,
+    /** The house extension's name it was passed to; null if it was not transferred. */
+    val transferredTo: String? = null,
 ) {
     /** How long it was answered; null if it was not answered here or has not ended. */
     val talkMs: Long?
@@ -97,6 +100,9 @@ internal fun followCall(
         else -> record.copy(
             endedAt = now,
             result = callResult(state.reason, answered = record.answeredAt != null),
+            transferredTo = state.transferredTo.takeIf {
+                state.reason == EndReason.TRANSFERRED && it.isNotBlank()
+            },
         )
     }
     CallState.Idle -> null

@@ -202,6 +202,7 @@ internal fun encodeRecords(records: List<CallRecord>): String = JSONArray().appl
                     r.recordingBytes?.let { put("recording_bytes", it) }
                     if (r.recordingVideo) put("recording_video", true)
                     if (r.pinned) put("pinned", true)
+                    r.transferredTo?.let { put("transferred_to", it) }
                 },
         )
     }
@@ -230,6 +231,7 @@ internal fun decodeRecords(text: String): List<CallRecord> {
                 o.optString("recording").endsWith(".mp4"),
             ),
             pinned = o.optBoolean("pinned"),
+            transferredTo = if (o.has("transferred_to")) o.getString("transferred_to") else null,
         )
     }
 }
