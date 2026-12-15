@@ -117,7 +117,9 @@
     <string name="door_sensor_help">Opcional: muestra si la puerta está abierta al contestar la llamada. Ejemplo: binary_sensor.puerta_entrada. Configura Home Assistant en Ajustes.</string>
     <string name="door_sensor_invalid">No es un id de entidad. Ejemplo: binary_sensor.puerta_entrada</string>
     <string name="section_transfer">Transferir llamadas</string>
-    <string name="transfer_help">Los otros teléfonos de casa a los que se puede pasar una llamada del portero, con su extensión en la centralita. Solo se marcan estos números. Sin ninguno, la pantalla de llamada no muestra el botón Transferir.</string>
+    <string name="transfer_enabled">Botón Transferir en las llamadas</string>
+    <string name="transfer_enabled_help">Pasa una llamada del portero ya contestada a otro teléfono de casa, en la misma centralita.</string>
+    <string name="transfer_help">Los teléfonos a los que se puede pasar la llamada, con su extensión en la centralita. Solo se marcan estos números. Sin ninguno, la pantalla de llamada no muestra el botón Transferir.</string>
     <string name="extension_name">Nombre</string>
     <string name="extension_number">Extensión</string>
     <string name="extension_number_invalid">Solo letras, números, puntos, guiones y guiones bajos</string>

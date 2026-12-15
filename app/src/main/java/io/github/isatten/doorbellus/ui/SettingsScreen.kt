@@ -136,6 +136,15 @@ private fun TransferSettings(
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
     Section(stringResource(R.string.section_transfer))
+    SwitchRow(
+        stringResource(R.string.transfer_enabled),
+        config.transferEnabled,
+        stringResource(R.string.transfer_enabled_help),
+    ) {
+        onChange(config.copy(transferEnabled = it), true)
+    }
+    // Off, the extensions stay stored but out of the way.
+    if (!config.transferEnabled) return
     Help(stringResource(R.string.transfer_help))
     val extensions = config.houseExtensions
     fun changed(list: List<HouseExtension>, immediate: Boolean) =

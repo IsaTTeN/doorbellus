@@ -44,6 +44,7 @@ internal object Keys {
     val logServer = stringPreferencesKey("log_server")
     val haServer = stringPreferencesKey("ha_server")
     val haToken = stringPreferencesKey("ha_token")
+    val transferEnabled = booleanPreferencesKey("transfer_enabled")
     val houseExtensions = stringPreferencesKey("house_extensions") // see encodeExtensions
 
     // The app's language, as chosen (see AppLanguage.kt): Android applies it, this copy
@@ -80,6 +81,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     this[Keys.logServer] = config.logServer.trim()
     this[Keys.haServer] = config.haServer.trim()
     this[Keys.haToken] = config.haToken.trim()
+    this[Keys.transferEnabled] = config.transferEnabled
     this[Keys.houseExtensions] = encodeExtensions(config.houseExtensions)
 }
 
@@ -145,6 +147,7 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     logServer = this[Keys.logServer].orEmpty(),
     haServer = this[Keys.haServer].orEmpty(),
     haToken = this[Keys.haToken].orEmpty(),
+    transferEnabled = this[Keys.transferEnabled] ?: false,
     houseExtensions = decodeExtensions(this[Keys.houseExtensions].orEmpty()),
 )
 

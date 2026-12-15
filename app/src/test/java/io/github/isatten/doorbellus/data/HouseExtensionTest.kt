@@ -67,7 +67,7 @@ class HouseExtensionTest {
     )
 
     @Test fun `the settings store keeps them`() {
-        val config = DoorbellConfig(houseExtensions = listOf(mom, kitchen))
+        val config = DoorbellConfig(transferEnabled = true, houseExtensions = listOf(mom, kitchen))
         val prefs = mutablePreferencesOf().apply { write(config) }
         assertEquals(config.houseExtensions, prefs.toConfig().houseExtensions)
     }
@@ -77,19 +77,39 @@ class HouseExtensionTest {
     @Test fun `only complete extensions are offered, trimmed`() = assertEquals(
         listOf(mom),
         DoorbellConfig(
+            transferEnabled = true,
             houseExtensions = listOf(HouseExtension(" Mom ", " 7001 "), HouseExtension("", "7003")),
         ).transferTargets,
     )
 
     @Test fun `this phone's own extension is never offered`() = assertEquals(
         listOf(kitchen),
-        DoorbellConfig(sipUser = "7001", houseExtensions = listOf(mom, kitchen)).transferTargets,
+        DoorbellConfig(
+            transferEnabled = true,
+            sipUser = "7001",
+            houseExtensions = listOf(mom, kitchen),
+        ).transferTargets,
     )
 
     @Test fun `each number is offered once`() = assertEquals(
         listOf(mom),
-        DoorbellConfig(houseExtensions = listOf(mom, mom.copy(name = "Again"))).transferTargets,
+        DoorbellConfig(
+            transferEnabled = true,
+            houseExtensions = listOf(mom, mom.copy(name = "Again")),
+        ).transferTargets,
     )
+
+    @Test fun `switched off, nothing is offered and the extensions are kept`() {
+        val off = DoorbellConfig(houseExtensions = listOf(mom))
+        assertTrue(off.transferTargets.isEmpty())
+        assertEquals(listOf(mom), off.copy(transferEnabled = true).transferTargets)
+    }
+
+    @Test fun `the switch is stored, off unless turned on`() {
+        assertFalse(mutablePreferencesOf().toConfig().transferEnabled)
+        val prefs = mutablePreferencesOf().apply { write(DoorbellConfig(transferEnabled = true)) }
+        assertTrue(prefs.toConfig().transferEnabled)
+    }
 
     @Test fun `no extensions, nothing to offer`() = assertTrue(
         DoorbellConfig().transferTargets.isEmpty(),
