@@ -115,6 +115,17 @@
     <string name="door_sensor">Door sensor (Home Assistant entity)</string>
     <string name="door_sensor_help">Optional: shows whether the door is open once the call is answered. Example: binary_sensor.front_door. Set up Home Assistant in Settings.</string>
     <string name="door_sensor_invalid">Not an entity id. Example: binary_sensor.front_door</string>
+    <string name="section_transfer">Call transfer</string>
+    <string name="transfer_enabled">Transfer button in calls</string>
+    <string name="transfer_enabled_help">Pass an answered doorbell call to another phone in the house, on the same PBX.</string>
+    <string name="transfer_help">The phones a call can be passed to, with their extension on the PBX. Only these numbers are ever dialled. With none, the call screen has no Transfer button.</string>
+    <string name="extension_name">Name</string>
+    <string name="extension_number">Extension</string>
+    <string name="extension_number_invalid">Letters, digits, dots, dashes and underscores only</string>
+    <string name="extension_incomplete">Needs a name and an extension to appear in Transfer</string>
+    <string name="extension_is_this_phone">This phone\'s own extension: not offered</string>
+    <string name="add_extension">Add extension</string>
+    <string name="remove_extension">Remove %1$s</string>
     <string name="section_home_assistant">Home Assistant</string>
     <string name="home_assistant_help">For the door sensors set in each doorbell. Reached like the PBX: at home or through your VPN. Create the token in your Home Assistant profile, under Security, Long-lived access tokens.</string>
     <string name="ha_server">Home Assistant address</string>

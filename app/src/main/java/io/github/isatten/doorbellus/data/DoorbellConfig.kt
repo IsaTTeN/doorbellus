@@ -53,6 +53,10 @@ data class DoorbellConfig(
     // Home Assistant, for the door sensors (Doorbell.doorSensor)
     val haServer: String = "",
     val haToken: String = "",
+    /** The call screen offers Transfer. Off unless the user turns it on (#119). */
+    val transferEnabled: Boolean = false,
+    /** The house extensions a call can be transferred to, in the user's order (#119). */
+    val houseExtensions: List<HouseExtension> = emptyList(),
 ) {
     /** Whether answered calls are recorded: recording the video records the voices too. */
     val recordsAudio: Boolean get() = recordCalls || recordVideo
@@ -71,6 +75,19 @@ data class DoorbellConfig(
             doorbells + changed
         },
     )
+
+    /**
+     * The extensions a call can be transferred to: complete ones, each number once, and never
+     * this phone's own. Empty, as with [transferEnabled] off: no Transfer button.
+     */
+    val transferTargets: List<HouseExtension> get() = if (!transferEnabled) {
+        emptyList()
+    } else {
+        houseExtensions
+            .filter { it.isComplete && !it.number.trim().equals(sipUser.trim(), ignoreCase = true) }
+            .map { it.copy(name = it.name.trim(), number = it.number.trim()) }
+            .distinctBy { it.number.lowercase() }
+    }
 
     /** True when the SIP server field has text that is not a valid address (shown in Settings). */
     val isSipServerInvalid: Boolean get() = sipServer.isNotBlank() &&
