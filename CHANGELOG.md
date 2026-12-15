@@ -7,9 +7,9 @@ pull requests or issues on GitHub.
 ## [Unreleased]
 
 ### Added
-- Transfer an answered doorbell call to another phone in the house [#119]. Save the
-  house extensions in Settings → Call transfer (a name and an extension each); the call
-  screen then shows **Transfer**. The door waits on hold while the phone calls the
+- Transfer an answered doorbell call to another phone in the house [#119]. Turn it on
+  in Settings → Call transfer (off by default) and save the house extensions, a name and
+  an extension each; the call screen then shows **Transfer**. The door waits on hold while the phone calls the
   extension. Once it answers, **Complete** passes the door to it; if nobody answers, or
   on **Cancel**, the door comes back. Only saved extensions are ever dialled. The call
   history shows "Transferred to …".
