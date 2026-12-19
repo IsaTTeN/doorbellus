@@ -13,6 +13,12 @@ pull requests or issues on GitHub.
   extension. Once it answers, **Complete** passes the door to it; if nobody answers, or
   on **Cancel**, the door comes back. Only saved extensions are ever dialled. The call
   history shows "Transferred to …".
+  The other phone rings as the doorbell that called, when Asterisk trusts the
+  transferring phone's identity (`trust_id_inbound=yes`, see the README): it shows that
+  doorbell's live view while it rings, keeps its photo, and once the transfer completes
+  gets the door's video and can open its door (before that, its door code would only
+  reach the transferring phone). The transferring phone sends it no video of
+  its own.
 
 ## [1.0.1] - 2026-12-13
 

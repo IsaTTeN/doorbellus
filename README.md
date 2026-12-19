@@ -92,6 +92,20 @@ screens, just a doorbell.
   registers again from a new address. If Asterisk also keeps the old address,
   `Dial(PJSIP/7001)` may ring that one, which no longer reaches the phone, and
   the doorbell call is lost (#30).
+- For call transfer, the phones that transfer may tell Asterisk the door station's
+  identity, so the phone the call goes to rings as the doorbell: its live view while
+  ringing, its photo in the history, its door code, and its video once the transfer
+  completes. Without it, that phone rings as a call from the phone transferring, with no
+  live view, photo or door code. On each phone's endpoint:
+
+  ```ini
+  [7001] ; the phone's endpoint in pjsip.conf
+  type=endpoint
+  trust_id_inbound=yes
+  ```
+
+  This lets that phone show any number to the other extensions; keep it to the
+  house's own phones.
 - For the preview while ringing, the doorbell's RTSP address and a user that
   can view it.
 - Android 9 or newer, 64-bit ARM (`arm64-v8a`).
