@@ -29,6 +29,7 @@ import org.pjsip.pjsua2.OnRegStateParam
 import org.pjsip.pjsua2.SipHeader
 import org.pjsip.pjsua2.SipHeaderVector
 import org.pjsip.pjsua2.SipTxOption
+import org.pjsip.pjsua2.ToneGenerator
 import org.pjsip.pjsua2.VideoWindow
 import org.pjsip.pjsua2.VideoWindowHandle
 import org.pjsip.pjsua2.pjmedia_event_type
@@ -585,6 +586,9 @@ class PjsipEngine(context: Context) : SipEngine {
         private var recorder: AudioMediaRecorder? = null
         private var recording: File? = null
 
+        /** Silence into the recorder, so the WAV keeps time while no voice reaches it. */
+        private var silence: ToneGenerator? = null
+
         /** The call's audio port our microphone goes to, and whether it is connected. */
         var micPort: AudioMedia? = null
         var micConnected = false
@@ -654,6 +658,14 @@ class PjsipEngine(context: Context) : SipEngine {
                 for (i in 0 until media.size) {
                     val m = media[i]
                     if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
+                        m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_LOCAL_HOLD
+                    ) {
+                        // On hold the call's audio port goes: forget it, so taking the door
+                        // back wires the microphone to the renewed port, not the gone one.
+                        micPort = null
+                        micConnected = false
+                    }
+                    if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
                         m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
                     ) {
                         val callAudio = getAudioMedia(i)
@@ -702,11 +714,31 @@ class PjsipEngine(context: Context) : SipEngine {
                 recording = file
                 _recording.value = ActiveRecording(id, System.nanoTime())
                 Log.i(TAG, "Recording the call")
+                keepTime(rec)
             } catch (e: Exception) {
                 Log.e(TAG, "Could not start recording", e)
                 // Free it here, on the pjsip thread: left to the GC, its finalizer would
                 // delete it from a thread PJSIP does not know.
                 if (recorder == null) runCatching { rec?.delete() }
+            }
+        }
+
+        /**
+         * Keeps [rec] writing while no voice reaches it: PJSIP's bridge writes nothing to a
+         * port no one transmits to, so with the door on hold and our microphone out the WAV
+         * would stop growing while the video goes on, and all after it would play too early.
+         * A tone generator playing nothing is a source that is always there: the bridge then
+         * writes silence. A failure only logs, the call and its recording go on.
+         */
+        private fun keepTime(rec: AudioMediaRecorder) {
+            var tone: ToneGenerator? = null
+            try {
+                tone = ToneGenerator().apply { createToneGenerator() }
+                tone.startTransmit(rec)
+                silence = tone
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not keep the recording in time", e)
+                runCatching { tone?.delete() } // here, on the pjsip thread, not by the GC
             }
         }
 
@@ -728,7 +760,11 @@ class PjsipEngine(context: Context) : SipEngine {
                 } else {
                     mic.stopTransmit(port)
                     recorder?.let { mic.stopTransmit(it) }
-                    Log.w(TAG, "Microphone kept out of the call until its mute is applied")
+                    if (held) {
+                        Log.i(TAG, "Microphone out of the door call while it is on hold")
+                    } else {
+                        Log.w(TAG, "Microphone kept out of the call until its mute is applied")
+                    }
                 }
                 micConnected = want
             } catch (e: Exception) {
@@ -741,6 +777,8 @@ class PjsipEngine(context: Context) : SipEngine {
             val rec = recorder ?: return
             recorder = null
             _recording.value = null // the video recording stops now too
+            silence?.let { tone -> runCatching { tone.delete() } }
+            silence = null
             try {
                 rec.delete()
                 recording?.let { _recordings.tryEmit(CallRecording(id, it)) }
