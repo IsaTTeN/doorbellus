@@ -15,6 +15,7 @@ import org.pjsip.pjsua2.AudioMedia
 import org.pjsip.pjsua2.AudioMediaRecorder
 import org.pjsip.pjsua2.Call
 import org.pjsip.pjsua2.CallOpParam
+import org.pjsip.pjsua2.CallVidSetStreamParam
 import org.pjsip.pjsua2.Endpoint
 import org.pjsip.pjsua2.IpChangeParam
 import org.pjsip.pjsua2.LogWriter
@@ -25,6 +26,9 @@ import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnCallTransferStatusParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
+import org.pjsip.pjsua2.SipHeader
+import org.pjsip.pjsua2.SipHeaderVector
+import org.pjsip.pjsua2.SipTxOption
 import org.pjsip.pjsua2.VideoWindow
 import org.pjsip.pjsua2.VideoWindowHandle
 import org.pjsip.pjsua2.pjmedia_event_type
@@ -33,6 +37,7 @@ import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
 import org.pjsip.pjsua2.pjsua_call_flag
 import org.pjsip.pjsua2.pjsua_call_media_status
+import org.pjsip.pjsua2.pjsua_call_vid_strm_op
 import java.io.File
 import java.lang.ref.Reference
 
@@ -318,13 +323,35 @@ class PjsipEngine(context: Context) : SipEngine {
             backToDoor(door, TransferFailure.REFUSED)
             return@post
         }
+        // As the door station, so the extension's phone shows that doorbell (see doorIdentity).
+        val doorUri = door.info.remoteUri
+        val identity = doorIdentity(sipUser(doorUri), displayName(doorUri), sipAccount)
+        if (identity ==
+            null
+        ) {
+            Log.w(TAG, "Transfer: the door's caller is no extension, calling as us")
+        }
         val call = ConsultCall(acc, door)
         try {
             call.makeCall(
                 uri,
                 CallOpParam(true).apply {
                     opt.audioCount = 1
-                    opt.videoCount = 0
+                    // Video, so the door's picture has a way to the extension once the PBX
+                    // joins them. We never send any: see ConsultCall.stopSendingVideo.
+                    opt.videoCount = 1
+                    if (identity != null) {
+                        txOption = SipTxOption().apply {
+                            headers = SipHeaderVector().apply {
+                                add(
+                                    SipHeader().apply {
+                                        hName = DOOR_IDENTITY_HEADER
+                                        hValue = identity
+                                    },
+                                )
+                            }
+                        }
+                    }
                 },
             )
         } catch (e: Exception) {
@@ -874,8 +901,9 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     /**
-     * The call to an extension for a transfer, audio only, while [door] waits on hold. Our
-     * microphone and loudspeaker go to it; the door's recording does not get it.
+     * The call to an extension for a transfer, while [door] waits on hold. Our microphone and
+     * loudspeaker go to it; the door's recording does not get it. It has video, which we
+     * never send ([stopSendingVideo]) and never show.
      */
     private inner class ConsultCall(acc: Account, val door: DoorCall) : Call(acc) {
         /** The extension answered. */
@@ -923,19 +951,44 @@ class PjsipEngine(context: Context) : SipEngine {
                 val media = ci.media
                 for (i in 0 until media.size) {
                     val m = media[i]
-                    if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
-                        m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
-                    ) {
-                        val callAudio = getAudioMedia(i)
-                        endpoint?.audDevManager()?.playbackDevMedia?.let(callAudio::startTransmit)
-                        port = callAudio
-                        micConnected = false
-                        wireMicrophone()
+                    if (m.status != pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE) continue
+                    when (m.type) {
+                        pjmedia_type.PJMEDIA_TYPE_VIDEO -> stopSendingVideo(i)
+                        pjmedia_type.PJMEDIA_TYPE_AUDIO -> {
+                            val callAudio = getAudioMedia(i)
+                            endpoint?.audDevManager()?.playbackDevMedia
+                                ?.let(callAudio::startTransmit)
+                            port = callAudio
+                            micConnected = false
+                            wireMicrophone()
+                        }
                     }
                 }
                 Reference.reachabilityFence(ci)
             } catch (e: Exception) {
                 Log.e(TAG, "Transfer: starting the extension's audio failed", e)
+            }
+        }
+
+        /**
+         * Keeps our colour bars from the extension, each time the media starts (a re-INVITE may
+         * renew it). Its phone shows the door's live view until the first SIP picture arrives:
+         * that must be the door's, once the PBX joins them, not our bars.
+         *
+         * In time: PJSIP starts a new stream with its sending paused and only resumes it from
+         * a timer, after this callback; stopping here takes the bars off the stream first, so
+         * the resumed stream has nothing to send. The SDP stays sendrecv on purpose: Asterisk
+         * may copy a recvonly to the extension's leg, which would then get no video at all.
+         */
+        private fun stopSendingVideo(index: Int) {
+            try {
+                vidSetStream(
+                    pjsua_call_vid_strm_op.PJSUA_CALL_VID_STRM_STOP_TRANSMIT,
+                    CallVidSetStreamParam().apply { medIdx = index },
+                )
+                Log.i(TAG, "Transfer: video to the extension set up, sending none")
+            } catch (e: Exception) {
+                Log.e(TAG, "Transfer: could not stop our video to the extension", e)
             }
         }
 

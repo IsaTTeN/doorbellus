@@ -35,6 +35,39 @@ class TransferTest {
         assertNull(transferUri("7001", pbx.copy(server = "")))
     }
 
+    // ---- who the call says it is from -----------------------------------------------------
+
+    @Test fun `the door station that rang, by name`() = assertEquals(
+        "\"Doorbell\" <sip:7010@pbx.example>",
+        doorIdentity("7010", "Doorbell", pbx),
+    )
+
+    @Test fun `with each door station, its own extension`() = assertEquals(
+        "\"Ramp\" <sip:7011@pbx.example:5070>",
+        doorIdentity("7011", "Ramp", pbx.copy(port = 5070, portGiven = true)),
+    )
+
+    @Test fun `no name, or just the number, only the address`() {
+        assertEquals("<sip:7010@pbx.example>", doorIdentity("7010", "", pbx))
+        assertEquals("<sip:7010@pbx.example>", doorIdentity("7010", "7010", pbx))
+    }
+
+    @Test fun `nothing in the name can end the header or add another`() = assertEquals(
+        "\"abcde\" <sip:7010@pbx.example>",
+        doorIdentity("7010", "a\"b\\c\r\nd\u0000e\u007f", pbx),
+    )
+
+    @Test fun `a very long name is cut`() = assertEquals(
+        "\"${"x".repeat(64)}\" <sip:7010@pbx.example>",
+        doorIdentity("7010", "x".repeat(200), pbx),
+    )
+
+    @Test fun `a caller that is no extension is never sent`() {
+        listOf("", "+34600000000", "7010@evil.example", "70 10")
+            .forEach { assertNull(it, doorIdentity(it, "Doorbell", pbx)) }
+        assertNull(doorIdentity("7010", "Doorbell", null))
+    }
+
     // ---- how it ends ------------------------------------------------------------------
 
     @Test fun `unanswered and hung up are told apart`() {
