@@ -57,6 +57,7 @@ class CallActivity : ComponentActivity() {
                 val call by app.engine.call.collectAsStateWithLifecycle()
                 val videoSize by app.engine.videoSize.collectAsStateWithLifecycle()
                 val audio by app.engine.callAudio.collectAsStateWithLifecycle()
+                val transfer by app.engine.transfer.collectAsStateWithLifecycle()
                 LaunchedEffect(call) { if (callScreenDone(call)) finish() }
 
                 val config = loaded ?: return@DoorBellusTheme
@@ -93,6 +94,15 @@ class CallActivity : ComponentActivity() {
                     },
                     micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
                         PackageManager.PERMISSION_GRANTED,
+                    transfer = transfer,
+                    transferTargets = config.transferTargets,
+                    onTransfer = { target ->
+                        call.callId?.let {
+                            app.engine.startTransfer(it, target.name, target.number)
+                        }
+                    },
+                    onCompleteTransfer = { call.callId?.let(app.engine::completeTransfer) },
+                    onCancelTransfer = { call.callId?.let(app.engine::cancelTransfer) },
                 )
             }
         }

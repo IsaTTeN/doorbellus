@@ -293,19 +293,27 @@ private fun CallRow(record: CallRecord, photoFile: (String) -> File, onClick: ()
     }
 }
 
-/** "Missed · 8 Dec, 18:42" or "Answered · 1:05 · 8 Dec, 18:42". */
+/**
+ * "Missed · 8 Dec, 18:42", "Answered · 1:05 · 8 Dec, 18:42", or "Transferred to Mom · 0:40 ·
+ * 8 Dec, 18:42".
+ */
 @Composable
 private fun callSummary(record: CallRecord): String {
     val context = LocalContext.current
-    val result = stringResource(
-        when (record.result) {
-            CallResult.ANSWERED -> R.string.result_answered
-            CallResult.ANSWERED_ELSEWHERE -> R.string.result_answered_elsewhere
-            CallResult.MISSED -> R.string.result_missed
-            CallResult.DECLINED -> R.string.result_declined
-            CallResult.ONGOING -> R.string.result_ongoing
-        },
-    )
+    val transferred = record.transferredTo
+    val result = if (transferred != null) {
+        stringResource(R.string.result_transferred, transferred)
+    } else {
+        stringResource(
+            when (record.result) {
+                CallResult.ANSWERED -> R.string.result_answered
+                CallResult.ANSWERED_ELSEWHERE -> R.string.result_answered_elsewhere
+                CallResult.MISSED -> R.string.result_missed
+                CallResult.DECLINED -> R.string.result_declined
+                CallResult.ONGOING -> R.string.result_ongoing
+            },
+        )
+    }
     val time = DateUtils.formatDateTime(
         context,
         record.startedAt,

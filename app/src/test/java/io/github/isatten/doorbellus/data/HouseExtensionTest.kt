@@ -1,6 +1,7 @@
 package io.github.isatten.doorbellus.data
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import io.github.isatten.doorbellus.sip.isExtensionNumber
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
