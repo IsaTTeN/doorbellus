@@ -341,6 +341,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     // Video, so the door's picture has a way to the extension once the PBX
                     // joins them. We never send any: see ConsultCall.stopSendingVideo.
                     opt.videoCount = 1
+                    opt.textCount = 0 // no real-time text (T.140), which pjsua offers by default
                     if (identity != null) {
                         txOption = SipTxOption().apply {
                             headers = SipHeaderVector().apply {
@@ -426,7 +427,10 @@ class PjsipEngine(context: Context) : SipEngine {
         door.held = false
         try {
             door.reinvite(
-                CallOpParam(true).apply { opt.flag = pjsua_call_flag.PJSUA_CALL_UNHOLD.toLong() },
+                CallOpParam(true).apply {
+                    opt.flag = pjsua_call_flag.PJSUA_CALL_UNHOLD.toLong()
+                    opt.textCount = 0 // the re-offer would add pjsua's default text stream
+                },
             )
         } catch (e: Exception) {
             Log.e(TAG, "Transfer: could not take the door off hold", e)
