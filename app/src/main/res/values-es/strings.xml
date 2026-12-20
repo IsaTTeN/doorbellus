@@ -116,6 +116,17 @@
     <string name="door_sensor">Sensor de la puerta (entidad de Home Assistant)</string>
     <string name="door_sensor_help">Opcional: muestra si la puerta está abierta al contestar la llamada. Ejemplo: binary_sensor.puerta_entrada. Configura Home Assistant en Ajustes.</string>
     <string name="door_sensor_invalid">No es un id de entidad. Ejemplo: binary_sensor.puerta_entrada</string>
+    <string name="section_transfer">Transferir llamadas</string>
+    <string name="transfer_enabled">Botón Transferir en las llamadas</string>
+    <string name="transfer_enabled_help">Pasa una llamada del portero ya contestada a otro teléfono de casa, en la misma centralita.</string>
+    <string name="transfer_help">Los teléfonos a los que se puede pasar la llamada, con su extensión en la centralita. Solo se marcan estos números. Sin ninguno, la pantalla de llamada no muestra el botón Transferir.</string>
+    <string name="extension_name">Nombre</string>
+    <string name="extension_number">Extensión</string>
+    <string name="extension_number_invalid">Solo letras, números, puntos, guiones y guiones bajos</string>
+    <string name="extension_incomplete">Necesita nombre y extensión para aparecer en Transferir</string>
+    <string name="extension_is_this_phone">Es la extensión de este teléfono: no se ofrece</string>
+    <string name="add_extension">Añadir extensión</string>
+    <string name="remove_extension">Quitar %1$s</string>
     <string name="section_home_assistant">Home Assistant</string>
     <string name="home_assistant_help">Para los sensores de puerta de cada portero. Se llega como a la centralita: en casa o por tu VPN. Crea el token en tu perfil de Home Assistant, en Seguridad, Tokens de acceso de larga duración.</string>
     <string name="ha_server">Dirección de Home Assistant</string>

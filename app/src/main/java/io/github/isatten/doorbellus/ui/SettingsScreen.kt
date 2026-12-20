@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -23,6 +24,10 @@ import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
+import io.github.isatten.doorbellus.data.EXTENSIONS_MAX
+import io.github.isatten.doorbellus.data.EXTENSION_NAME_MAX
+import io.github.isatten.doorbellus.data.HouseExtension
+import io.github.isatten.doorbellus.data.isExtensionNumber
 import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
 
@@ -61,6 +66,7 @@ fun SettingsScreen(
         Help(stringResource(R.string.settings_autosave))
         DoorbellsSettings(config.doorbells, onEditDoorbell, onAddDoorbell)
         SipSettings(config, onChange)
+        TransferSettings(config, onChange)
         HomeAssistantSettings(config, onChange)
         HistorySettings(config, onChange)
         RecordingSettings(config, recordingsBytes, folderName, onPickFolder, onChange)
@@ -117,6 +123,97 @@ private fun SipSettings(
     }
     Field(stringResource(R.string.password), config.sipPassword, password = true) {
         onChange(config.copy(sipPassword = it), false)
+    }
+}
+
+/**
+ * The house extensions a call can be transferred to (#119): a name and an extension each,
+ * typed in place. The call screen offers only the complete ones ([DoorbellConfig.transferTargets]).
+ */
+@Composable
+private fun TransferSettings(
+    config: DoorbellConfig,
+    onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+) {
+    Section(stringResource(R.string.section_transfer))
+    SwitchRow(
+        stringResource(R.string.transfer_enabled),
+        config.transferEnabled,
+        stringResource(R.string.transfer_enabled_help),
+    ) {
+        onChange(config.copy(transferEnabled = it), true)
+    }
+    // Off, the extensions stay stored but out of the way.
+    if (!config.transferEnabled) return
+    Help(stringResource(R.string.transfer_help))
+    val extensions = config.houseExtensions
+    fun changed(list: List<HouseExtension>, immediate: Boolean) =
+        onChange(config.copy(houseExtensions = list), immediate)
+    extensions.forEachIndexed { i, extension ->
+        ExtensionRow(
+            extension = extension,
+            isThisPhone = extension.number.isNotBlank() &&
+                extension.number.trim().equals(config.sipUser.trim(), ignoreCase = true),
+            onChange = { edited ->
+                changed(extensions.mapIndexed { j, e -> if (j == i) edited else e }, false)
+            },
+            onRemove = { changed(extensions.filterIndexed { j, _ -> j != i }, true) },
+        )
+    }
+    if (extensions.size < EXTENSIONS_MAX) {
+        OutlinedButton(
+            onClick = { changed(extensions + HouseExtension(), true) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.add_extension)) }
+    }
+}
+
+/** One house extension: its name and number, and a button to remove it. */
+@Composable
+private fun ExtensionRow(
+    extension: HouseExtension,
+    isThisPhone: Boolean,
+    onChange: (HouseExtension) -> Unit,
+    onRemove: () -> Unit,
+) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 12.dp, top = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Field(
+                    stringResource(R.string.extension_name),
+                    extension.name,
+                    supporting = "${extension.name.length}/$EXTENSION_NAME_MAX",
+                ) { onChange(extension.copy(name = it.take(EXTENSION_NAME_MAX))) }
+                val number = extension.number
+                Field(
+                    stringResource(R.string.extension_number),
+                    number,
+                    KeyboardType.Phone,
+                    error = if (number.isNotBlank() && !isExtensionNumber(number)) {
+                        stringResource(R.string.extension_number_invalid)
+                    } else {
+                        null
+                    },
+                    supporting = when {
+                        isThisPhone -> stringResource(R.string.extension_is_this_phone)
+                        !extension.isComplete -> stringResource(R.string.extension_incomplete)
+                        else -> null
+                    },
+                ) { onChange(extension.copy(number = it)) }
+            }
+            IconButton(onClick = onRemove) {
+                Icon(
+                    painterResource(R.drawable.ic_delete),
+                    contentDescription = stringResource(
+                        R.string.remove_extension,
+                        extension.name.ifBlank { extension.number },
+                    ),
+                )
+            }
+        }
     }
 }
 
