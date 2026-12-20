@@ -128,7 +128,7 @@
     <string name="door_sensor_invalid">Not an entity id. Example: binary_sensor.front_door</string>
     <string name="section_transfer">Call transfer</string>
     <string name="transfer_enabled">Transfer button in calls</string>
-    <string name="transfer_enabled_help">Pass an answered doorbell call to another phone in the house, on the same PBX.</string>
+    <string name="transfer_enabled_help">Pass an answered doorbell call to another phone in the house, on the same PBX. On Asterisk, this phone\'s endpoint needs trust_id_inbound=yes, or the other phone gets no doorbell video, photo or door code (see the README).</string>
     <string name="transfer_help">The phones a call can be passed to, with their extension on the PBX. Only these numbers are ever dialled. With none, the call screen has no Transfer button.</string>
     <string name="extension_name">Name</string>
     <string name="extension_number">Extension</string>

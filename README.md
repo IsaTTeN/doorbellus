@@ -38,6 +38,10 @@ screens, just a doorbell.
   screen. Works alongside ordinary phone calls, Bluetooth headsets and watches.
 - **"Answered on another phone"**: when someone else in the house answers, the
   call screen and its video close on the other phones.
+- **Call transfer** (off by default): pass an answered doorbell call to another
+  phone in the house. The door waits on hold while you talk to that phone, then
+  goes to it with its video and door code. Needs Asterisk to trust the
+  transferring phone's identity: see [Requirements](#requirements).
 
 **Doorbells**
 - **Several doorbells** on one SIP line, each with its own camera and door code;
@@ -92,11 +96,12 @@ screens, just a doorbell.
   registers again from a new address. If Asterisk also keeps the old address,
   `Dial(PJSIP/7001)` may ring that one, which no longer reaches the phone, and
   the doorbell call is lost (#30).
-- For call transfer, the phones that transfer may tell Asterisk the door station's
-  identity, so the phone the call goes to rings as the doorbell: its live view while
-  ringing, its photo in the history, its door code, and its video once the transfer
-  completes. Without it, that phone rings as a call from the phone transferring, with no
-  live view, photo or door code. On each phone's endpoint:
+- **For call transfer**, Asterisk must trust the identity the transferring phone sends
+  (the door station's), so the phone the call goes to rings as the doorbell: its live
+  view while ringing, its photo in the history, its door code, and its video once the
+  transfer completes. Without it, that phone rings as a call from the phone
+  transferring, with no live view, photo or door code. Only the phones that transfer
+  need it, not the ones that only receive transfers. On each such phone's endpoint:
 
   ```ini
   [7001] ; the phone's endpoint in pjsip.conf
