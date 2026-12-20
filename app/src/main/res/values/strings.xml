@@ -2,7 +2,6 @@
     <string name="app_name" translatable="false">DoorBellus</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
-    <string name="settings_autosave">Changes are saved as you make them.</string>
     <string name="section_camera">Doorbell video (RTSP)</string>
     <string name="camera_help">To see the doorbell while it rings and in Watch live. This is not your SIP extension. Create a view-only user in the doorbell\'s web page; don\'t use admin.</string>
     <string name="section_sip">SIP account</string>
@@ -250,4 +249,21 @@
         <item quantity="other">%1$d kept calls stay.</item>
     </plurals>
     <string name="recording_space_help_kept">Past it, the oldest recordings are deleted; kept calls\' recordings don\'t count. They now take %1$s, plus %2$s of kept calls.</string>
+    <!-- The index of Settings: its groups, and each page's summary. -->
+    <string name="section_calls">Calls</string>
+    <string name="section_app">App</string>
+    <string name="section_history_recording">History and recording</string>
+    <string name="section_recording">Recording</string>
+    <string name="summary_off">Off</string>
+    <string name="summary_on">On</string>
+    <string name="summary_not_set_up">Not set up</string>
+    <string name="summary_sip">%1$s on %2$s</string>
+    <string name="summary_not_recorded">calls not recorded</string>
+    <string name="summary_audio">audio recorded</string>
+    <string name="summary_video">video recorded</string>
+    <string name="summary_interface">Notification, home screen</string>
+    <string name="summary_interface_language">Notification, home screen, language</string>
+    <string name="summary_invalid">%1$s: not valid</string>
+    <string name="summary_backup">Save or restore every setting</string>
+    <string name="summary_logs_sent">On, sent to my server</string>
 </resources>

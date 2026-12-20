@@ -83,7 +83,6 @@ internal fun RecordingSettings(
     if (!config.recordsAudio) return
 
     // Where: the app (the default), Downloads, or a folder from Android's picker.
-    Text(stringResource(R.string.recording_folder))
     val place = recordingPlace(config.recordingFolder, downloadsAvailable)
     val places = if (downloadsAvailable) {
         RecordingPlace.entries
@@ -93,13 +92,28 @@ internal fun RecordingSettings(
             RecordingPlace.FOLDER,
         )
     }
-    Chips(places, place, { chosen ->
-        when (chosen) {
-            RecordingPlace.DOWNLOADS -> onChange(config.copy(recordingFolder = ""), true)
-            RecordingPlace.APP -> onChange(config.copy(recordingFolder = RECORDINGS_IN_APP), true)
-            RecordingPlace.FOLDER -> onPickFolder()
-        }
-    }) {
+    ChoiceRow(
+        stringResource(R.string.recording_folder),
+        places,
+        place,
+        onSelect = { chosen ->
+            when (chosen) {
+                RecordingPlace.DOWNLOADS -> onChange(config.copy(recordingFolder = ""), true)
+                RecordingPlace.APP ->
+                    onChange(config.copy(recordingFolder = RECORDINGS_IN_APP), true)
+                RecordingPlace.FOLDER -> onPickFolder()
+            }
+        },
+        help = when (place) {
+            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads_help)
+            RecordingPlace.APP -> stringResource(R.string.recording_folder_app)
+            RecordingPlace.FOLDER -> if (folderName == null) {
+                stringResource(R.string.recording_folder_unavailable)
+            } else {
+                stringResource(R.string.recording_place_folder_help)
+            }
+        } + " " + stringResource(R.string.recording_folder_help),
+    ) {
         when (it) {
             RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads)
             RecordingPlace.APP -> stringResource(R.string.recording_place_app)
@@ -110,44 +124,29 @@ internal fun RecordingSettings(
             }
         }
     }
-    Help(
-        when (place) {
-            RecordingPlace.DOWNLOADS -> stringResource(R.string.recording_place_downloads_help)
-            RecordingPlace.APP -> stringResource(R.string.recording_folder_app)
-            RecordingPlace.FOLDER -> if (folderName == null) {
-                stringResource(R.string.recording_folder_unavailable)
-            } else {
-                stringResource(R.string.recording_place_folder_help)
-            }
-        } + " " + stringResource(R.string.recording_folder_help),
-    )
 
-    Text(stringResource(R.string.recording_days))
-    Chips(RECORDING_DAYS_CHOICES, config.recordingDays, {
-        onChange(config.copy(recordingDays = it), true)
-    }) { days ->
+    ChoiceRow(
+        stringResource(R.string.recording_days),
+        RECORDING_DAYS_CHOICES,
+        config.recordingDays,
+        onSelect = { onChange(config.copy(recordingDays = it), true) },
+        help = stringResource(R.string.recording_days_help),
+    ) { days ->
         if (days == KEEP_FOREVER) {
             stringResource(R.string.recording_days_never)
         } else {
             pluralStringResource(R.plurals.history_n_days, days, days)
         }
     }
-    Help(stringResource(R.string.recording_days_help))
 
-    Text(stringResource(R.string.recording_space))
-    Chips(RECORDING_SPACE_CHOICES_MB, config.recordingMaxMb, {
-        onChange(config.copy(recordingMaxMb = it), true)
-    }) { mb ->
-        when {
-            mb == 0 -> stringResource(R.string.recording_space_unlimited)
-            mb >= 1000 -> "${mb / 1000} GB"
-            else -> "$mb MB"
-        }
-    }
     val context = LocalContext.current
     val (counted, kept) = recordingsBytes
-    Help(
-        if (kept > 0) {
+    ChoiceRow(
+        stringResource(R.string.recording_space),
+        RECORDING_SPACE_CHOICES_MB,
+        config.recordingMaxMb,
+        onSelect = { onChange(config.copy(recordingMaxMb = it), true) },
+        help = if (kept > 0) {
             stringResource(
                 R.string.recording_space_help_kept,
                 Formatter.formatShortFileSize(context, counted),
@@ -159,5 +158,11 @@ internal fun RecordingSettings(
                 Formatter.formatShortFileSize(context, counted),
             )
         },
-    )
+    ) { mb ->
+        when {
+            mb == 0 -> stringResource(R.string.recording_space_unlimited)
+            mb >= 1000 -> "${mb / 1000} GB"
+            else -> "$mb MB"
+        }
+    }
 }

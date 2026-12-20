@@ -1,15 +1,14 @@
 package io.github.isatten.doorbellus.ui
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -22,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.EXTENSIONS_MAX
 import io.github.isatten.doorbellus.data.EXTENSION_NAME_MAX
@@ -31,22 +29,40 @@ import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
 import io.github.isatten.doorbellus.sip.isExtensionNumber
 
+/** A page of Settings, opened from its index. The names are kept: see NavigationViewModel. */
+internal enum class SettingsPage(
+    @param:StringRes val title: Int,
+    @param:DrawableRes val icon: Int,
+) {
+    HOME_ASSISTANT(R.string.section_home_assistant, R.drawable.ic_home),
+    SIP(R.string.section_sip, R.drawable.ic_call),
+    TRANSFER(R.string.section_transfer, R.drawable.ic_phone_forwarded),
+    HISTORY(R.string.section_history_recording, R.drawable.ic_history),
+    INTERFACE(R.string.section_interface, R.drawable.ic_tune),
+    BACKUP(R.string.section_backup, R.drawable.ic_save),
+    LOGS(R.string.section_logs, R.drawable.ic_bug_report),
+    ABOUT(R.string.section_about, R.drawable.ic_info),
+}
+
 /**
- * Settings, stored as they are edited: [onChange] gets the whole config after every
- * change, with `immediate` for switches and choices and not for text (stored once typing
- * pauses, see SettingsSaver). There is no Save button: Back, or [onBack], just leaves.
+ * Settings: an index ([SettingsIndex]) or the [page] open from it. Stored as they are edited:
+ * [onChange] gets the whole config after every change, with `immediate` for switches and
+ * choices and not for text (stored once typing pauses, see SettingsSaver). There is no Save
+ * button: Back, or [onBack], just leaves the page or, from the index, Settings.
  *
  * [config] is what is being edited, held by the caller for this screen and the doorbell
  * screen alike, so neither reads back a value still waiting to be stored.
  */
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
+    page: SettingsPage?,
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
     /** What the recordings take now, those counted towards the limit and the kept calls'; the chosen folder's name (null: none, or unreadable). */
     recordingsBytes: Pair<Long, Long>,
     folderName: String?,
     onPickFolder: () -> Unit,
+    onOpenPage: (SettingsPage) -> Unit,
     onEditDoorbell: (id: String) -> Unit,
     onAddDoorbell: () -> Unit,
     /** Settings backup: a backup or restore in progress, and their buttons. */
@@ -55,41 +71,30 @@ fun SettingsScreen(
     onRestore: () -> Unit,
     onLanguage: (tag: String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ScreenHeader(stringResource(R.string.settings), onBack)
-        Help(stringResource(R.string.settings_autosave))
-        DoorbellsSettings(config.doorbells, onEditDoorbell, onAddDoorbell)
-        SipSettings(config, onChange)
-        TransferSettings(config, onChange)
-        HomeAssistantSettings(config, onChange)
-        HistorySettings(config, onChange)
-        RecordingSettings(config, recordingsBytes, folderName, onPickFolder, onChange)
-        InterfaceSettings(config, onChange)
-        LanguageChoice(onLanguage)
-        BackupSettings(backupWorking, onBackup, onRestore)
-        LogSettings(config, onChange)
-        About()
+    val indexScroll = rememberScrollState() // here, so Back from a page finds it as it was
+    if (page == null) {
+        SettingsIndex(config, indexScroll, onOpenPage, onEditDoorbell, onAddDoorbell, onBack)
+        return
     }
-}
-
-/** Doorbells: each one's camera, extension and door code on its own screen. */
-@Composable
-private fun DoorbellsSettings(
-    doorbells: List<Doorbell>,
-    onEditDoorbell: (id: String) -> Unit,
-    onAddDoorbell: () -> Unit,
-) {
-    Section(stringResource(R.string.section_doorbells))
-    doorbells.forEach { doorbell -> DoorbellRow(doorbell) { onEditDoorbell(doorbell.id) } }
-    OutlinedButton(onClick = onAddDoorbell, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.add_doorbell))
+    SettingsScaffold(stringResource(page.title), onBack) {
+        when (page) {
+            SettingsPage.HOME_ASSISTANT -> HomeAssistantSettings(config, onChange)
+            SettingsPage.SIP -> SipSettings(config, onChange)
+            SettingsPage.TRANSFER -> TransferSettings(config, onChange)
+            SettingsPage.HISTORY -> {
+                HistorySettings(config, onChange)
+                Section(stringResource(R.string.section_recording))
+                RecordingSettings(config, recordingsBytes, folderName, onPickFolder, onChange)
+            }
+            SettingsPage.INTERFACE -> {
+                InterfaceSettings(config, onChange)
+                LanguageChoice(onLanguage)
+            }
+            SettingsPage.BACKUP -> BackupSettings(backupWorking, onBackup, onRestore)
+            SettingsPage.LOGS -> LogSettings(config, onChange)
+            SettingsPage.ABOUT -> About()
+        }
     }
 }
 
@@ -98,7 +103,6 @@ private fun SipSettings(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    Section(stringResource(R.string.section_sip))
     SwitchRow(
         stringResource(R.string.sip_enabled),
         config.sipEnabled,
@@ -136,7 +140,6 @@ private fun TransferSettings(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    Section(stringResource(R.string.section_transfer))
     SwitchRow(
         stringResource(R.string.transfer_enabled),
         config.transferEnabled,
@@ -224,7 +227,6 @@ private fun HomeAssistantSettings(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    Section(stringResource(R.string.section_home_assistant))
     Help(stringResource(R.string.home_assistant_help))
     Field(
         stringResource(R.string.ha_server),
@@ -244,17 +246,20 @@ private fun HistorySettings(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    Section(stringResource(R.string.section_history))
-    Text(stringResource(R.string.history_days))
-    Chips(HISTORY_DAYS_CHOICES, config.historyDays, {
-        onChange(config.copy(historyDays = it), true)
-    }) { days ->
-        if (days == KEEP_FOREVER) {
-            stringResource(R.string.history_forever)
-        } else {
-            pluralStringResource(R.plurals.history_n_days, days, days)
-        }
-    }
+    ChoiceRow(
+        stringResource(R.string.history_days),
+        HISTORY_DAYS_CHOICES,
+        config.historyDays,
+        onSelect = { onChange(config.copy(historyDays = it), true) },
+    ) { historyDays(it) }
+}
+
+/** How long calls are kept, to show. */
+@Composable
+internal fun historyDays(days: Int): String = if (days == KEEP_FOREVER) {
+    stringResource(R.string.history_forever)
+} else {
+    pluralStringResource(R.plurals.history_n_days, days, days)
 }
 
 /** The interface's switches; the language choice follows, in [LanguageChoice]. */
@@ -263,7 +268,6 @@ private fun InterfaceSettings(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    Section(stringResource(R.string.section_interface))
     SwitchRow(
         stringResource(R.string.view_button),
         config.viewButton,
@@ -307,7 +311,6 @@ private fun LogSettings(
     config: DoorbellConfig,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    Section(stringResource(R.string.section_logs))
     SwitchRow(
         stringResource(R.string.write_logs),
         config.writeLogs,
@@ -335,33 +338,5 @@ private fun LogSettings(
                 null
             },
         ) { onChange(config.copy(logServer = it), false) }
-    }
-}
-
-/** A doorbell in the Settings list: its name and the extension it calls from. */
-@Composable
-private fun DoorbellRow(doorbell: Doorbell, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    doorbell.name.ifBlank {
-                        stringResource(R.string.default_doorbell_name)
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Help(
-                    if (doorbell.sipCaller.isBlank()) {
-                        stringResource(R.string.doorbell_caller_any)
-                    } else {
-                        stringResource(R.string.doorbell_caller_summary, doorbell.sipCaller)
-                    },
-                )
-            }
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
-        }
     }
 }

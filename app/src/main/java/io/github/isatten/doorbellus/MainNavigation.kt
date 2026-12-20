@@ -42,6 +42,7 @@ import io.github.isatten.doorbellus.ui.CallsViewModel
 import io.github.isatten.doorbellus.ui.DoorbellScreen
 import io.github.isatten.doorbellus.ui.HomeScreen
 import io.github.isatten.doorbellus.ui.LiveScreen
+import io.github.isatten.doorbellus.ui.SettingsPage
 import io.github.isatten.doorbellus.ui.SettingsScreen
 import io.github.isatten.doorbellus.ui.SettingsViewModel
 import io.github.isatten.doorbellus.ui.backupRestore
@@ -93,7 +94,6 @@ internal fun MainNavigation(
                     onPhotoChanged = nav::photoChanged,
                     onChange = nav::edit,
                     onBack = { nav.show(Screen.SETTINGS) },
-                    modifier = Modifier.padding(padding),
                 )
             } else if (screen == Screen.CALLS) {
                 CallsRoute(
@@ -107,6 +107,7 @@ internal fun MainNavigation(
                 // Also a doorbell deleted while its screen was open: back to the list.
                 SettingsRoute(
                     app = app,
+                    page = nav.settingsPage,
                     context = context,
                     config = latest,
                     onChange = nav::edit,
@@ -116,9 +117,9 @@ internal fun MainNavigation(
                         nav.edit(current.copy(recordingFolder = uri.toString()), immediate = true)
                     },
                     onRestored = nav::restored,
+                    onOpenPage = nav::openSettingsPage,
                     onEditDoorbell = nav::editDoorbell,
-                    onBack = nav::closeSettings,
-                    modifier = Modifier.padding(padding),
+                    onBack = nav::backInSettings,
                 )
             } else {
                 HomeScreen(
@@ -168,7 +169,6 @@ private fun DoorbellRoute(
     onPhotoChanged: () -> Unit,
     onChange: (DoorbellConfig, immediate: Boolean) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier,
 ) {
     BackHandler { onBack() }
     DisposableEffect(Unit) { onDispose { settingsSaver.flush() } }
@@ -208,7 +208,6 @@ private fun DoorbellRoute(
             onBack()
         },
         onBack = onBack,
-        modifier = modifier,
     )
 }
 
@@ -244,14 +243,15 @@ private fun CallsRoute(
 @Composable
 private fun SettingsRoute(
     app: DoorBellusApp,
+    page: SettingsPage?,
     context: Context,
     config: DoorbellConfig,
     onChange: (DoorbellConfig, immediate: Boolean) -> Unit,
     onRecordingFolderPicked: (Uri) -> Unit,
     onRestored: (DoorbellConfig) -> Unit,
+    onOpenPage: (SettingsPage) -> Unit,
     onEditDoorbell: (doorbellId: String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier,
 ) {
     // Whatever is still waiting is stored on leaving, however that happens.
     DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
@@ -291,11 +291,13 @@ private fun SettingsRoute(
     }
     val pickBackup = backupRestore(model)
     SettingsScreen(
+        page = page,
         config = config,
         onChange = onChange,
         recordingsBytes = recordingsBytes,
         folderName = folderName,
         onPickFolder = { pickFolder.launch(PICKER_START) },
+        onOpenPage = onOpenPage,
         onEditDoorbell = onEditDoorbell,
         onAddDoorbell = {
             val name = uniqueDoorbellName(
@@ -311,6 +313,5 @@ private fun SettingsRoute(
         onRestore = pickBackup,
         onLanguage = model::setLanguage,
         onBack = back,
-        modifier = modifier,
     )
 }

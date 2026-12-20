@@ -1,7 +1,6 @@
 package io.github.isatten.doorbellus.ui
 
 import android.os.Build
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,13 +26,17 @@ internal fun LanguageChoice(onChange: (tag: String) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     var chosen by remember { mutableStateOf(chosenLanguage(context)) }
-    Text(stringResource(R.string.language))
-    Chips(LANGUAGES.map { it.first }, chosen, { tag ->
-        chosen = tag
-        onChange(tag)
-    }) { tag ->
+    ChoiceRow(
+        stringResource(R.string.language),
+        LANGUAGES.map { it.first },
+        chosen,
+        onSelect = { tag ->
+            chosen = tag
+            onChange(tag)
+        },
+        help = stringResource(R.string.language_help),
+    ) { tag ->
         LANGUAGES.first { it.first == tag }.second
             ?: stringResource(R.string.language_system)
     }
-    Help(stringResource(R.string.language_help))
 }

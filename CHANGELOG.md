@@ -20,6 +20,11 @@ pull requests or issues on GitHub.
   reach the transferring phone). The transferring phone sends it no video of
   its own.
 
+### Changed
+- Settings opens on a short list, as Android's own: the doorbells, and a page for each
+  subject with what it is set to. The title and Back stay at the top, a tap anywhere on
+  a switch's row turns it, and choices open in a dialog.
+
 ### Fixed
 - Turning the phone while a settings backup was being made or restored closed its
   dialog and stopped it; it now goes on, with the password typed so far [#135].

@@ -16,14 +16,13 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.BACKUP_PASSWORD_MIN
 
 /*
- * Settings backup: a section in Settings, and the password dialogs to make a backup and
+ * Settings backup: a page in Settings, and the password dialogs to make a backup and
  * to restore one. The work itself is SettingsViewModel's; choosing the file, BackupRestore.kt's.
  */
 
-/** The Backup section: what it does, and its two buttons; disabled while one is [working]. */
+/** The Backup page: what it does, and its two buttons; disabled while one is [working]. */
 @Composable
 internal fun BackupSettings(working: Boolean, onBackup: () -> Unit, onRestore: () -> Unit) {
-    Section(stringResource(R.string.section_backup))
     Help(stringResource(R.string.backup_help))
     OutlinedButton(onClick = onBackup, enabled = !working, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.backup_make))
