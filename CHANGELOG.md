@@ -20,6 +20,13 @@ pull requests or issues on GitHub.
   reach the transferring phone). The transferring phone sends it no video of
   its own.
 
+### Fixed
+- Turning the phone while a settings backup was being made or restored closed its
+  dialog and stopped it; it now goes on, with the password typed so far [#135].
+- Typing fast in a password field could lose letters.
+- Android no longer keeps what is typed in the password fields with the saved state
+  of the screen.
+
 ## [1.0.1] - 2026-12-13
 
 The first version on Google Play.

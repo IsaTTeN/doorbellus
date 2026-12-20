@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -78,10 +78,12 @@ internal fun Field(
     error: String? = null,
     /** Shown under the field when there is no [error], e.g. a character count. */
     supporting: String? = null,
+    /** In a [password] field, the characters that can be typed. */
+    accepts: (Char) -> Boolean = { true },
     onChange: (String) -> Unit,
 ) {
     if (password) {
-        SecretField(label, value, keyboard, onChange)
+        SecretField(label, value, keyboard, accepts, onChange)
         return
     }
     OutlinedTextField(
@@ -100,27 +102,45 @@ internal fun Field(
  * Password-style field with an eye button. Starts hidden every time Settings opens;
  * the eye only changes what is drawn, the keyboard stays in password mode so it
  * learns nothing. Uses the state-based secure field, synced both ways with [value]
- * so the caller can still filter what is typed (DTMF code) and reload settings.
+ * so the caller can still reload settings.
  */
 @Composable
 private fun SecretField(
     label: String,
     value: String,
     keyboard: KeyboardType,
+    accepts: (Char) -> Boolean,
     onChange: (String) -> Unit,
 ) {
     var revealed by remember { mutableStateOf(false) }
-    val state = rememberTextFieldState(value)
+    // Not rememberTextFieldState: Android would keep the password with the screen's state.
+    val state = remember { TextFieldState(value) }
+    // What was typed and has not come back as [value] yet: with fast typing it comes back
+    // late, and putting it in the field then would undo the letters typed since.
+    val typed = remember { mutableListOf<String>() }
     val latestOnChange by rememberUpdatedState(onChange)
     LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect { latestOnChange(it) }
+        snapshotFlow { state.text.toString() }.collect {
+            typed += it
+            latestOnChange(it)
+        }
     }
     LaunchedEffect(value) {
-        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+        val echo = typed.indexOf(value)
+        if (echo >= 0) {
+            repeat(echo + 1) { typed.removeAt(0) }
+        } else {
+            typed.clear()
+            if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+        }
     }
     OutlinedSecureTextField(
         state = state,
         label = { Text(label) },
+        inputTransformation = {
+            val accepted = asCharSequence().filter(accepts)
+            if (accepted.length != length) replace(0, length, accepted)
+        },
         textObfuscationMode = if (revealed) {
             TextObfuscationMode.Visible
         } else {

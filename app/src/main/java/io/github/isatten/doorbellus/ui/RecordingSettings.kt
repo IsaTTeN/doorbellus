@@ -7,7 +7,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -34,13 +34,11 @@ internal fun RecordingSettings(
     onPickFolder: () -> Unit,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    var confirm by remember { mutableStateOf<DoorbellConfig?>(null) }
-    fun turnOn(next: DoorbellConfig) = if (config.recordsAudio) {
-        onChange(next, true)
-    } else {
-        confirm =
-            next
-    }
+    // What is asked to be recorded, waiting for the user's yes: true, the video too.
+    var confirm by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    fun record(video: Boolean) =
+        onChange(config.copy(recordCalls = true, recordVideo = video), true)
+    fun turnOn(video: Boolean) = if (config.recordsAudio) record(video) else confirm = video
 
     // The video records the voices too: the voices' switch then shows on, and greyed.
     SwitchRow(
@@ -50,9 +48,7 @@ internal fun RecordingSettings(
         enabled = !config.recordVideo,
     ) {
         if (it) {
-            turnOn(
-                config.copy(recordCalls = true),
-            )
+            turnOn(video = false)
         } else {
             onChange(config.copy(recordCalls = false), true)
         }
@@ -63,12 +59,12 @@ internal fun RecordingSettings(
         stringResource(R.string.record_video_help),
     ) {
         if (it) {
-            turnOn(config.copy(recordVideo = true, recordCalls = true))
+            turnOn(video = true)
         } else {
             onChange(config.copy(recordVideo = false), true)
         }
     }
-    confirm?.let { next ->
+    confirm?.let { video ->
         AlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text(stringResource(R.string.record_calls)) },
@@ -76,7 +72,7 @@ internal fun RecordingSettings(
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    onChange(next, true)
+                    record(video)
                 }) { Text(stringResource(R.string.record_calls_turn_on)) }
             },
             dismissButton = {

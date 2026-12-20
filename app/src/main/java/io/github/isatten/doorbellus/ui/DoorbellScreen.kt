@@ -17,7 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,7 +53,7 @@ fun DoorbellScreen(
     val d = doorbell
     fun type(new: Doorbell) = onChange(config.withDoorbell(new), false)
     fun pick(new: Doorbell) = onChange(config.withDoorbell(new), true)
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -163,15 +163,13 @@ fun DoorbellScreen(
         }
 
         Section(stringResource(R.string.section_door))
-        Field(stringResource(R.string.dtmf_code), d.dtmfCode, KeyboardType.Phone, password = true) {
-            type(
-                d.copy(
-                    dtmfCode = it.filter { ch ->
-                        ch.isDigit() || ch == '*' || ch == '#' || ch == ','
-                    },
-                ),
-            )
-        }
+        Field(
+            stringResource(R.string.dtmf_code),
+            d.dtmfCode,
+            KeyboardType.Phone,
+            password = true,
+            accepts = { it.isDigit() || it in "*#," },
+        ) { type(d.copy(dtmfCode = it)) }
         Field(
             stringResource(R.string.door_sensor),
             d.doorSensor,

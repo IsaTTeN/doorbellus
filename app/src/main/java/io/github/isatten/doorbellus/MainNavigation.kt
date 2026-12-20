@@ -29,22 +29,22 @@ import io.github.isatten.doorbellus.data.homePhotoFile
 import io.github.isatten.doorbellus.data.newDoorbellId
 import io.github.isatten.doorbellus.data.saveHomePhoto
 import io.github.isatten.doorbellus.data.uniqueDoorbellName
+import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.history.CallHistory
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.FOLDER_ACCESS
 import io.github.isatten.doorbellus.history.PICKER_START
 import io.github.isatten.doorbellus.history.folderName
-import io.github.isatten.doorbellus.history.isDocument
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
-import io.github.isatten.doorbellus.ui.BackupRestoreDialogs
 import io.github.isatten.doorbellus.ui.CallsScreen
 import io.github.isatten.doorbellus.ui.CallsViewModel
 import io.github.isatten.doorbellus.ui.DoorbellScreen
 import io.github.isatten.doorbellus.ui.HomeScreen
 import io.github.isatten.doorbellus.ui.LiveScreen
 import io.github.isatten.doorbellus.ui.SettingsScreen
-import io.github.isatten.doorbellus.ui.rememberBackupRestore
+import io.github.isatten.doorbellus.ui.SettingsViewModel
+import io.github.isatten.doorbellus.ui.backupRestore
 import io.github.isatten.doorbellus.ui.rememberDoorState
 import io.github.isatten.doorbellus.ui.toast
 import kotlinx.coroutines.launch
@@ -238,7 +238,8 @@ private fun CallsRoute(
 
 /**
  * The settings, with the recordings' folder and the backup. [onRecordingFolderPicked] gets the
- * folder the user chose, once the app may keep using it.
+ * folder the user chose, once the app may keep using it. [onRestored] must outlive the
+ * activity, as the ViewModel that keeps it does.
  */
 @Composable
 private fun SettingsRoute(
@@ -252,7 +253,6 @@ private fun SettingsRoute(
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
-    BackHandler { onBack() }
     // Whatever is still waiting is stored on leaving, however that happens.
     DisposableEffect(Unit) { onDispose { app.settingsSaver.flush() } }
     // The recordings' folder: Android's picker, and access kept across restarts.
@@ -268,30 +268,32 @@ private fun SettingsRoute(
             context.toast(R.string.folder_not_usable)
         }
     }
-    val records by app.history.records.collectAsStateWithLifecycle()
+    val model = viewModel {
+        SettingsViewModel(
+            app,
+            app.settings,
+            app.settingsSaver,
+            app.history,
+            // In the app's language, which the application's own context may not have.
+            toast = { withAppLanguage(app).toast(it) },
+            onRestored = onRestored,
+        )
+    }
+    val back = {
+        model.stopReading()
+        onBack()
+    }
+    BackHandler { back() }
+    val recordingsBytes by model.recordingsBytes.collectAsStateWithLifecycle()
     val folder = config.recordingFolder
     val folderName = remember(folder) {
         folder.takeIf { it.isNotBlank() }?.let { folderName(context.contentResolver, it) }
     }
-    val backup = rememberBackupRestore(context, app.settings, app.settingsSaver, onRestored)
-    BackupRestoreDialogs(backup)
+    val pickBackup = backupRestore(model)
     SettingsScreen(
         config = config,
         onChange = onChange,
-        // Recordings from before their size was kept: their file's, if in the app.
-        // Kept calls' apart: they don't count towards the limit.
-        recordingsBytes = remember(records) {
-            records.partition { !it.pinned }.let { (counted, kept) ->
-                fun List<CallRecord>.bytes() = sumOf { r ->
-                    r.recordingBytes
-                        ?: r.recording?.takeUnless(::isDocument)?.let {
-                            app.history.recordingFile(it).length()
-                        }
-                        ?: 0L
-                }
-                counted.bytes() to kept.bytes()
-            }
-        },
+        recordingsBytes = recordingsBytes,
         folderName = folderName,
         onPickFolder = { pickFolder.launch(PICKER_START) },
         onEditDoorbell = onEditDoorbell,
@@ -304,10 +306,11 @@ private fun SettingsRoute(
             onChange(config.withDoorbell(added), true)
             onEditDoorbell(added.id)
         },
-        backupWorking = backup.working,
-        onBackup = backup::requestBackup,
-        onRestore = backup::pickRestoreFile,
-        onBack = onBack,
+        backupWorking = model.working,
+        onBackup = model::requestBackup,
+        onRestore = pickBackup,
+        onLanguage = model::setLanguage,
+        onBack = back,
         modifier = modifier,
     )
 }
