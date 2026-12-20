@@ -131,6 +131,7 @@ screens, just a doorbell.
 |---|---|---|
 | Google Pixel 9 Pro XL | 17 | working |
 | OPPO CPH2791 (MediaTek) | 17 | working |
+| Samsung Galaxy S21 5G (SM-G991B, Exynos) | 15 | working |
 
 Measured behaviour of this doorbell (SIP, RTSP, snapshots, timings) is in
 [docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md).
