@@ -86,6 +86,11 @@ class HistoryStorageTest {
         assertEquals(listOf(r), decodeRecords(encodeRecords(listOf(r))))
     }
 
+    @Test fun `the extension a call was transferred to is stored`() {
+        val r = answered.copy(transferredTo = "Mom")
+        assertEquals(listOf(r), decodeRecords(encodeRecords(listOf(r))))
+    }
+
     @Test fun `an mp4 recorded before its kind was stored has the video`() {
         val text = """[{"id":7,"started":1,"recording":"7.mp4"},""" +
             """{"id":8,"started":2,"recording":"8.m4a"}]"""

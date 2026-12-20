@@ -1,5 +1,7 @@
 package io.github.isatten.doorbellus.data
 
+import io.github.isatten.doorbellus.sip.isExtensionNumber
+
 /*
  * The house extensions a doorbell call can be transferred to (#119). Only these are ever
  * dialled: on a PBX, a number that is not an extension may go out to the phone line.
@@ -16,14 +18,6 @@ data class HouseExtension(val name: String = "", val number: String = "") {
     /** Can be dialled: a name to show, and a number made only of a SIP user's characters. */
     val isComplete: Boolean get() = name.isNotBlank() && isExtensionNumber(number)
 }
-
-/**
- * Whether [number] can be an extension's SIP user: letters, digits, `.`, `_` and `-`, at
- * most 32. No `+`, spaces or `@`: never an international number, nor an address elsewhere.
- */
-fun isExtensionNumber(number: String): Boolean = EXTENSION_NUMBER.matches(number.trim())
-
-private val EXTENSION_NUMBER = Regex("[0-9A-Za-z._-]{1,32}")
 
 /**
  * The extensions as one stored text: a line each, `number<TAB>name`. Tabs and line breaks

@@ -64,6 +64,17 @@
     <string name="mute_microphone">Mute microphone</string>
     <string name="answered_elsewhere">Answered on another phone</string>
     <string name="missed">Missed call</string>
+    <string name="transfer">Transfer</string>
+    <string name="transfer_to">Pass the door to</string>
+    <string name="extension_label">%1$s (%2$s)</string>
+    <string name="transfer_calling">Calling %1$s (%2$s)…</string>
+    <string name="transfer_talking">Talking to %1$s · the door is on hold</string>
+    <string name="transfer_completing">Passing the door to %1$s…</string>
+    <string name="transfer_complete">Complete</string>
+    <string name="transfer_no_answer">%1$s didn\'t answer: back with the door</string>
+    <string name="transfer_hung_up">%1$s hung up: back with the door</string>
+    <string name="transfer_refused">Couldn\'t transfer: back with the door</string>
+    <string name="transferred_to">Transferred to %1$s</string>
     <string name="call_ended">Call ended</string>
     <string name="show_hidden">Show password</string>
     <string name="hide_hidden">Hide password</string>
@@ -145,6 +156,7 @@
     <string name="result_answered_elsewhere">Answered on another phone</string>
     <string name="result_missed">Missed</string>
     <string name="result_declined">Declined</string>
+    <string name="result_transferred">Transferred to %1$s</string>
     <string name="result_ongoing">In progress</string>
     <string name="section_history">Call history</string>
     <string name="history_days">Keep calls for</string>

@@ -35,6 +35,32 @@ class CallRecordTest {
         ),
     )
 
+    @Test fun `a transferred call is answered, with the extension's name`() = assertEquals(
+        CallRecord(
+            7,
+            startedAt = 100,
+            doorbellId = "f",
+            doorbellName = "Front door",
+            result = CallResult.ANSWERED,
+            answeredAt = 900,
+            endedAt = 5_000,
+            transferredTo = "Mom",
+        ),
+        run(
+            CallState.Incoming("Door", 7, "9010") to 100,
+            CallState.Active("Door", 7, "9010") to 900,
+            CallState.Ended(EndReason.TRANSFERRED, 7, "Mom") to 5_000,
+        ),
+    )
+
+    @Test fun `a call that just ended was not transferred`() = assertNull(
+        run(
+            CallState.Incoming("Door", 7, "9010") to 100,
+            CallState.Active("Door", 7, "9010") to 900,
+            CallState.Ended(EndReason.HUNG_UP, 7, "Mom") to 5_000,
+        )?.transferredTo,
+    )
+
     @Test fun `a call nobody answered is missed`() = assertEquals(
         CallResult.MISSED,
         run(

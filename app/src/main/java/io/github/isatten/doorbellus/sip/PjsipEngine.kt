@@ -15,6 +15,7 @@ import org.pjsip.pjsua2.AudioMedia
 import org.pjsip.pjsua2.AudioMediaRecorder
 import org.pjsip.pjsua2.Call
 import org.pjsip.pjsua2.CallOpParam
+import org.pjsip.pjsua2.CallVidSetStreamParam
 import org.pjsip.pjsua2.Endpoint
 import org.pjsip.pjsua2.IpChangeParam
 import org.pjsip.pjsua2.LogWriter
@@ -22,15 +23,22 @@ import org.pjsip.pjsua2.OnCallMediaEventParam
 import org.pjsip.pjsua2.OnCallMediaStateParam
 import org.pjsip.pjsua2.OnCallSdpCreatedParam
 import org.pjsip.pjsua2.OnCallStateParam
+import org.pjsip.pjsua2.OnCallTransferStatusParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
+import org.pjsip.pjsua2.SipHeader
+import org.pjsip.pjsua2.SipHeaderVector
+import org.pjsip.pjsua2.SipTxOption
+import org.pjsip.pjsua2.ToneGenerator
 import org.pjsip.pjsua2.VideoWindow
 import org.pjsip.pjsua2.VideoWindowHandle
 import org.pjsip.pjsua2.pjmedia_event_type
 import org.pjsip.pjsua2.pjmedia_type
 import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
+import org.pjsip.pjsua2.pjsua_call_flag
 import org.pjsip.pjsua2.pjsua_call_media_status
+import org.pjsip.pjsua2.pjsua_call_vid_strm_op
 import java.io.File
 import java.lang.ref.Reference
 
@@ -57,6 +65,8 @@ class PjsipEngine(context: Context) : SipEngine {
     override val recordings: Flow<CallRecording> = _recordings.asSharedFlow()
     private val _recording = MutableStateFlow<ActiveRecording?>(null)
     override val recording: StateFlow<ActiveRecording?> = _recording.asStateFlow()
+    private val _transfer = MutableStateFlow<Transfer?>(null)
+    override val transfer: StateFlow<Transfer?> = _transfer.asStateFlow()
 
     private val pjsip = PjsipThread { endpoint }
 
@@ -82,6 +92,10 @@ class PjsipEngine(context: Context) : SipEngine {
     private var logWriter: LogWriter? = null // keep a reference: PJSIP calls into it
     private var account: DoorAccount? = null
     private var current: DoorCall? = null
+    private var sipAccount: SipAccount? = null // the registered line, for the extensions' address
+
+    /** The call to an extension while the door call waits on hold for a transfer. */
+    private var consult: ConsultCall? = null
 
     // Starts from the clock so ids never repeat across process restarts either: a call
     // notification left over from a killed process must not match a new call.
@@ -164,7 +178,12 @@ class PjsipEngine(context: Context) : SipEngine {
         dtmfGroups(digits).forEachIndexed { i, group ->
             val send = {
                 val call = current?.takeIf { it.id == callId }
-                if (call != null && _call.value is CallState.Active) call.dialDtmf(group)
+                // Never to a door on hold for a transfer: the extension might get it.
+                if (call != null && _call.value is CallState.Active &&
+                    _transfer.value?.inProgress != true
+                ) {
+                    call.dialDtmf(group)
+                }
             }
             if (i == 0) {
                 post(send)
@@ -232,6 +251,7 @@ class PjsipEngine(context: Context) : SipEngine {
      * that call lasts.
      */
     private fun microphoneChanged() {
+        consult?.wireMicrophone()
         val call = current ?: return
         call.wireMicrophone()
         val state = audioControl.state.value
@@ -286,6 +306,159 @@ class PjsipEngine(context: Context) : SipEngine {
         _videoSize.value = firstVideoSize(w, h)
     }
 
+    override fun startTransfer(callId: Long, name: String, number: String) = post {
+        val door = current?.takeIf { it.id == callId } ?: return@post
+        if (_call.value !is CallState.Active || !isAnswered(callId)) return@post
+        if (consult != null || _transfer.value?.inProgress == true) return@post
+        val acc = account ?: return@post
+        val uri = transferUri(number, sipAccount) ?: return@post
+        // Neither the extension nor its name go to the log: they are the user's.
+        Log.i(TAG, "Transfer: door on hold, calling the extension")
+        _transfer.value = Transfer(callId, name, number.trim(), TransferStep.CALLING)
+        door.held = true
+        door.wireMicrophone() // our voice no longer reaches the door, nor its recording
+        try {
+            door.setHold(CallOpParam(true))
+        } catch (e: Exception) {
+            Log.e(TAG, "Transfer: could not put the door on hold", e)
+            backToDoor(door, TransferFailure.REFUSED)
+            return@post
+        }
+        // As the door station, so the extension's phone shows that doorbell (see doorIdentity).
+        val doorUri = door.info.remoteUri
+        val identity = doorIdentity(sipUser(doorUri), displayName(doorUri), sipAccount)
+        if (identity ==
+            null
+        ) {
+            Log.w(TAG, "Transfer: the door's caller is no extension, calling as us")
+        }
+        val call = ConsultCall(acc, door)
+        try {
+            call.makeCall(
+                uri,
+                CallOpParam(true).apply {
+                    opt.audioCount = 1
+                    // Video, so the door's picture has a way to the extension once the PBX
+                    // joins them. We never send any: see ConsultCall.stopSendingVideo.
+                    opt.videoCount = 1
+                    if (identity != null) {
+                        txOption = SipTxOption().apply {
+                            headers = SipHeaderVector().apply {
+                                add(
+                                    SipHeader().apply {
+                                        hName = DOOR_IDENTITY_HEADER
+                                        hValue = identity
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Transfer: could not call the extension", e)
+            call.delete() // never placed: no callback will come for it
+            backToDoor(door, TransferFailure.REFUSED)
+            return@post
+        }
+        consult = call
+    }
+
+    override fun completeTransfer(callId: Long) = post {
+        val door = current?.takeIf { it.id == callId } ?: return@post
+        val call = consult ?: return@post
+        val talking = _transfer.value
+            ?.takeIf { it.callId == callId && it.step == TransferStep.TALKING } ?: return@post
+        val completing = talking.copy(step = TransferStep.COMPLETING)
+        _transfer.value = completing
+        Log.i(TAG, "Transfer: passing the door to the extension (REFER with Replaces)")
+        try {
+            door.xferReplaces(call, CallOpParam(true))
+        } catch (e: Exception) {
+            Log.e(TAG, "Transfer: REFER failed", e)
+            failTransfer(door)
+            return@post
+        }
+        pjsip.postDelayed(TRANSFER_COMPLETE_TIMEOUT_MS) {
+            if (current === door && _transfer.value === completing) {
+                Log.w(TAG, "Transfer: no answer from the PBX, taking the door back")
+                failTransfer(door)
+            }
+        }
+    }
+
+    override fun cancelTransfer(callId: Long) = post {
+        val transfer = _transfer.value?.takeIf { it.callId == callId } ?: return@post
+        val call = consult
+        if (call == null || transfer.step == TransferStep.COMPLETING) {
+            if (!transfer.inProgress) _transfer.value = null // the failure shown: dismissed
+            return@post
+        }
+        Log.i(TAG, "Transfer cancelled: hanging up on the extension")
+        call.cancelled = true
+        call.hangup(CallOpParam(true)) // its end takes the door off hold
+    }
+
+    /**
+     * The transfer did not go through: hang up on the extension, whose end takes the door
+     * back, or take the door back now if that call is gone already.
+     */
+    private fun failTransfer(door: DoorCall) {
+        val call = consult
+        if (call == null) {
+            backToDoor(door, TransferFailure.REFUSED)
+            return
+        }
+        call.failure = TransferFailure.REFUSED
+        runCatching { call.hangup(CallOpParam(true)) }
+            .onFailure {
+                Log.e(TAG, "Transfer: could not hang up on the extension", it)
+                consult = null
+                backToDoor(door, TransferFailure.REFUSED)
+            }
+    }
+
+    /**
+     * Takes [door] off hold and gives it our voice again. With a [failure], the screen says
+     * why for [TRANSFER_FAILED_SHOWN_MS]; without one (cancelled) the transfer just ends.
+     */
+    private fun backToDoor(door: DoorCall, failure: TransferFailure?) {
+        door.held = false
+        try {
+            door.reinvite(
+                CallOpParam(true).apply { opt.flag = pjsua_call_flag.PJSUA_CALL_UNHOLD.toLong() },
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Transfer: could not take the door off hold", e)
+        }
+        microphoneChanged()
+        val transfer = _transfer.value?.takeIf { it.callId == door.id } ?: return
+        if (failure == null) {
+            Log.i(TAG, "Transfer: back with the door")
+            _transfer.value = null
+            return
+        }
+        Log.i(TAG, "Transfer failed ($failure): back with the door")
+        val failed = transfer.copy(step = TransferStep.FAILED, failure = failure)
+        _transfer.value = failed
+        pjsip.postDelayed(TRANSFER_FAILED_SHOWN_MS) {
+            if (_transfer.value === failed) _transfer.value = null
+        }
+    }
+
+    /** The call to the extension ended: unless the PBX is joining it with the door, the door comes back. */
+    private fun consultEnded(call: ConsultCall) {
+        val door = call.door
+        val transfer = _transfer.value?.takeIf { it.callId == door.id }
+        if (current !== door || transfer == null) return // the door call is over already
+        when {
+            // The PBX ends our leg as it joins the calls: the door's NOTIFY or end tells.
+            transfer.step == TransferStep.COMPLETING && call.failure == null -> Unit
+            call.cancelled -> backToDoor(door, null)
+            else -> backToDoor(door, call.failure ?: consultationFailure(call.answered))
+        }
+    }
+
     override fun acknowledgeEnded(callId: Long) = _call.acknowledgeEnded(callId)
 
     private fun post(job: () -> Unit) = pjsip.post(job)
@@ -300,13 +473,16 @@ class PjsipEngine(context: Context) : SipEngine {
 
     private fun register(ep: Endpoint, sip: SipAccount) {
         unregister()
+        sipAccount = sip
         val accountConfig = accountConfig(sip, fillerDevice)
         _registration.value = RegistrationState.Registering
         account = DoorAccount(ep).apply { create(accountConfig) }
     }
 
     private fun unregister() {
+        consult?.let { call -> runCatching { call.hangup(CallOpParam(true)) } }
         current?.let { it.hangup(CallOpParam(true)) }
+        sipAccount = null
         account?.let {
             it.shutdown()
             it.delete()
@@ -400,9 +576,18 @@ class PjsipEngine(context: Context) : SipEngine {
         /** The user declined it while it rang. */
         var declined = false
 
+        /** On hold for a transfer: our voice goes to the extension instead. */
+        var held = false
+
+        /** The extension's name once the PBX confirmed the transfer. */
+        private var transferredTo: String? = null
+
         /** This call's recorder and its WAV, while it records. */
         private var recorder: AudioMediaRecorder? = null
         private var recording: File? = null
+
+        /** Silence into the recorder, so the WAV keeps time while no voice reaches it. */
+        private var silence: ToneGenerator? = null
 
         /** The call's audio port our microphone goes to, and whether it is connected. */
         var micPort: AudioMedia? = null
@@ -424,6 +609,15 @@ class PjsipEngine(context: Context) : SipEngine {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
                     current = null
                     post { delete() } // never delete inside its own callback
+                    // Ended by the PBX while joining us with the extension: transferred,
+                    // also if its final NOTIFY never came.
+                    val transfer = _transfer.value?.takeIf { it.callId == id }
+                    val transferred = transferredTo
+                        ?: transfer?.takeIf { it.step == TransferStep.COMPLETING }?.name
+                    if (transfer != null) _transfer.value = null
+                    consult?.takeIf { it.door === this }?.let { call ->
+                        runCatching { call.hangup(CallOpParam(true)) }
+                    }
                     val wasRinging = _call.value is CallState.Incoming
                     // Each step on its own: a failing one must not skip the rest.
                     runCatching { stopRecording() }
@@ -433,8 +627,12 @@ class PjsipEngine(context: Context) : SipEngine {
                     setMicrophoneLevel(muted = false) // never leave the next call muted
                     runCatching { endVideo() }.onFailure { Log.e(TAG, "Video teardown failed", it) }
                     awake.release()
-                    _call.value =
+                    _call.value = if (transferred != null) {
+                        Log.i(TAG, "Call transferred")
+                        CallState.Ended(EndReason.TRANSFERRED, id, transferred)
+                    } else {
                         CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
+                    }
                 }
             }
         }
@@ -459,6 +657,14 @@ class PjsipEngine(context: Context) : SipEngine {
                 val devices = ep.audDevManager()
                 for (i in 0 until media.size) {
                     val m = media[i]
+                    if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
+                        m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_LOCAL_HOLD
+                    ) {
+                        // On hold the call's audio port goes: forget it, so taking the door
+                        // back wires the microphone to the renewed port, not the gone one.
+                        micPort = null
+                        micConnected = false
+                    }
                     if (m.type == pjmedia_type.PJMEDIA_TYPE_AUDIO &&
                         m.status == pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE
                     ) {
@@ -508,11 +714,31 @@ class PjsipEngine(context: Context) : SipEngine {
                 recording = file
                 _recording.value = ActiveRecording(id, System.nanoTime())
                 Log.i(TAG, "Recording the call")
+                keepTime(rec)
             } catch (e: Exception) {
                 Log.e(TAG, "Could not start recording", e)
                 // Free it here, on the pjsip thread: left to the GC, its finalizer would
                 // delete it from a thread PJSIP does not know.
                 if (recorder == null) runCatching { rec?.delete() }
+            }
+        }
+
+        /**
+         * Keeps [rec] writing while no voice reaches it: PJSIP's bridge writes nothing to a
+         * port no one transmits to, so with the door on hold and our microphone out the WAV
+         * would stop growing while the video goes on, and all after it would play too early.
+         * A tone generator playing nothing is a source that is always there: the bridge then
+         * writes silence. A failure only logs, the call and its recording go on.
+         */
+        private fun keepTime(rec: AudioMediaRecorder) {
+            var tone: ToneGenerator? = null
+            try {
+                tone = ToneGenerator().apply { createToneGenerator() }
+                tone.startTransmit(rec)
+                silence = tone
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not keep the recording in time", e)
+                runCatching { tone?.delete() } // here, on the pjsip thread, not by the GC
             }
         }
 
@@ -523,7 +749,8 @@ class PjsipEngine(context: Context) : SipEngine {
          */
         fun wireMicrophone() {
             val port = micPort ?: return
-            val want = audioControl.state.value.let { it.callId == id && it.microphoneConnected }
+            val want = !held &&
+                audioControl.state.value.let { it.callId == id && it.microphoneConnected }
             if (want == micConnected) return
             try {
                 val mic = ep.audDevManager().captureDevMedia
@@ -533,7 +760,11 @@ class PjsipEngine(context: Context) : SipEngine {
                 } else {
                     mic.stopTransmit(port)
                     recorder?.let { mic.stopTransmit(it) }
-                    Log.w(TAG, "Microphone kept out of the call until its mute is applied")
+                    if (held) {
+                        Log.i(TAG, "Microphone out of the door call while it is on hold")
+                    } else {
+                        Log.w(TAG, "Microphone kept out of the call until its mute is applied")
+                    }
                 }
                 micConnected = want
             } catch (e: Exception) {
@@ -546,6 +777,8 @@ class PjsipEngine(context: Context) : SipEngine {
             val rec = recorder ?: return
             recorder = null
             _recording.value = null // the video recording stops now too
+            silence?.let { tone -> runCatching { tone.delete() } }
+            silence = null
             try {
                 rec.delete()
                 recording?.let { _recordings.tryEmit(CallRecording(id, it)) }
@@ -634,6 +867,27 @@ class PjsipEngine(context: Context) : SipEngine {
             }
         }
 
+        /**
+         * The PBX tells how our REFER goes. Once it joined the door with the extension we
+         * leave both calls; if it refused, the door comes back.
+         */
+        override fun onCallTransferStatus(prm: OnCallTransferStatusParam) {
+            if (current !== this) return
+            val code = prm.statusCode
+            val result = transferResult(code, prm.finalNotify) ?: return
+            prm.cont = false // nothing more to hear about it
+            val transfer = _transfer.value
+                ?.takeIf { it.callId == id && it.step == TransferStep.COMPLETING } ?: return
+            if (result) {
+                Log.i(TAG, "Transfer done ($code): leaving the call")
+                transferredTo = transfer.name
+                post { if (current === this) hangup(CallOpParam(true)) }
+            } else {
+                Log.w(TAG, "Transfer refused by the PBX ($code ${prm.reason})")
+                failTransfer(this)
+            }
+        }
+
         /** SIP INFO picture_fast_update: the door station sends a key frame at once. */
         fun requestKeyFrame() {
             try {
@@ -680,6 +934,115 @@ class PjsipEngine(context: Context) : SipEngine {
                     pjmedia_event_type.PJMEDIA_EVENT_KEYFRAME_MISSING ->
                         Log.i(TAG, "SIP video: waiting for a key frame")
                 }
+            }
+        }
+    }
+
+    /**
+     * The call to an extension for a transfer, while [door] waits on hold. Our microphone and
+     * loudspeaker go to it; the door's recording does not get it. It has video, which we
+     * never send ([stopSendingVideo]) and never show.
+     */
+    private inner class ConsultCall(acc: Account, val door: DoorCall) : Call(acc) {
+        /** The extension answered. */
+        var answered = false
+
+        /** The user tapped Cancel: back to the door, nothing to tell. */
+        var cancelled = false
+
+        /** Why it was hung up by us, if the transfer failed. */
+        var failure: TransferFailure? = null
+
+        private var port: AudioMedia? = null
+        private var micConnected = false
+
+        override fun onCallState(prm: OnCallStateParam) {
+            val info = info
+            if (consult !== this) {
+                if (info.state == pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED) post { delete() }
+                return
+            }
+            when (info.state) {
+                pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED -> {
+                    answered = true
+                    Log.i(TAG, "Transfer: the extension answered")
+                    val calling = _transfer.value
+                    if (calling?.callId == door.id && calling.step == TransferStep.CALLING) {
+                        _transfer.value = calling.copy(step = TransferStep.TALKING)
+                    }
+                }
+
+                pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
+                    Log.i(TAG, "Transfer: call to the extension ended: ${info.lastStatusCode}")
+                    consult = null
+                    port = null
+                    post { delete() } // never delete inside its own callback
+                    consultEnded(this)
+                }
+            }
+        }
+
+        override fun onCallMediaState(prm: OnCallMediaStateParam) {
+            if (consult !== this) return
+            try {
+                val ci = info // keep alive while its media vector is read (see DoorCall)
+                val media = ci.media
+                for (i in 0 until media.size) {
+                    val m = media[i]
+                    if (m.status != pjsua_call_media_status.PJSUA_CALL_MEDIA_ACTIVE) continue
+                    when (m.type) {
+                        pjmedia_type.PJMEDIA_TYPE_VIDEO -> stopSendingVideo(i)
+                        pjmedia_type.PJMEDIA_TYPE_AUDIO -> {
+                            val callAudio = getAudioMedia(i)
+                            endpoint?.audDevManager()?.playbackDevMedia
+                                ?.let(callAudio::startTransmit)
+                            port = callAudio
+                            micConnected = false
+                            wireMicrophone()
+                        }
+                    }
+                }
+                Reference.reachabilityFence(ci)
+            } catch (e: Exception) {
+                Log.e(TAG, "Transfer: starting the extension's audio failed", e)
+            }
+        }
+
+        /**
+         * Keeps our colour bars from the extension, each time the media starts (a re-INVITE may
+         * renew it). Its phone shows the door's live view until the first SIP picture arrives:
+         * that must be the door's, once the PBX joins them, not our bars.
+         *
+         * In time: PJSIP starts a new stream with its sending paused and only resumes it from
+         * a timer, after this callback; stopping here takes the bars off the stream first, so
+         * the resumed stream has nothing to send. The SDP stays sendrecv on purpose: Asterisk
+         * may copy a recvonly to the extension's leg, which would then get no video at all.
+         */
+        private fun stopSendingVideo(index: Int) {
+            try {
+                vidSetStream(
+                    pjsua_call_vid_strm_op.PJSUA_CALL_VID_STRM_STOP_TRANSMIT,
+                    CallVidSetStreamParam().apply { medIdx = index },
+                )
+                Log.i(TAG, "Transfer: video to the extension set up, sending none")
+            } catch (e: Exception) {
+                Log.e(TAG, "Transfer: could not stop our video to the extension", e)
+            }
+        }
+
+        /** Our microphone to the extension, unless the call's microphone is off (mute). */
+        fun wireMicrophone() {
+            val target = port ?: return
+            val want = audioControl.state.value.let {
+                it.callId == door.id && it.microphoneConnected
+            }
+            if (want == micConnected) return
+            try {
+                val mic = endpoint?.audDevManager()?.captureDevMedia ?: return
+                if (want) mic.startTransmit(target) else mic.stopTransmit(target)
+                micConnected = want
+            } catch (e: Exception) {
+                Log.e(TAG, "Transfer: could not wire the microphone", e)
             }
         }
     }
