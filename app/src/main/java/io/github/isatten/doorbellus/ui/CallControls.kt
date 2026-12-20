@@ -3,7 +3,6 @@ package io.github.isatten.doorbellus.ui
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -396,17 +396,25 @@ private fun HoldToOpenButton(phase: DoorButtonPhase, onHint: () -> Unit, onOpen:
                                 HapticFeedbackType.GestureThresholdActivate,
                             )
                             val hold = scope.launch {
-                                progress.snapTo(0f)
-                                progress.animateTo(
-                                    1f,
-                                    tween(DOOR_HOLD_MS.toInt(), easing = LinearEasing),
-                                )
+                                // Timed by the frames, not by an animation: with animations
+                                // off in Android, that one ends at once.
+                                val start = withFrameMillis { it }
+                                var heldMs = 0L
+                                while (heldMs < DOOR_HOLD_MS) {
+                                    progress.snapTo(heldMs.toFloat() / DOOR_HOLD_MS)
+                                    heldMs = withFrameMillis { it } - start
+                                }
+                                progress.snapTo(1f)
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onOpen()
                             }
-                            waitForUpOrCancellation()
-                            if (hold.isActive) {
-                                hold.cancel()
+                            val early = try {
+                                waitForUpOrCancellation()
+                                hold.isActive
+                            } finally {
+                                hold.cancel() // also when the gesture itself is cut short
+                            }
+                            if (early) {
                                 onHint()
                                 scope.launch { progress.animateTo(0f, tween(200)) }
                             }

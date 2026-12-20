@@ -21,6 +21,9 @@ pull requests or issues on GitHub.
   its own.
 
 ### Fixed
+- With animations turned off in Android (Accessibility → Remove animations, or the
+  developer options), a short tap on **Open door** sent the door code. It now has to be held
+  1.5 seconds there too.
 - Turning the phone while a settings backup was being made or restored closed its
   dialog and stopped it; it now goes on, with the password typed so far [#135].
 - Typing fast in a password field could lose letters.
