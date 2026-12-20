@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.SettingsSaver
+import io.github.isatten.doorbellus.ui.SettingsPage
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -49,7 +50,7 @@ class NavigationViewModelTest {
         val nav = model(saved)
         nav.openSettings(config)
         nav.edit(config.copy(sipEnabled = false), immediate = true)
-        assertEquals(setOf("screen"), saved.keys())
+        assertEquals(setOf("screen", "settingsPage"), saved.keys())
         assertNull(model(saved.copy()).editing)
     }
 
@@ -67,10 +68,37 @@ class NavigationViewModelTest {
     }
 
     @Test
+    fun aSettingsPageComesBackAndBackGoesThroughTheIndex() = runTest {
+        val saved = SavedStateHandle()
+        val first = model(saved)
+        first.openSettings(config)
+        first.openSettingsPage(SettingsPage.SIP)
+        val nav = model(saved.copy())
+        assertEquals(Screen.SETTINGS, nav.screen)
+        assertEquals(SettingsPage.SIP, nav.settingsPage)
+
+        nav.backInSettings()
+        assertEquals(Screen.SETTINGS, nav.screen)
+        assertNull(nav.settingsPage)
+        nav.backInSettings()
+        assertEquals(Screen.HOME, nav.screen)
+    }
+
+    @Test
+    fun settingsAlwaysOpenOnTheIndex() = runTest {
+        val nav = model()
+        nav.openSettings(config)
+        nav.openSettingsPage(SettingsPage.LOGS)
+        nav.show(Screen.HOME)
+        nav.openSettings(config)
+        assertNull(nav.settingsPage)
+    }
+
+    @Test
     fun closingSettingsForgetsTheEdit() = runTest {
         val nav = model()
         nav.openSettings(config)
-        nav.closeSettings()
+        nav.backInSettings()
         assertEquals(Screen.HOME, nav.screen)
         assertNull(nav.editing)
     }

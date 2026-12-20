@@ -1,12 +1,9 @@
 package io.github.isatten.doorbellus.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -48,21 +45,16 @@ fun DoorbellScreen(
     onPickHomePhoto: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val d = doorbell
     fun type(new: Doorbell) = onChange(config.withDoorbell(new), false)
     fun pick(new: Doorbell) = onChange(config.withDoorbell(new), true)
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    SettingsScaffold(
+        d.name.ifBlank { stringResource(R.string.default_doorbell_name) },
+        onBack,
     ) {
-        ScreenHeader(d.name.ifBlank { stringResource(R.string.default_doorbell_name) }, onBack)
-
         Field(
             stringResource(R.string.doorbell_name),
             d.name,

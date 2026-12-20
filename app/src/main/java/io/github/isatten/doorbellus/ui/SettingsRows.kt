@@ -1,31 +1,49 @@
 package io.github.isatten.doorbellus.ui
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -33,10 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 
@@ -45,17 +65,58 @@ import io.github.isatten.doorbellus.R
  * switches and chips.
  */
 
-/** Back arrow and title, at the top of Settings and its sub-screens. */
+/**
+ * A settings screen: its title and the Back arrow stay at the top while [content] scrolls,
+ * which also stays clear of the keyboard. [padded]: false for rows that take the whole width.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsScaffold(
+    title: String,
+    onBack: () -> Unit,
+    padded: Boolean = true,
+    scroll: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { BackButton(onBack) },
+            )
+        },
+    ) { insets ->
+        val sides = if (padded) 16.dp else 0.dp
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(insets)
+                .consumeWindowInsets(insets)
+                .imePadding()
+                .verticalScroll(scroll)
+                .padding(start = sides, top = 8.dp, end = sides, bottom = 24.dp),
+            verticalArrangement = if (padded) Arrangement.spacedBy(12.dp) else Arrangement.Top,
+            content = content,
+        )
+    }
+}
+
+/** Back arrow and title, at the top of the call history. */
 @Composable
 internal fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = (-12).dp)) {
-        IconButton(onClick = onBack) {
-            Icon(
-                painterResource(R.drawable.ic_arrow_back),
-                contentDescription = stringResource(R.string.back),
-            )
-        }
+        BackButton(onBack)
         Text(title, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) {
+        Icon(
+            painterResource(R.drawable.ic_arrow_back),
+            contentDescription = stringResource(R.string.back),
+        )
     }
 }
 
@@ -188,6 +249,7 @@ internal fun Help(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** A switch and what it does; the whole row turns it on and off. */
 @Composable
 internal fun SwitchRow(
     label: String,
@@ -197,15 +259,75 @@ internal fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f),
+        Modifier
+            .fillMaxWidth()
+            .toggleable(checked, enabled, Role.Switch, onValueChange = onChange)
+            .alpha(if (enabled) 1f else 0.5f)
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label)
             if (help != null) Help(help)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
+}
+
+/** One choice among [choices]: the row shows the one made, and opens a dialog to change it. */
+@Composable
+internal fun <T> ChoiceRow(
+    title: String,
+    choices: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    help: String? = null,
+    label: @Composable (T) -> String,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button) { open = true }
+            .heightIn(min = 48.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title)
+        Text(
+            label(selected),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (help != null) Help(help)
+    }
+    if (!open) return
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                choices.forEach { choice ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(choice == selected, role = Role.RadioButton) {
+                                open = false
+                                onSelect(choice)
+                            }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        RadioButton(selected = choice == selected, onClick = null)
+                        Text(label(choice), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /** One choice among [choices], as a row of chips that scrolls sideways if needed. */

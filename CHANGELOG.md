@@ -20,6 +20,11 @@ pull requests or issues on GitHub.
   reach the transferring phone). The transferring phone sends it no video of
   its own.
 
+### Changed
+- Settings opens on a short list, as Android's own: the doorbells, and a page for each
+  subject with what it is set to. The title and Back stay at the top, a tap anywhere on
+  a switch's row turns it, and choices open in a dialog.
+
 ### Fixed
 - With animations turned off in Android (Accessibility → Remove animations, or the
   developer options), a short tap on **Open door** sent the door code. It now has to be held

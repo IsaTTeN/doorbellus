@@ -1,7 +1,6 @@
 <resources>
     <string name="settings">Ajustes</string>
     <string name="back">Atrás</string>
-    <string name="settings_autosave">Los cambios se guardan al momento.</string>
     <string name="section_camera">Vídeo del portero (RTSP)</string>
     <string name="camera_help">Para ver al portero mientras suena y en «Ver en directo». No es tu extensión SIP. Crea en la web del portero un usuario solo para ver vídeo; no uses el admin.</string>
     <string name="section_sip">Cuenta SIP</string>
@@ -253,4 +252,21 @@
         <item quantity="many">Se quedan %1$d llamadas conservadas.</item>
     </plurals>
     <string name="recording_space_help_kept">Al pasarse, se borran las grabaciones más antiguas; las de llamadas conservadas no cuentan. Ahora ocupan %1$s, más %2$s de llamadas conservadas.</string>
+    <!-- The index of Settings: its groups, and each page's summary. -->
+    <string name="section_calls">Llamadas</string>
+    <string name="section_app">Aplicación</string>
+    <string name="section_history_recording">Historial y grabación</string>
+    <string name="section_recording">Grabación</string>
+    <string name="summary_off">Desactivado</string>
+    <string name="summary_on">Activado</string>
+    <string name="summary_not_set_up">Sin configurar</string>
+    <string name="summary_sip">%1$s en %2$s</string>
+    <string name="summary_not_recorded">sin grabar</string>
+    <string name="summary_audio">con audio</string>
+    <string name="summary_video">con vídeo</string>
+    <string name="summary_interface">Notificación, pantalla de inicio</string>
+    <string name="summary_interface_language">Notificación, pantalla de inicio, idioma</string>
+    <string name="summary_invalid">%1$s: no es válido</string>
+    <string name="summary_backup">Guardar o restaurar todos los ajustes</string>
+    <string name="summary_logs_sent">Activado, con envío a mi servidor</string>
 </resources>

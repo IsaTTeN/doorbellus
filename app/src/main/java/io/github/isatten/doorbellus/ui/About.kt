@@ -19,7 +19,6 @@ internal fun About() {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
-    Section(stringResource(R.string.section_about))
     Text(stringResource(R.string.about_version, info.versionName.orEmpty(), info.longVersionCode))
     Help(stringResource(R.string.about_license))
     // The links together, without the settings' gap between them.

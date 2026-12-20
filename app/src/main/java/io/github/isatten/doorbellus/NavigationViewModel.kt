@@ -8,6 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.SettingsSaver
+import io.github.isatten.doorbellus.ui.SettingsPage
 
 internal enum class Screen { HOME, SETTINGS, DOORBELL, LIVE, CALLS }
 
@@ -29,6 +30,13 @@ internal class NavigationViewModel(
 
     /** The doorbell whose own settings are open. */
     var doorbellId by mutableStateOf(saved.get<String>(DOORBELL_ID))
+        private set
+
+    /** The page of Settings that is open; null: its index. */
+    var settingsPage by mutableStateOf(
+        saved.get<String>(SETTINGS_PAGE)
+            ?.let { name -> SettingsPage.entries.firstOrNull { it.name == name } },
+    )
         private set
 
     /** The doorbell watched in the live view. */
@@ -63,13 +71,26 @@ internal class NavigationViewModel(
         show(Screen.DOORBELL)
     }
 
-    /** Opens Settings on [config], the stored settings. */
+    /** Opens Settings on its index, with [config], the stored settings. */
     fun openSettings(config: DoorbellConfig) {
         editing = config
+        showSettingsPage(null)
         show(Screen.SETTINGS)
     }
 
-    fun closeSettings() {
+    fun openSettingsPage(page: SettingsPage) = showSettingsPage(page)
+
+    /** Back in Settings: from a page to the index, from the index home. */
+    fun backInSettings() {
+        if (settingsPage != null) showSettingsPage(null) else closeSettings()
+    }
+
+    private fun showSettingsPage(page: SettingsPage?) {
+        settingsPage = page
+        saved[SETTINGS_PAGE] = page?.name
+    }
+
+    private fun closeSettings() {
         show(Screen.HOME)
         editing = null
     }
@@ -94,6 +115,7 @@ internal class NavigationViewModel(
     private companion object {
         const val SCREEN = "screen"
         const val DOORBELL_ID = "doorbellId"
+        const val SETTINGS_PAGE = "settingsPage"
         const val LIVE_ID = "liveId"
     }
 }
