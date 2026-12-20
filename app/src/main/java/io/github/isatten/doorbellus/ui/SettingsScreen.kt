@@ -53,6 +53,7 @@ fun SettingsScreen(
     backupWorking: Boolean,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onLanguage: (tag: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,7 +72,7 @@ fun SettingsScreen(
         HistorySettings(config, onChange)
         RecordingSettings(config, recordingsBytes, folderName, onPickFolder, onChange)
         InterfaceSettings(config, onChange)
-        LanguageChoice()
+        LanguageChoice(onLanguage)
         BackupSettings(backupWorking, onBackup, onRestore)
         LogSettings(config, onChange)
         About()
