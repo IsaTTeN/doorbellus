@@ -18,8 +18,8 @@ interface SipEngine {
      */
     val videoSize: StateFlow<VideoSize?>
 
-    /** The SIP video view drew its first picture. */
-    fun videoRendered()
+    /** The SIP video view of answered call [callId] drew its first picture (ignored if not current). */
+    fun videoRendered(callId: Long)
 
     /**
      * Where to draw the SIP video. Pass null when the view goes away; [onDetached] runs

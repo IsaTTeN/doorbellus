@@ -1,6 +1,5 @@
 package io.github.isatten.doorbellus.ui
 
-import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -32,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,14 +63,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.HouseExtension
 import io.github.isatten.doorbellus.sip.AudioOutput
 import io.github.isatten.doorbellus.sip.CallAudio
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.Transfer
 import io.github.isatten.doorbellus.sip.TransferStep
-import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.sip.microphoneOff
 import io.github.isatten.doorbellus.sip.speaker
 import io.github.isatten.doorbellus.ui.theme.Brand
@@ -88,33 +84,19 @@ private val BUTTON_SLOT = 88.dp
 /**
  * The call's buttons: answer and decline while ringing; once answered, hang up and the
  * door, with the loudspeaker and microphone above them, and Transfer between those when
- * there are [transferTargets]. While a transfer goes on, Cancel and Complete take the place
- * of hang up and the door. None once the call has ended.
+ * there are extensions to transfer to. While a transfer goes on, Cancel and Complete take the
+ * place of hang up and the door. None once the call has ended.
  */
 @Composable
-internal fun CallButtons(
-    call: CallState,
-    doorbell: Doorbell?,
-    audio: CallAudio,
-    onAnswer: () -> Unit,
-    onHangUp: () -> Unit,
-    onOpenDoor: () -> Unit,
-    onSpeaker: (Boolean) -> Unit,
-    onMute: (Boolean) -> Unit,
-    transfer: Transfer? = null,
-    transferTargets: List<HouseExtension> = emptyList(),
-    onTransfer: (HouseExtension) -> Unit = {},
-    onCompleteTransfer: () -> Unit = {},
-    onCancelTransfer: () -> Unit = {},
-) {
-    when (call) {
+internal fun CallButtons(ui: CallUi, actions: CallActions) {
+    when (val call = ui.call) {
         is CallState.Incoming -> TwoSlots(
             {
                 RoundButton(
                     stringResource(R.string.decline),
                     R.drawable.ic_call_end,
                     Red,
-                    onHangUp,
+                    { actions.hangUp(call.id) },
                 )
             },
             {
@@ -122,31 +104,39 @@ internal fun CallButtons(
                     stringResource(R.string.answer),
                     R.drawable.ic_call,
                     Green,
-                    onAnswer,
+                    { actions.answer(call.id) },
                 )
             },
         )
 
-        is CallState.Active -> if (transfer?.callId == call.id && transfer.inProgress) {
-            TransferControls(transfer, onCancelTransfer, onCompleteTransfer) {
-                if (audio.callId == call.id) AudioControls(audio, onSpeaker, onMute)
+        is CallState.Active -> {
+            val audioControls = @Composable { middle: @Composable () -> Unit ->
+                if (ui.audio != null) {
+                    AudioControls(
+                        ui.audio,
+                        onSpeaker = { actions.setSpeaker(call.id, it) },
+                        onMute = { actions.mute(call.id, it) },
+                        middle = middle,
+                    )
+                }
             }
-        } else {
-            // Same places as while ringing, so nothing moves: hang up where "decline"
-            // was, open the door where "answer" was.
-            DoorControls(
-                callId = call.id,
-                hasCode = doorbell?.dtmfCode?.isNotBlank() == true,
-                onHangUp = onHangUp,
-                onOpenDoor = onOpenDoor,
-            ) {
-                if (audio.callId == call.id) {
-                    AudioControls(audio, onSpeaker, onMute) {
-                        if (transferTargets.isNotEmpty()) {
-                            TransferButton(
-                                transferTargets,
-                                onTransfer,
-                            )
+            if (ui.transfer != null && ui.transferring) {
+                TransferControls(
+                    ui.transfer,
+                    onCancel = { actions.cancelTransfer(call.id) },
+                    onComplete = { actions.completeTransfer(call.id) },
+                ) { audioControls {} }
+            } else {
+                // Same places as while ringing, so nothing moves: hang up where "decline"
+                // was, open the door where "answer" was.
+                DoorControls(
+                    phase = ui.doorButton,
+                    onHangUp = { actions.hangUp(call.id) },
+                    onOpenDoor = { actions.openDoor(call.id) },
+                ) {
+                    audioControls {
+                        if (ui.transferTargets.isNotEmpty()) {
+                            TransferButton(ui.transferTargets) { actions.transfer(call.id, it) }
                         }
                     }
                 }
@@ -165,23 +155,11 @@ internal fun CallButtons(
  */
 @Composable
 private fun DoorControls(
-    callId: Long,
-    hasCode: Boolean,
+    phase: DoorButtonPhase,
     onHangUp: () -> Unit,
     onOpenDoor: () -> Unit,
     audioControls: @Composable () -> Unit,
 ) {
-    val answeredAt = remember(callId) { SystemClock.elapsedRealtime() }
-    var sentAt by remember(callId) { mutableStateOf<Long?>(null) }
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    val phase = doorButtonPhase(hasCode, now - answeredAt, sentAt?.let { now - it })
-    // The phase depends on time only while guarding or resting: tick until it settles.
-    LaunchedEffect(phase) {
-        while (phase == DoorButtonPhase.ANSWER_GUARD || phase == DoorButtonPhase.SENT) {
-            delay(DOOR_TICK_MS)
-            now = SystemClock.elapsedRealtime()
-        }
-    }
     var hints by remember { mutableIntStateOf(0) }
     var hintShown by remember { mutableStateOf(false) }
     LaunchedEffect(hints) {
@@ -220,10 +198,7 @@ private fun DoorControls(
                         hints++
                     },
                     onOpen = {
-                        val t = SystemClock.elapsedRealtime()
                         hintShown = false
-                        sentAt = t
-                        now = t
                         onOpenDoor()
                     },
                 )
@@ -636,6 +611,3 @@ private fun RoundButton(
         )
     }
 }
-
-/** How often the door button looks at the clock while its phase depends on it. */
-private const val DOOR_TICK_MS = 100L

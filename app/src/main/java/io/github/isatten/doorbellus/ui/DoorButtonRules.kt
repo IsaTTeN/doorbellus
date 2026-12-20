@@ -46,3 +46,17 @@ internal fun doorButtonPhase(
     sinceAnswerMs < DOOR_ANSWER_GUARD_MS -> DoorButtonPhase.ANSWER_GUARD
     else -> DoorButtonPhase.READY
 }
+
+/**
+ * How long until [phase] changes by itself, from the same times as [doorButtonPhase]; null
+ * when only the user changes it.
+ */
+internal fun doorButtonWaitMs(
+    phase: DoorButtonPhase,
+    sinceAnswerMs: Long?,
+    sinceSentMs: Long?,
+): Long? = when (phase) {
+    DoorButtonPhase.ANSWER_GUARD -> sinceAnswerMs?.let { DOOR_ANSWER_GUARD_MS - it }
+    DoorButtonPhase.SENT -> sinceSentMs?.let { DOOR_SENT_REST_MS - it }
+    DoorButtonPhase.NO_CODE, DoorButtonPhase.READY -> null
+}

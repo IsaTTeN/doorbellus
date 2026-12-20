@@ -1,6 +1,5 @@
 package io.github.isatten.doorbellus.ui
 
-import android.os.SystemClock
 import android.view.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,22 +30,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
-import io.github.isatten.doorbellus.data.Doorbell
-import io.github.isatten.doorbellus.data.HouseExtension
-import io.github.isatten.doorbellus.home.DoorState
-import io.github.isatten.doorbellus.sip.CallAudio
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
-import io.github.isatten.doorbellus.sip.Transfer
 import io.github.isatten.doorbellus.sip.TransferFailure
-import io.github.isatten.doorbellus.sip.VideoSize
 import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspStatus
 import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.SipVideo
 import io.github.isatten.doorbellus.video.VideoInfo
 import io.github.isatten.doorbellus.video.VideoSource
-import kotlinx.coroutines.delay
 
 /**
  * Incoming / active doorbell call, hybrid video: RTSP while ringing (the door station
@@ -56,34 +47,16 @@ import kotlinx.coroutines.delay
  * closes with the screen.
  */
 @Composable
-fun CallScreen(
-    call: CallState,
-    /** The calling doorbell; null for an unknown caller: no preview, no door button. */
-    doorbell: Doorbell?,
-    sipVideoSize: VideoSize?,
-    /** Show the small line under the video with its source, format, size and first image time (Settings). */
-    showVideoInfo: Boolean,
-    /** The door's sensor, once answered; null when the doorbell has none. */
-    doorState: DoorState?,
+internal fun CallScreen(
+    ui: CallUi,
+    actions: CallActions,
     onVideoSurface: (Surface?, () -> Unit) -> Unit,
-    onVideoRendered: () -> Unit,
-    onAnswer: () -> Unit,
-    onHangUp: () -> Unit,
-    onOpenDoor: () -> Unit,
-    onEndedShown: () -> Unit,
-    /** The answered call's loudspeaker and microphone. */
-    audio: CallAudio = CallAudio(),
-    onSpeaker: (Boolean) -> Unit = {},
-    onMute: (Boolean) -> Unit = {},
     /** No microphone permission: the visitor won't hear the user, so the screen says so. */
     micMissing: Boolean = false,
-    /** The transfer going on, or one that just failed; the extensions Transfer offers. */
-    transfer: Transfer? = null,
-    transferTargets: List<HouseExtension> = emptyList(),
-    onTransfer: (HouseExtension) -> Unit = {},
-    onCompleteTransfer: () -> Unit = {},
-    onCancelTransfer: () -> Unit = {},
 ) {
+    val call = ui.call
+    val doorbell = ui.doorbell
+    val sipVideoSize = ui.sipVideoSize
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -103,10 +76,8 @@ fun CallScreen(
         CallState.Idle -> ""
     }
 
-    // For the video details line: the RTSP picture's, and how long the SIP one took after answering.
+    // For the video details line.
     var rtspStatus by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
-    val answeredAt = remember(call is CallState.Active) { SystemClock.elapsedRealtime() }
-    var sipFirstImageMs by remember(call is CallState.Active) { mutableStateOf<Long?>(null) }
 
     // Title, video and buttons stacked: nothing covers the picture (the camera's clock
     // sits on its edges).
@@ -135,7 +106,8 @@ fun CallScreen(
         }
 
         // A transfer that did not go through: the door is back, and why.
-        val failure = transfer?.takeIf { call is CallState.Active && it.callId == call.id }?.failure
+        val transfer = ui.transfer
+        val failure = transfer?.failure
         if (failure != null) {
             Text(
                 when (failure) {
@@ -157,19 +129,19 @@ fun CallScreen(
             )
         }
 
-        if (call is CallState.Active && doorState != null) {
+        if (call is CallState.Active && ui.doorState != null) {
             DoorIndicator(
-                doorState,
+                ui.doorState,
                 Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
             )
         }
 
         // The indoor camera, once answered, under the doorbell's video.
         // Right under the video, small (Settings, Video details): what it is.
-        val sipMs = sipFirstImageMs
+        val sipMs = ui.sipFirstImageMs
         val rtsp = rtspStatus
         val info = when {
-            !showVideoInfo || call is CallState.Ended -> null
+            !ui.showVideoInfo || call is CallState.Ended -> null
             call is CallState.Active && sipVideoSize != null && sipMs != null ->
                 VideoInfo(VideoSource.SIP, "H.264", sipVideoSize.width, sipVideoSize.height, sipMs)
             rtsp is RtspStatus.Playing -> rtsp.toInfo()
@@ -186,12 +158,7 @@ fun CallScreen(
                 val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: CAMERA_ASPECT
                 SipVideo(
                     onSurface = onVideoSurface,
-                    onFirstFrame = {
-                        if (sipFirstImageMs == null) {
-                            sipFirstImageMs = SystemClock.elapsedRealtime() - answeredAt
-                        }
-                        onVideoRendered()
-                    },
+                    onFirstFrame = { actions.videoRendered(call.id) },
                     modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
                 )
             }
@@ -213,31 +180,7 @@ fun CallScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CallButtons(
-                call,
-                doorbell,
-                audio,
-                onAnswer,
-                onHangUp,
-                onOpenDoor,
-                onSpeaker,
-                onMute,
-                transfer,
-                transferTargets,
-                onTransfer,
-                onCompleteTransfer,
-                onCancelTransfer,
-            )
-        }
-    }
-
-    if (call is CallState.Ended) {
-        LaunchedEffect(call) {
-            delay(ENDED_SHOWN_MS)
-            onEndedShown()
+            CallButtons(ui, actions)
         }
     }
 }
-
-/** How long the screen shows that the call ended before it closes. */
-private const val ENDED_SHOWN_MS = 2_000L

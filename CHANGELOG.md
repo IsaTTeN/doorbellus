@@ -32,6 +32,8 @@ pull requests or issues on GitHub.
 - Turning the phone while a settings backup was being made or restored closed its
   dialog and stopped it; it now goes on, with the password typed so far [#135].
 - Typing fast in a password field could lose letters.
+- Turning the phone right after opening the door made the **Open door** button ready again
+  sooner than the 4 seconds it rests, and restarted the video details' time [#135].
 - Android no longer keeps what is typed in the password fields with the saved state
   of the screen.
 
