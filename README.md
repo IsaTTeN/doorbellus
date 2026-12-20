@@ -127,11 +127,14 @@ screens, just a doorbell.
 |---|---|
 | Reolink, RTSP sub stream | working; its sound (AAC-LATM) doesn't play, the picture goes on without it |
 
-| Phone | Android | Status |
-|---|---|---|
-| Google Pixel 9 Pro XL | 17 | working |
-| OPPO CPH2791 (MediaTek) | 17 | working |
-| Samsung Galaxy S21 5G (SM-G991B, Exynos) | 15 | working |
+| Phone | Processor | Android | Status |
+|---|---|---|---|
+| Google Pixel 10 Pro XL | Google Tensor G5 | 17 | working |
+| Google Pixel 9 Pro XL | Google Tensor G4 | 17 | working |
+| Google Pixel 9 Pro | Google Tensor G4 | 17 | working |
+| Google Pixel 9 | Google Tensor G4 | 17 | working |
+| OPPO CPH2791 | MediaTek Dimensity 9500 | 17 | working |
+| Samsung Galaxy S21 5G (SM-G991B) | Samsung Exynos 2100 | 15 | working |
 
 Measured behaviour of this doorbell (SIP, RTSP, snapshots, timings) is in
 [docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md).
