@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,7 +63,7 @@ import java.io.File
 /**
  * The call history: every doorbell call, newest first, with the caller's photo when
  * there is one. A tap shows the call larger, with Keep and Delete. Kept calls show a
- * pin and stay through every cleanup.
+ * pin and stay through every cleanup. A call's doorbell can be called back from there.
  */
 @Composable
 fun CallsScreen(
@@ -73,6 +74,10 @@ fun CallsScreen(
     onDelete: (id: Long) -> Unit,
     onPin: (id: Long, pinned: Boolean) -> Unit,
     onClear: () -> Unit,
+    /** Whether the doorbell of a call can be called back (see DoorbellConfig.canCall). */
+    canCall: (CallRecord) -> Boolean = { false },
+    /** Calls back the doorbell of a call. */
+    onCall: (CallRecord) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -119,6 +124,48 @@ fun CallsScreen(
                         )
                     }
                     Text(callSummary(record))
+                    // In order of use: call back, the recording, then Keep with its help.
+                    // Back to whoever was at the door: our own call to that doorbell.
+                    if (canCall(record)) {
+                        Button(onClick = {
+                            openId = null
+                            onCall(record)
+                        }) {
+                            Icon(painterResource(R.drawable.ic_call), contentDescription = null)
+                            Text(
+                                stringResource(R.string.call_again),
+                                Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                    if (record.recording != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { onPlay(record) }) {
+                                Icon(
+                                    painterResource(
+                                        if (record.recordingVideo) {
+                                            R.drawable.ic_videocam
+                                        } else {
+                                            R.drawable.ic_mic
+                                        },
+                                    ),
+                                    contentDescription = null,
+                                )
+                                Text(
+                                    stringResource(R.string.play_recording),
+                                    Modifier.padding(start = 8.dp),
+                                )
+                            }
+                            IconButton(onClick = {
+                                onShare(record)
+                            }, modifier = Modifier.padding(start = 8.dp)) {
+                                Icon(
+                                    painterResource(R.drawable.ic_share),
+                                    contentDescription = stringResource(R.string.share_recording),
+                                )
+                            }
+                        }
+                    }
                     // Keep: through the history's and the recordings' cleanups, and Delete all.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val keepLabel = stringResource(R.string.keep)
@@ -157,34 +204,6 @@ fun CallsScreen(
                             if (record.pinned) R.string.kept_help else R.string.keep_help,
                         ),
                     )
-                    if (record.recording != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(onClick = { onPlay(record) }) {
-                                Icon(
-                                    painterResource(
-                                        if (record.recordingVideo) {
-                                            R.drawable.ic_videocam
-                                        } else {
-                                            R.drawable.ic_mic
-                                        },
-                                    ),
-                                    contentDescription = null,
-                                )
-                                Text(
-                                    stringResource(R.string.play_recording),
-                                    Modifier.padding(start = 8.dp),
-                                )
-                            }
-                            IconButton(onClick = {
-                                onShare(record)
-                            }, modifier = Modifier.padding(start = 8.dp)) {
-                                Icon(
-                                    painterResource(R.drawable.ic_share),
-                                    contentDescription = stringResource(R.string.share_recording),
-                                )
-                            }
-                        }
-                    }
                 }
             },
             confirmButton = {

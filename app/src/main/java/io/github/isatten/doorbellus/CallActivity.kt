@@ -16,7 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import io.github.isatten.doorbellus.background.callScreenDone
 import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.sip.callId
 import io.github.isatten.doorbellus.ui.CallScreen
@@ -49,7 +48,7 @@ class CallActivity : ComponentActivity() {
         // Close once the call is over, also when left in the background (the user went
         // elsewhere while it rang): what the screen shows only follows while it is visible.
         lifecycleScope.launch {
-            app.engine.call.first(::callScreenDone)
+            model.done.first { it } // also an ended call kept for Call again
             finish()
         }
 

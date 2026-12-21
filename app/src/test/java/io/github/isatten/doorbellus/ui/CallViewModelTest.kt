@@ -20,6 +20,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,7 +33,9 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -287,6 +290,97 @@ class CallViewModelTest {
         advanceTimeBy(200)
         assertEquals(listOf("acknowledge 1"), engine.asked)
         assertEquals(CallState.Idle, engine.call.value)
+    }
+
+    /** Doorbells that can be called back: a SIP line, and Call the doorbell on by default. */
+    private fun callable() {
+        settings.value = settings.value.copy(sipServer = "pbx.example", sipUser = "9002")
+    }
+
+    private suspend fun CallViewModel.isDone() = done.first()
+
+    @Test fun `a missed call offers Call again, and the screen stays past the engine's idle`() =
+        onCall { model, _ ->
+            callable()
+            call(ringing)
+            call(CallState.Ended(EndReason.MISSED, 1))
+            assertEquals(true, model.ui.value?.callAgain)
+            assertEquals(front, model.ui.value?.doorbell)
+            advanceTimeBy(2_100) // the engine is idle again
+            assertEquals(CallState.Idle, engine.call.value)
+            assertEquals(CallState.Ended(EndReason.MISSED, 1), model.ui.value?.call)
+            assertFalse(model.isDone())
+            model.callAgain()
+            model.callAgain() // a second tap places no second call
+            assertEquals(listOf("acknowledge 1", "call 8000"), engine.asked)
+        }
+
+    @Test fun `the call placed again takes the screen`() = onCall { model, _ ->
+        callable()
+        call(ringing)
+        call(CallState.Ended(EndReason.HUNG_UP, 1))
+        advanceTimeBy(2_100)
+        model.callAgain()
+        call(CallState.Outgoing("Front", 2, "8000"))
+        assertEquals(CallState.Outgoing("Front", 2, "8000"), model.ui.value?.call)
+        call(CallState.Ended(EndReason.BUSY, 2))
+        assertEquals(true, model.ui.value?.callAgain) // and again, if it was busy
+    }
+
+    @Test fun `Close, or a while with nothing done, closes the screen`() = onCall { model, _ ->
+        callable()
+        call(ringing)
+        call(CallState.Ended(EndReason.MISSED, 1))
+        advanceTimeBy(2_100)
+        model.close()
+        runCurrent()
+        assertNull(model.ui.value)
+        assertTrue(model.isDone())
+
+        call(CallState.Incoming("Door", 2, "8000"))
+        call(CallState.Ended(EndReason.MISSED, 2))
+        advanceTimeBy(14_900)
+        assertFalse(model.isDone())
+        advanceTimeBy(200)
+        assertNull(model.ui.value)
+        assertTrue(model.isDone())
+    }
+
+    @Test fun `a call ended here offers nothing, and closes as before`() = onCall { model, _ ->
+        callable()
+        call(active)
+        model.hangUp(1)
+        call(CallState.Ended(EndReason.HUNG_UP, 1))
+        assertEquals(false, model.ui.value?.callAgain)
+        advanceTimeBy(2_100)
+        assertNull(model.ui.value)
+        assertTrue(model.isDone())
+    }
+
+    @Test fun `no Call again with it turned off, or without a SIP line`() = onCall { model, _ ->
+        call(ringing)
+        call(CallState.Ended(EndReason.MISSED, 1))
+        assertEquals(false, model.ui.value?.callAgain) // no SIP line in these settings
+        callable()
+        settings.value = settings.value.copy(callDoorbellEnabled = false)
+        call(CallState.Incoming("Door", 2, "8000"))
+        call(CallState.Ended(EndReason.MISSED, 2))
+        assertEquals(false, model.ui.value?.callAgain)
+    }
+
+    @Test fun `which ends offer Call again`() {
+        val offered = EndReason.entries.filter { offersCallAgain(it, endedHere = false) }
+        assertEquals(
+            listOf(
+                EndReason.HUNG_UP,
+                EndReason.MISSED,
+                EndReason.BUSY,
+                EndReason.NO_ANSWER,
+                EndReason.UNREACHABLE,
+            ),
+            offered,
+        )
+        assertTrue(EndReason.entries.none { offersCallAgain(it, endedHere = true) })
     }
 
     @Test fun `an answer from the notification waits for the screen, once`() = onCall { model, _ ->

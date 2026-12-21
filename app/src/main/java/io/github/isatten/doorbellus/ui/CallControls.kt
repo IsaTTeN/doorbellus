@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 /** Answer, and Call on the live view. */
 internal val Green = Color(0xFF2E7D32)
 private val Red = Color(0xFFC62828)
+private val Grey = Color(0xFF616161)
 
 /** A 72 dp round button plus 8 dp around it for the door button's ring. */
 private val BUTTON_SLOT = 88.dp
@@ -86,7 +87,8 @@ private val BUTTON_SLOT = 88.dp
  * The call's buttons: answer and decline while ringing; Cancel while we call the doorbell;
  * once answered, hang up and the door, with the loudspeaker and microphone above them, and
  * Transfer between those when there are extensions to transfer to. While a transfer goes on,
- * Cancel and Complete take the place of hang up and the door. None once the call has ended.
+ * Cancel and Complete take the place of hang up and the door. Once the call has ended, Close
+ * and Call again while the screen offers it ([CallUi.callAgain]).
  */
 @Composable
 internal fun CallButtons(ui: CallUi, actions: CallActions) {
@@ -157,7 +159,29 @@ internal fun CallButtons(ui: CallUi, actions: CallActions) {
             }
         }
 
-        else -> Unit
+        // Ended: Close and Call again while the screen offers it; nothing otherwise.
+        is CallState.Ended -> if (ui.callAgain) {
+            TwoSlots(
+                {
+                    RoundButton(
+                        stringResource(R.string.close),
+                        R.drawable.ic_close,
+                        Grey,
+                        actions::close,
+                    )
+                },
+                {
+                    RoundButton(
+                        stringResource(R.string.call_again),
+                        R.drawable.ic_call,
+                        Green,
+                        actions::callAgain,
+                    )
+                },
+            )
+        }
+
+        CallState.Idle -> Unit
     }
 }
 

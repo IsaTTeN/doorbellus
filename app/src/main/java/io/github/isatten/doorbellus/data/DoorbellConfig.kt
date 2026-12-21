@@ -6,6 +6,8 @@ import io.github.isatten.doorbellus.history.RECORDINGS_IN_APP
 import io.github.isatten.doorbellus.home.haBaseUrl
 import io.github.isatten.doorbellus.log.ingestUrl
 import io.github.isatten.doorbellus.sip.SipAccount
+import io.github.isatten.doorbellus.sip.SipEngine
+import io.github.isatten.doorbellus.sip.isExtensionNumber
 
 /**
  * The app's settings: the doorbells, the phone line they ring on (one SIP account, whatever
@@ -69,6 +71,13 @@ data class DoorbellConfig(
     /** The doorbell calling from [caller], its SIP user; see [forCaller]. */
     fun doorbellFor(caller: String): Doorbell? = doorbells.forCaller(caller)
 
+    /**
+     * Whether this phone may call [doorbell] (#143): Call the doorbell is on, the doorbell has
+     * its own extension, and there is a SIP line to call from.
+     */
+    fun canCall(doorbell: Doorbell?): Boolean = doorbell != null && callDoorbellEnabled &&
+        isExtensionNumber(doorbell.sipCaller) && sipAccount() != null
+
     /** With [changed] in place of the doorbell with its id, or added if there is none. */
     fun withDoorbell(changed: Doorbell): DoorbellConfig = copy(
         doorbells = if (doorbells.any { it.id == changed.id }) {
@@ -117,4 +126,10 @@ data class DoorbellConfig(
             password = sipPassword,
         )
     }
+}
+
+/** Calls [doorbell] at its extension, shown by its name, or by the extension if it has none. */
+fun SipEngine.callDoorbell(doorbell: Doorbell) {
+    val number = doorbell.sipCaller.trim()
+    callDoorbell(number, doorbell.name.trim().ifEmpty { number })
 }

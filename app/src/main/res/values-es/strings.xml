@@ -47,6 +47,7 @@
     <string name="in_call">En llamada con %1$s</string>
     <string name="calling">Llamando a %1$s…</string>
     <string name="call_doorbell">Llamar</string>
+    <string name="call_again">Llamar de nuevo</string>
     <string name="call_cancelled">Llamada cancelada</string>
     <string name="call_busy">El portero está ocupado</string>
     <string name="call_no_answer">El portero no ha contestado</string>

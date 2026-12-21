@@ -48,6 +48,7 @@
     <string name="in_call">In call with %1$s</string>
     <string name="calling">Calling %1$s…</string>
     <string name="call_doorbell">Call</string>
+    <string name="call_again">Call again</string>
     <string name="call_cancelled">Call cancelled</string>
     <string name="call_busy">The doorbell is busy</string>
     <string name="call_no_answer">The doorbell did not answer</string>
