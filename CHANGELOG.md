@@ -34,6 +34,9 @@ pull requests or issues on GitHub.
   a switch's row turns it, and choices open in a dialog.
 
 ### Fixed
+- The home screen fits in landscape [#160]: the doorbells' cards go beside the rest, as
+  large as the height allows, so the buttons, the "ready" text and the LEDs stay in view.
+  When the screen is still too short (large text, several warnings) it scrolls.
 - With animations turned off in Android (Accessibility → Remove animations, or the
   developer options), a short tap on **Open door** sent the door code. It now has to be held
   1.5 seconds there too.
