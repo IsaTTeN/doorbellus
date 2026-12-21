@@ -14,7 +14,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -49,7 +48,6 @@ import io.github.isatten.doorbellus.ui.SettingsViewModel
 import io.github.isatten.doorbellus.ui.backupRestore
 import io.github.isatten.doorbellus.ui.rememberDoorState
 import io.github.isatten.doorbellus.ui.toast
-import kotlinx.coroutines.launch
 
 /**
  * The screens of [MainActivity] and how to move between them: home, live view, call history,
@@ -67,7 +65,16 @@ internal fun MainNavigation(
     val loaded by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
     val registration by app.engine.registration.collectAsStateWithLifecycle()
     val call by app.engine.call.collectAsStateWithLifecycle()
-    val nav = viewModel { NavigationViewModel(app.settingsSaver, createSavedStateHandle()) }
+    val nav = viewModel {
+        NavigationViewModel(
+            app.settingsSaver,
+            createSavedStateHandle(),
+            savePhoto = { picture, doorbellId -> saveHomePhoto(app, picture, doorbellId) },
+            deletePhoto = { doorbellId -> deleteHomePhoto(app, doorbellId) },
+            // In the app's language, which the application's own context may not have.
+            toast = { withAppLanguage(app).toast(it) },
+        )
+    }
     val screen = nav.screen
 
     // The call screen takes over: close the live view (it holds its own RTSP stream).
@@ -97,8 +104,9 @@ internal fun MainNavigation(
                     config = latest,
                     doorbell = doorbell,
                     photoVersion = nav.photoVersion,
-                    onPhotoChanged = nav::photoChanged,
+                    onPhotoPicked = { nav.photoPicked(it, doorbell.id) },
                     onChange = nav::edit,
+                    onDelete = { nav.deleteDoorbell(latest, doorbell.id) },
                     onBack = { nav.show(Screen.SETTINGS) },
                 )
             } else if (screen == Screen.CALLS) {
@@ -194,25 +202,18 @@ private fun DoorbellRoute(
     config: DoorbellConfig,
     doorbell: Doorbell,
     photoVersion: Int,
-    onPhotoChanged: () -> Unit,
+    onPhotoPicked: (Uri) -> Unit,
     onChange: (DoorbellConfig, immediate: Boolean) -> Unit,
+    onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler { onBack() }
     DisposableEffect(Unit) { onDispose { settingsSaver.flush() } }
-    val scope = rememberCoroutineScope()
     // The home card's own photo: Android's photo picker, no permission needed.
     val pickPhoto = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            if (saveHomePhoto(context, uri, doorbell.id)) {
-                onPhotoChanged()
-            } else {
-                context.toast(R.string.home_photo_failed)
-            }
-        }
+        if (uri != null) onPhotoPicked(uri)
     }
     val hasPhoto = remember(doorbell.id, photoVersion) {
         homePhotoFile(context, doorbell.id).exists()
@@ -227,14 +228,7 @@ private fun DoorbellRoute(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
             )
         },
-        onDelete = {
-            onChange(
-                config.copy(doorbells = config.doorbells.filter { it.id != doorbell.id }),
-                true,
-            )
-            deleteHomePhoto(context, doorbell.id)
-            onBack()
-        },
+        onDelete = onDelete,
         onBack = onBack,
     )
 }

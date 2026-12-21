@@ -42,6 +42,8 @@ pull requests or issues on GitHub.
 - Typing fast in a password field could lose letters.
 - Turning the phone right after opening the door made the **Open door** button ready again
   sooner than the 4 seconds it rests, and restarted the video details' time [#135].
+- Turning the phone or leaving the screen right after picking a doorbell's photo could
+  leave the old one showing [#135].
 - Android no longer keeps what is typed in the password fields with the saved state
   of the screen.
 - With the phone in landscape, the video covered the call screen's title and did not fit
