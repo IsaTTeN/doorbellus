@@ -36,6 +36,8 @@ pull requests or issues on GitHub.
   sooner than the 4 seconds it rests, and restarted the video details' time [#135].
 - Android no longer keeps what is typed in the password fields with the saved state
   of the screen.
+- With the phone in landscape, the video covered the call screen's title and did not fit
+  the screen. The whole picture now shows, with the title and the buttons beside it [#153].
 
 ## [1.0.1] - 2026-12-13
 

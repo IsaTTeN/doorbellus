@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +54,7 @@ fun LiveScreen(
         // under them what it is: clear of the system bars.
         WithIndoorCamera(
             indoorUrl = doorbell.indoorRtspUrl(),
-            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+            modifier = Modifier.align(Alignment.Center).safeDrawingPadding().fillMaxWidth(),
             below = {
                 VideoBadge {
                     Text(text)
@@ -66,7 +67,7 @@ fun LiveScreen(
                 url = doorbell.rtspUrl(),
                 listen = doorbell.listen,
                 onStatus = { status = it },
-                modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+                modifier = Modifier.aspectRatio(CAMERA_ASPECT),
             )
         }
         // Which doorbell this is, and whether its door is open.
