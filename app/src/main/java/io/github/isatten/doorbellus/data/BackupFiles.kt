@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.InputStream
 
 /*
@@ -24,10 +23,7 @@ suspend fun makeBackup(
         val ids = stored[Keys.doorbellIds.name].let {
             it as? String
         }.orEmpty().split(',').filter { it.isNotBlank() }
-        val photos = ids.mapNotNull { id ->
-            homePhotoFile(context, id).takeIf(File::exists)?.let { id to it.readBytes() }
-        }.toMap()
-        encryptBackup(BackupContent(stored, photos), password)
+        encryptBackup(BackupContent(stored, readHomePhotos(context, ids)), password)
     }
 }
 
@@ -60,18 +56,7 @@ private suspend fun replaceAll(
     settings.import(content.settings)
     val language = backupLanguage(content.settings)
     if (language == null) settings.saveLanguage(chosenLanguage(context))
-    withContext(Dispatchers.IO) {
-        homePhotoFile(context, "x").parentFile?.let { dir ->
-            dir.listFiles()?.forEach(File::delete)
-            if (content.homePhotos.isNotEmpty()) dir.mkdirs()
-        }
-        content.homePhotos.forEach { (id, jpeg) ->
-            // An id is a UUID; never let one reach outside the photos folder.
-            if (id.all { it.isLetterOrDigit() || it == '-' }) {
-                homePhotoFile(context, id).writeBytes(jpeg)
-            }
-        }
-    }
+    replaceHomePhotos(context, content.homePhotos)
     return language
 }
 

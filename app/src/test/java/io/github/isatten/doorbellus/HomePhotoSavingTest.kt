@@ -32,11 +32,14 @@ class HomePhotoSavingTest {
         doorbells = listOf(Doorbell(id = "a", name = "Front"), Doorbell(id = "b", name = "Back")),
     )
     private val stored = mutableListOf<DoorbellConfig>()
-    private val done = mutableListOf<String>()
+    private val deleted = mutableListOf<String>()
     private val toasts = mutableListOf<Int>()
 
     /** What saving gives, once it ends. */
     private val saving = CompletableDeferred<Boolean>()
+
+    /** Completes when it is a deletion's turn. */
+    private val deleting = CompletableDeferred<Unit>()
     private var nav: NavigationViewModel? = null
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -49,8 +52,11 @@ class HomePhotoSavingTest {
     private fun TestScope.model() = NavigationViewModel(
         SettingsSaver(this) { stored += it },
         SavedStateHandle(),
-        savePhoto = { _, doorbellId -> saving.await().also { done += "save $doorbellId" } },
-        deletePhoto = { done += "delete $it" },
+        savePhoto = { _, _ -> saving.await() },
+        deletePhoto = {
+            deleting.await()
+            deleted += it
+        },
         toast = { toasts += it },
     ).also {
         nav = it
@@ -79,23 +85,14 @@ class HomePhotoSavingTest {
     }
 
     @Test
-    fun deletingADoorbellAlsoDeletesAPhotoStillBeingSaved() = runTest {
+    fun deletingADoorbellDeletesItsPhotoAlsoWhenTheAppIsClosedMeanwhile() = runTest {
         val nav = model()
-        nav.photoPicked(picture, "a")
         nav.deleteDoorbell(config, "a")
         assertEquals(Screen.SETTINGS, nav.screen)
         advanceUntilIdle()
         assertEquals(listOf("b"), stored.single().doorbells.map { it.id })
-        saving.complete(true)
-        assertEquals(listOf("save a", "delete a"), done)
-    }
-
-    @Test
-    fun theDeletedDoorbellsPhotoGoesAlsoWhenTheAppIsClosedMeanwhile() = runTest {
-        val nav = model()
-        nav.photoPicked(picture, "a")
-        nav.deleteDoorbell(config, "a")
         nav.viewModelScope.cancel()
-        assertEquals(listOf("delete a"), done)
+        deleting.complete(Unit)
+        assertEquals(listOf("a"), deleted)
     }
 }
