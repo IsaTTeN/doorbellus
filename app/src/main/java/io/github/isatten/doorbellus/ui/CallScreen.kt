@@ -3,14 +3,20 @@ package io.github.isatten.doorbellus.ui
 import android.view.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,17 +85,13 @@ internal fun CallScreen(
     // For the video details line.
     var rtspStatus by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
 
-    // Title, video and buttons stacked: nothing covers the picture (the camera's clock
-    // sits on its edges).
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    val messages: @Composable ColumnScope.() -> Unit = {
         Text(
             title,
             color = Color.White,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .statusBarsPadding()
-                .padding(16.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp),
         )
 
         // Answering still shows and plays the door; only the way back is missing.
@@ -135,7 +137,9 @@ internal fun CallScreen(
                 Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
             )
         }
+    }
 
+    val video: @Composable (Modifier) -> Unit = { modifier ->
         // The indoor camera, once answered, under the doorbell's video.
         // Right under the video, small (Settings, Video details): what it is.
         val sipMs = ui.sipFirstImageMs
@@ -149,7 +153,7 @@ internal fun CallScreen(
         }
         WithIndoorCamera(
             indoorUrl = if (call is CallState.Active) doorbell?.indoorRtspUrl() else null,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = modifier,
             below = { if (info != null) VideoBadge { VideoInfoText(info) } },
         ) {
             // After answering, video comes by SIP with the audio (lip sync). Its view sits
@@ -159,7 +163,7 @@ internal fun CallScreen(
                 SipVideo(
                     onSurface = onVideoSurface,
                     onFirstFrame = { actions.videoRendered(call.id) },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
+                    modifier = Modifier.aspectRatio(ratio),
                 )
             }
             val sipVideoShown = call is CallState.Active && sipVideoSize != null
@@ -170,17 +174,53 @@ internal fun CallScreen(
                     url = doorbell.rtspUrl(),
                     listen = doorbell.listen && call is CallState.Incoming,
                     onStatus = { rtspStatus = it },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(CAMERA_ASPECT),
+                    modifier = Modifier.aspectRatio(CAMERA_ASPECT),
                 )
             }
         }
+    }
 
+    val buttons: @Composable () -> Unit = {
         Column(
-            Modifier.navigationBarsPadding().padding(24.dp).fillMaxWidth(),
+            Modifier.padding(24.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CallButtons(ui, actions)
         }
     }
+
+    // Nothing covers the picture (the camera's clock sits on its edges), nor the picture
+    // anything else: title, video and buttons one under another or, on a wide screen (the
+    // phone in landscape), the video with the rest beside it.
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        if (maxWidth > maxHeight && maxWidth >= SIDE_PANEL_WIDTH + MIN_SIDE_VIDEO_WIDTH) {
+            Row(Modifier.fillMaxSize()) {
+                video(Modifier.weight(1f).fillMaxHeight())
+                // On a very short screen it scrolls, and starts at the buttons.
+                Column(
+                    Modifier
+                        .width(SIDE_PANEL_WIDTH)
+                        .verticalScroll(rememberScrollState(), reverseScrolling = true)
+                        .heightIn(min = this@BoxWithConstraints.maxHeight),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.fillMaxWidth(), content = messages)
+                    buttons()
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                messages()
+                video(Modifier.weight(1f).fillMaxWidth())
+                buttons()
+            }
+        }
+    }
 }
+
+/** In landscape, the title and the buttons beside the video: room for three audio buttons. */
+private val SIDE_PANEL_WIDTH = 320.dp
+
+/** With less width than this left for the video, all goes one under another. */
+private val MIN_SIDE_VIDEO_WIDTH = 200.dp
