@@ -16,7 +16,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  */
 @Composable
 fun SipVideo(
-    onSurface: (surface: Surface?, onDetached: () -> Unit) -> Unit,
+    onSurface: (surface: Surface?, onFirstFrame: () -> Unit, onDetached: () -> Unit) -> Unit,
     onFirstFrame: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -24,19 +24,18 @@ fun SipVideo(
         modifier = modifier,
         factory = { context ->
             TextureView(context).apply {
-                var drawn = false
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(
                         st: SurfaceTexture,
                         width: Int,
                         height: Int,
                     ) {
-                        onSurface(Surface(st)) {}
+                        onSurface(Surface(st), onFirstFrame) {}
                     }
 
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                         // Release only once PJSIP has stopped drawing into it.
-                        onSurface(null) { st.release() }
+                        onSurface(null, {}) { st.release() }
                         return false
                     }
 
@@ -45,12 +44,9 @@ fun SipVideo(
                         width: Int,
                         height: Int,
                     ) = Unit
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
-                        if (!drawn) {
-                            drawn = true
-                            onFirstFrame()
-                        }
-                    }
+
+                    // Not a sign of a picture: Android also calls it when only the size changes.
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
                 }
             }
         },

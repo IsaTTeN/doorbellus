@@ -56,7 +56,7 @@ import io.github.isatten.doorbellus.video.VideoSource
 internal fun CallScreen(
     ui: CallUi,
     actions: CallActions,
-    onVideoSurface: (Surface?, () -> Unit) -> Unit,
+    onVideoSurface: (surface: Surface?, onFirstFrame: () -> Unit, onDetached: () -> Unit) -> Unit,
     /** No microphone permission: the visitor won't hear the user, so the screen says so. */
     micMissing: Boolean = false,
 ) {

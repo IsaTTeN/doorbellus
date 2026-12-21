@@ -15,6 +15,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.view.Surface
 import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.log.Log
@@ -36,6 +37,7 @@ import java.util.concurrent.TimeUnit
 class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
     private val thread = HandlerThread("video-tee").apply { start() }
     private val gl = Handler(thread.looper)
+    private val main = Handler(Looper.getMainLooper())
 
     private lateinit var egl: Egl
     private lateinit var program: OesProgram
@@ -49,6 +51,9 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
 
     private var display: EGLSurface? = null
     private var displaySurface: Surface? = null
+
+    /** Told once the first picture is on [display]; null once told. */
+    private var onFirstFrame: (() -> Unit)? = null
     private var encoder: TeeEncoder? = null
 
     init {
@@ -69,14 +74,16 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
 
     /**
      * Shows the video on [surface] (the call screen's), or stops showing it (null); then
-     * [onDetached] runs, once nothing draws into the old one any more.
+     * [onDetached] runs, once nothing draws into the old one any more. [onFirstFrame] runs
+     * on the main thread once the first picture is drawn on [surface].
      */
-    fun setDisplay(surface: Surface?, onDetached: () -> Unit = {}) {
+    fun setDisplay(surface: Surface?, onFirstFrame: () -> Unit, onDetached: () -> Unit) {
         gl.post {
             display?.let { egl.release(it) }
             display = null
             displaySurface?.release()
             displaySurface = surface
+            this.onFirstFrame = onFirstFrame.takeIf { surface != null }
             if (surface != null) {
                 display = runCatching { egl.windowSurface(surface) }
                     .onFailure { Log.e(TAG, "Video: cannot draw on the screen", it) }
@@ -118,7 +125,10 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
                 egl.makeCurrent(surface)
                 GLES20.glViewport(0, 0, egl.width(surface), egl.height(surface))
                 program.draw(texture, matrix)
-                egl.swap(surface)
+                if (egl.swap(surface)) {
+                    onFirstFrame?.let { main.post(it) }
+                    onFirstFrame = null
+                }
             }
             encoder?.takeIf { it.wants(time) }?.let { e ->
                 egl.makeCurrent(e.eglSurface)
