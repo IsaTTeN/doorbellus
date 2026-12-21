@@ -46,6 +46,12 @@
     <string name="service_ready">Waiting for the doorbell</string>
     <string name="ringing">%1$s is ringing</string>
     <string name="in_call">In call with %1$s</string>
+    <string name="calling">Calling %1$s…</string>
+    <string name="call_doorbell">Call</string>
+    <string name="call_cancelled">Call cancelled</string>
+    <string name="call_busy">The doorbell is busy</string>
+    <string name="call_no_answer">The doorbell did not answer</string>
+    <string name="call_unreachable">The doorbell could not be reached</string>
     <string name="call_no_microphone">No microphone permission: you will see and hear the door, but nobody will hear you. Allow the microphone in the app\'s settings.</string>
     <string name="answer">Answer</string>
     <string name="decline">Decline</string>
@@ -128,6 +134,9 @@
     <string name="section_transfer">Call transfer</string>
     <string name="transfer_enabled">Transfer button in calls</string>
     <string name="transfer_enabled_help">Pass an answered doorbell call to another phone in the house, on the same PBX. On Asterisk, this phone\'s endpoint needs trust_id_inbound=yes, or the other phone gets no doorbell video, photo or door code (see the README).</string>
+    <string name="section_call_doorbell">Call the doorbell</string>
+    <string name="call_doorbell_enabled">Call button in Watch live</string>
+    <string name="call_doorbell_enabled_help">Call a doorbell to talk to whoever is at the door and open it, after a call dropped, was hung up by mistake or was missed. The door station answers by itself; then it is a normal call. Shown for a doorbell with its extension set. Your PBX must let this phone dial the doorbell\'s extension.</string>
     <string name="transfer_help">The phones a call can be passed to, with their extension on the PBX. Only these numbers are ever dialled. With none, the call screen has no Transfer button.</string>
     <string name="extension_name">Name</string>
     <string name="extension_number">Extension</string>
@@ -157,6 +166,8 @@
     <string name="result_declined">Declined</string>
     <string name="result_transferred">Transferred to %1$s</string>
     <string name="result_ongoing">In progress</string>
+    <string name="result_called">Called</string>
+    <string name="result_not_connected">Called, not connected</string>
     <string name="section_history">Call history</string>
     <string name="history_days">Keep calls for</string>
     <string name="history_forever">Always</string>

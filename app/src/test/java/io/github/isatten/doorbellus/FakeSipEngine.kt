@@ -50,6 +50,7 @@ internal class FakeSipEngine : SipEngine {
 
     override fun videoRendered(callId: Long) = ask("rendered $callId")
     override fun answer(callId: Long) = ask("answer $callId")
+    override fun callDoorbell(number: String, name: String) = ask("call $number")
     override fun hangUp(callId: Long) = ask("hang up $callId")
     override fun sendDtmf(callId: Long, digits: String) = ask("dtmf $callId $digits")
     override fun setSpeaker(callId: Long, on: Boolean) = ask("speaker $callId $on")

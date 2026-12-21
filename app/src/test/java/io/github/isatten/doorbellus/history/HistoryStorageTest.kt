@@ -91,6 +91,12 @@ class HistoryStorageTest {
         assertEquals(listOf(r), decodeRecords(encodeRecords(listOf(r))))
     }
 
+    @Test fun `a call we placed to the doorbell is stored as ours`() {
+        val r = answered.copy(outgoing = true)
+        assertEquals(listOf(r), decodeRecords(encodeRecords(listOf(r))))
+        assertEquals(false, decodeRecords(encodeRecords(listOf(answered))).single().outgoing)
+    }
+
     @Test fun `an mp4 recorded before its kind was stored has the video`() {
         val text = """[{"id":7,"started":1,"recording":"7.mp4"},""" +
             """{"id":8,"started":2,"recording":"8.m4a"}]"""

@@ -37,6 +37,7 @@ internal enum class SettingsPage(
     HOME_ASSISTANT(R.string.section_home_assistant, R.drawable.ic_home),
     SIP(R.string.section_sip, R.drawable.ic_call),
     TRANSFER(R.string.section_transfer, R.drawable.ic_phone_forwarded),
+    CALL_DOORBELL(R.string.section_call_doorbell, R.drawable.ic_phone_outgoing),
     HISTORY(R.string.section_history_recording, R.drawable.ic_history),
     INTERFACE(R.string.section_interface, R.drawable.ic_tune),
     BACKUP(R.string.section_backup, R.drawable.ic_save),
@@ -82,6 +83,7 @@ internal fun SettingsScreen(
             SettingsPage.HOME_ASSISTANT -> HomeAssistantSettings(config, onChange)
             SettingsPage.SIP -> SipSettings(config, onChange)
             SettingsPage.TRANSFER -> TransferSettings(config, onChange)
+            SettingsPage.CALL_DOORBELL -> CallDoorbellSettings(config, onChange)
             SettingsPage.HISTORY -> {
                 HistorySettings(config, onChange)
                 Section(stringResource(R.string.section_recording))
@@ -128,6 +130,21 @@ private fun SipSettings(
     }
     Field(stringResource(R.string.password), config.sipPassword, password = true) {
         onChange(config.copy(sipPassword = it), false)
+    }
+}
+
+/** Calling a doorbell from its live view (#143): on by default, with what it needs. */
+@Composable
+private fun CallDoorbellSettings(
+    config: DoorbellConfig,
+    onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
+) {
+    SwitchRow(
+        stringResource(R.string.call_doorbell_enabled),
+        config.callDoorbellEnabled,
+        stringResource(R.string.call_doorbell_enabled_help),
+    ) {
+        onChange(config.copy(callDoorbellEnabled = it), true)
     }
 }
 

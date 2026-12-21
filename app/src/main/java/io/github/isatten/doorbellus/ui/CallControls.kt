@@ -75,17 +75,18 @@ import io.github.isatten.doorbellus.ui.theme.Brand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val Green = Color(0xFF2E7D32)
+/** Answer, and Call on the live view. */
+internal val Green = Color(0xFF2E7D32)
 private val Red = Color(0xFFC62828)
 
 /** A 72 dp round button plus 8 dp around it for the door button's ring. */
 private val BUTTON_SLOT = 88.dp
 
 /**
- * The call's buttons: answer and decline while ringing; once answered, hang up and the
- * door, with the loudspeaker and microphone above them, and Transfer between those when
- * there are extensions to transfer to. While a transfer goes on, Cancel and Complete take the
- * place of hang up and the door. None once the call has ended.
+ * The call's buttons: answer and decline while ringing; Cancel while we call the doorbell;
+ * once answered, hang up and the door, with the loudspeaker and microphone above them, and
+ * Transfer between those when there are extensions to transfer to. While a transfer goes on,
+ * Cancel and Complete take the place of hang up and the door. None once the call has ended.
  */
 @Composable
 internal fun CallButtons(ui: CallUi, actions: CallActions) {
@@ -107,6 +108,19 @@ internal fun CallButtons(ui: CallUi, actions: CallActions) {
                     { actions.answer(call.id) },
                 )
             },
+        )
+
+        // Calling the doorbell: Cancel where hang up will be once it answers.
+        is CallState.Outgoing -> TwoSlots(
+            {
+                RoundButton(
+                    stringResource(R.string.cancel),
+                    R.drawable.ic_call_end,
+                    Red,
+                    { actions.hangUp(call.id) },
+                )
+            },
+            {},
         )
 
         is CallState.Active -> {
@@ -573,7 +587,7 @@ private fun ToggleButton(
 
 /** Phone-style call button: a round icon with its label underneath, on one line. */
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     label: String,
     @DrawableRes icon: Int,
     color: Color,

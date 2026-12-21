@@ -203,6 +203,7 @@ internal fun encodeRecords(records: List<CallRecord>): String = JSONArray().appl
                     if (r.recordingVideo) put("recording_video", true)
                     if (r.pinned) put("pinned", true)
                     r.transferredTo?.let { put("transferred_to", it) }
+                    if (r.outgoing) put("outgoing", true)
                 },
         )
     }
@@ -232,6 +233,7 @@ internal fun decodeRecords(text: String): List<CallRecord> {
             ),
             pinned = o.optBoolean("pinned"),
             transferredTo = if (o.has("transferred_to")) o.getString("transferred_to") else null,
+            outgoing = o.optBoolean("outgoing"),
         )
     }
 }

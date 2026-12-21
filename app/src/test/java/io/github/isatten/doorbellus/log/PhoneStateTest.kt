@@ -83,6 +83,14 @@ class CallTagTest {
         )
         assertNotEquals("call-1", next)
     }
+
+    @Test fun `our call to the doorbell gets its own tag, kept once it answers`() {
+        val calling = CallState.Outgoing("Door", 2)
+        val tag = nextCallTag(null, CallState.Idle, calling, 1796734556123)
+        assertEquals("call-20261208T125556123", tag)
+        assertEquals(tag, nextCallTag(tag, calling, calling, 5))
+        assertEquals(tag, nextCallTag(tag, calling, CallState.Active("Door", 2), 5))
+    }
 }
 
 class UploadPaceTest {

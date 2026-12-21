@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,6 +41,8 @@ fun LiveScreen(
     /** Show the small line with the video's source, format, size and first image time (Settings). */
     showVideoInfo: Boolean,
     onClose: () -> Unit,
+    /** Calls this doorbell; null when it cannot be called (no extension, or no SIP account). */
+    onCall: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onClose)
     var status by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
@@ -82,6 +85,19 @@ fun LiveScreen(
                 style = MaterialTheme.typography.titleLarge,
             )
             if (doorState != null) DoorIndicator(doorState)
+        }
+        // Talk to whoever is at the door, and open it: a call, as if the doorbell rang.
+        if (onCall != null) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp),
+            ) {
+                RoundButton(
+                    stringResource(R.string.call_doorbell),
+                    R.drawable.ic_call,
+                    Green,
+                    onCall,
+                )
+            }
         }
     }
 }

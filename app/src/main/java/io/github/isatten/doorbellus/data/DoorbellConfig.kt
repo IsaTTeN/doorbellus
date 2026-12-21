@@ -57,6 +57,8 @@ data class DoorbellConfig(
     val transferEnabled: Boolean = false,
     /** The house extensions a call can be transferred to, in the user's order (#119). */
     val houseExtensions: List<HouseExtension> = emptyList(),
+    /** The live view offers Call, to call the doorbell (#143). On unless the user turns it off. */
+    val callDoorbellEnabled: Boolean = true,
 ) {
     /** Whether answered calls are recorded: recording the video records the voices too. */
     val recordsAudio: Boolean get() = recordCalls || recordVideo

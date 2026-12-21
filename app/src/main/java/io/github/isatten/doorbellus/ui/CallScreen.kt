@@ -47,8 +47,8 @@ import io.github.isatten.doorbellus.video.VideoInfo
 import io.github.isatten.doorbellus.video.VideoSource
 
 /**
- * Incoming / active doorbell call, hybrid video: RTSP while ringing (the door station
- * sends no SIP video before 200 OK), SIP video after answering, in sync with the audio.
+ * Incoming, outgoing or active doorbell call, hybrid video: RTSP while ringing or calling (the
+ * door station sends no SIP video before 200 OK), SIP video once answered, in sync with the audio.
  * When the call ends for any reason, including "answered on another phone", the video
  * closes with the screen.
  */
@@ -72,12 +72,17 @@ internal fun CallScreen(
     val name = doorbell?.name?.trim()?.ifEmpty { null }
     val title = when (call) {
         is CallState.Incoming -> stringResource(R.string.ringing, name ?: call.from)
+        is CallState.Outgoing -> stringResource(R.string.calling, name ?: call.to)
         is CallState.Active -> stringResource(R.string.in_call, name ?: call.from)
         is CallState.Ended -> when (call.reason) {
             EndReason.ANSWERED_ELSEWHERE -> stringResource(R.string.answered_elsewhere)
             EndReason.MISSED -> stringResource(R.string.missed)
             EndReason.HUNG_UP, EndReason.DECLINED -> stringResource(R.string.call_ended)
             EndReason.TRANSFERRED -> stringResource(R.string.transferred_to, call.transferredTo)
+            EndReason.CANCELLED -> stringResource(R.string.call_cancelled)
+            EndReason.BUSY -> stringResource(R.string.call_busy)
+            EndReason.NO_ANSWER -> stringResource(R.string.call_no_answer)
+            EndReason.UNREACHABLE -> stringResource(R.string.call_unreachable)
         }
         CallState.Idle -> ""
     }
@@ -95,7 +100,7 @@ internal fun CallScreen(
         )
 
         // Answering still shows and plays the door; only the way back is missing.
-        if (micMissing && (call is CallState.Incoming || call is CallState.Active)) {
+        if (micMissing && call !is CallState.Ended && call != CallState.Idle) {
             Text(
                 stringResource(R.string.call_no_microphone),
                 color = Color.White,

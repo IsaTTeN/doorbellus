@@ -22,6 +22,32 @@ class BackgroundRulesTest {
     @Test fun `an answered call is in call`() =
         assertEquals(CallAlert.InCall("Door", 7), callAlert(CallState.Active("Door", 7)))
 
+    @Test fun `our call to the doorbell is in call, calling until it answers`() {
+        assertEquals(
+            CallAlert.InCall("Door", 7, calling = true),
+            callAlert(CallState.Outgoing("Door", 7)),
+        )
+        assertEquals(CallAlert.InCall("Door", 7), callAlert(CallState.Active("Door", 7)))
+    }
+
+    @Test fun `our call to the doorbell shows the doorbell's own name`() = assertEquals(
+        CallAlert.InCall("Gate", 7, calling = true),
+        callAlert(
+            CallState.Outgoing("9010", 7, "9010"),
+            listOf(Doorbell(id = "g", name = "Gate", sipCaller = "9010")),
+        ),
+    )
+
+    @Test fun `telecom hears a refused call to the doorbell as remote, a cancelled one as local`() {
+        listOf(EndReason.BUSY, EndReason.NO_ANSWER, EndReason.UNREACHABLE).forEach {
+            assertEquals(DisconnectCause.REMOTE, telecomDisconnectCause(CallState.Ended(it)))
+        }
+        assertEquals(
+            DisconnectCause.LOCAL,
+            telecomDisconnectCause(CallState.Ended(EndReason.CANCELLED)),
+        )
+    }
+
     @Test fun `two calls in a row from the same door are two alerts`() = assertNotEquals(
         callAlert(CallState.Incoming("Door", 1)),
         callAlert(CallState.Incoming("Door", 2)),

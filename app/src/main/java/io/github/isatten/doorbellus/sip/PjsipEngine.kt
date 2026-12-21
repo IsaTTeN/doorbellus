@@ -135,20 +135,7 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun answer(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post
-        // Each call starts with the microphone on (unless the system muted it already), on
-        // the loudspeaker or on headphones if connected. Once only: an answer from the
-        // app and one from a watch at once must not reset the first one's state.
-        val telecom = telecomCall == callId
-        if (!audioControl.answer(callId, telecom)) return@post
-        audio.begin(routing = !telecom)
-        if (telecom && !audioControl.state.value.systemMuteKnown) {
-            // Telecom tells its mute right away; never keep our microphone out for good.
-            pjsip.postDelayed(MUTE_WAIT_MS) {
-                audioControl.systemMuteUnknown(callId)
-                microphoneChanged()
-            }
-        }
-        microphoneChanged()
+        if (!beginAudio(callId)) return@post
         call.answer(
             CallOpParam(true).apply {
                 statusCode = pjsip_status_code.PJSIP_SC_OK
@@ -158,9 +145,74 @@ class PjsipEngine(context: Context) : SipEngine {
         )
     }
 
+    /**
+     * Call [callId]'s audio, as it is answered or placed: the microphone on (unless the
+     * system muted it already), on the loudspeaker or on headphones if connected. Once only:
+     * an answer from the app and one from a watch at once must not reset the first one's
+     * state; false then.
+     */
+    private fun beginAudio(callId: Long): Boolean {
+        val telecom = telecomCall == callId
+        if (!audioControl.answer(callId, telecom)) return false
+        audio.begin(routing = !telecom)
+        if (telecom && !audioControl.state.value.systemMuteKnown) {
+            // Telecom tells its mute right away; never keep our microphone out for good.
+            pjsip.postDelayed(MUTE_WAIT_MS) {
+                audioControl.systemMuteUnknown(callId)
+                microphoneChanged()
+            }
+        }
+        microphoneChanged()
+        return true
+    }
+
+    override fun callDoorbell(number: String, name: String) = post {
+        if (current != null) return@post // one call at a time
+        val ep = endpoint ?: return@post
+        val acc = account ?: return@post
+        val uri = transferUri(number, sipAccount) ?: return@post
+        val call = DoorCall(acc, ep, NEW_CALL, ++lastCallId, outgoing = true)
+        // The doorbell's extension stays out of the log: it is the user's.
+        Log.i(TAG, "Calling the doorbell")
+        awake.acquire()
+        current = call
+        _call.value = CallState.Outgoing(name, call.id, number.trim())
+        // The user placed it, on screen: its audio starts now, as on answering. No voice
+        // goes out before the door station's media is there.
+        beginAudio(call.id)
+        try {
+            call.makeCall(
+                uri,
+                CallOpParam(true).apply {
+                    opt.audioCount = 1
+                    // Only colour bars go out (setUpFillerVideo), never the camera.
+                    opt.videoCount = 1
+                    opt.textCount = 0 // no real-time text (T.140), which pjsua offers by default
+                },
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not call the doorbell", e)
+            current = null
+            runCatching { audio.end() }.onFailure { Log.e(TAG, "Audio teardown failed", it) }
+            awake.release()
+            call.delete() // never placed: no callback will come for it
+            _call.value = CallState.Ended(EndReason.UNREACHABLE, call.id)
+            return@post
+        }
+        pjsip.postDelayed(OUTGOING_TIMEOUT_MS) {
+            if (current === call && _call.value is CallState.Outgoing) {
+                Log.i(TAG, "The doorbell did not answer: hanging up")
+                call.timedOut = true
+                runCatching { call.hangup(CallOpParam(true)) }
+                    .onFailure { Log.e(TAG, "Could not stop calling the doorbell", it) }
+            }
+        }
+    }
+
     override fun hangUp(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value is CallState.Incoming) call.declined = true
+        if (_call.value is CallState.Outgoing) call.cancelled = true
         call.hangup(
             CallOpParam(true).apply {
                 if (call.declined) statusCode = pjsip_status_code.PJSIP_SC_DECLINE
@@ -578,9 +630,17 @@ class PjsipEngine(context: Context) : SipEngine {
         pjsipCallId: Int,
         /** Ours, never reused (PJSIP reuses its call ids). */
         val id: Long,
+        /** We called the doorbell ([callDoorbell]); else it called us. */
+        val outgoing: Boolean = false,
     ) : Call(acc, pjsipCallId) {
         /** The user declined it while it rang. */
         var declined = false
+
+        /** Ours: the user cancelled it before the door station answered. */
+        var cancelled = false
+
+        /** Ours: the door station did not answer within [OUTGOING_TIMEOUT_MS]. */
+        var timedOut = false
 
         /** On hold for a transfer: our voice goes to the extension instead. */
         var held = false
@@ -607,9 +667,11 @@ class PjsipEngine(context: Context) : SipEngine {
                 return
             }
             when (info.state) {
-                pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED ->
+                pjsip_inv_state.PJSIP_INV_STATE_CONFIRMED -> {
+                    if (_call.value is CallState.Outgoing) Log.i(TAG, "The doorbell answered")
                     _call.value =
                         CallState.Active(displayName(info.remoteUri), id, sipUser(info.remoteUri))
+                }
 
                 pjsip_inv_state.PJSIP_INV_STATE_DISCONNECTED -> {
                     Log.i(TAG, "Call ended: ${info.lastStatusCode} ${info.lastReason}")
@@ -625,6 +687,7 @@ class PjsipEngine(context: Context) : SipEngine {
                         runCatching { call.hangup(CallOpParam(true)) }
                     }
                     val wasRinging = _call.value is CallState.Incoming
+                    val wasCalling = _call.value is CallState.Outgoing
                     // Each step on its own: a failing one must not skip the rest.
                     runCatching { stopRecording() }
                         .onFailure { Log.e(TAG, "Recording teardown failed", it) }
@@ -636,6 +699,14 @@ class PjsipEngine(context: Context) : SipEngine {
                     _call.value = if (transferred != null) {
                         Log.i(TAG, "Call transferred")
                         CallState.Ended(EndReason.TRANSFERRED, id, transferred)
+                    } else if (outgoing) {
+                        val reason = outgoingEndReason(
+                            answered = !wasCalling,
+                            code = info.lastStatusCode,
+                            cancelled = cancelled,
+                            timedOut = timedOut,
+                        )
+                        CallState.Ended(reason, id)
                     } else {
                         CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
                     }
@@ -1059,5 +1130,8 @@ class PjsipEngine(context: Context) : SipEngine {
 
         /** How long our microphone waits for Telecom's mute before going on without it. */
         const val MUTE_WAIT_MS = 2000L
+
+        /** PJSUA_INVALID_ID: a call we are about to place, which PJSIP has no id for yet. */
+        const val NEW_CALL = -1
     }
 }

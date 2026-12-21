@@ -146,6 +146,36 @@ class EndReasonTest {
     )
 }
 
+class OutgoingEndReasonTest {
+    @Test fun `answered call to the doorbell that ends is hung up`() =
+        assertEquals(EndReason.HUNG_UP, outgoingEndReason(answered = true, code = 200))
+
+    @Test fun `answered wins over a later error code`() =
+        assertEquals(EndReason.HUNG_UP, outgoingEndReason(answered = true, code = 486))
+
+    @Test fun `cancelled here before it answered`() = assertEquals(
+        EndReason.CANCELLED,
+        outgoingEndReason(answered = false, code = 487, cancelled = true),
+    )
+
+    @Test fun `our own timeout is no answer`() = assertEquals(
+        EndReason.NO_ANSWER,
+        outgoingEndReason(answered = false, code = 487, timedOut = true),
+    )
+
+    @Test fun `busy codes`() = listOf(486, 600, 603).forEach {
+        assertEquals("$it", EndReason.BUSY, outgoingEndReason(answered = false, code = it))
+    }
+
+    @Test fun `unanswered codes`() = listOf(408, 480, 487).forEach {
+        assertEquals("$it", EndReason.NO_ANSWER, outgoingEndReason(answered = false, code = it))
+    }
+
+    @Test fun `anything else is unreachable`() = listOf(0, 403, 404, 488, 500, 503).forEach {
+        assertEquals("$it", EndReason.UNREACHABLE, outgoingEndReason(answered = false, code = it))
+    }
+}
+
 class RegistrationStateTest {
     @Test fun `active registration is registered`() = assertEquals(
         RegistrationState.Registered,

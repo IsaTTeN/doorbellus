@@ -116,7 +116,8 @@ internal fun standbyBucketName(bucket: Int): String = when (bucket) {
 /**
  * Tag that ties every log line of one doorbell call together ("call" field), so a call
  * can be followed from the first ring to the hang-up. A new tag when a call starts
- * ringing; kept while it rings, goes on and is shown as ended; cleared when idle.
+ * ringing, or we call a doorbell; kept while it rings, goes on and is shown as ended;
+ * cleared when idle.
  */
 internal fun nextCallTag(
     previousTag: String?,
@@ -127,6 +128,13 @@ internal fun nextCallTag(
     CallState.Idle -> null
     is CallState.Incoming ->
         if (previousTag == null || previousState !is CallState.Incoming) {
+            callTag(nowMs)
+        } else {
+            previousTag
+        }
+    // Our call to the doorbell starts its own, as a ringing one does.
+    is CallState.Outgoing ->
+        if (previousTag == null || previousState !is CallState.Outgoing) {
             callTag(nowMs)
         } else {
             previousTag

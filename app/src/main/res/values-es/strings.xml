@@ -45,6 +45,12 @@
     <string name="service_ready">Esperando al portero</string>
     <string name="ringing">Llama %1$s</string>
     <string name="in_call">En llamada con %1$s</string>
+    <string name="calling">Llamando a %1$s…</string>
+    <string name="call_doorbell">Llamar</string>
+    <string name="call_cancelled">Llamada cancelada</string>
+    <string name="call_busy">El portero está ocupado</string>
+    <string name="call_no_answer">El portero no ha contestado</string>
+    <string name="call_unreachable">No se ha podido llamar al portero</string>
     <string name="call_no_microphone">Sin permiso de micrófono: verás y oirás la puerta, pero nadie te oirá. Permite el micrófono en los ajustes de la app.</string>
     <string name="answer">Contestar</string>
     <string name="decline">Rechazar</string>
@@ -129,6 +135,9 @@
     <string name="section_transfer">Transferir llamadas</string>
     <string name="transfer_enabled">Botón Transferir en las llamadas</string>
     <string name="transfer_enabled_help">Pasa una llamada del portero ya contestada a otro teléfono de casa, en la misma centralita. En Asterisk, el endpoint de este teléfono necesita trust_id_inbound=yes; si no, el otro teléfono no recibe el vídeo, la foto ni el código de la puerta (ver el README).</string>
+    <string name="section_call_doorbell">Llamar al portero</string>
+    <string name="call_doorbell_enabled">Botón Llamar en Ver en directo</string>
+    <string name="call_doorbell_enabled_help">Llama a un portero para hablar con quien está en la puerta y abrirle, si una llamada se cortó, se colgó sin querer o no se contestó. El portero contesta solo; después es una llamada normal. Sale en los porteros que tienen puesta su extensión. Tu centralita debe dejar a este teléfono marcar la extensión del portero.</string>
     <string name="transfer_help">Los teléfonos a los que se puede pasar la llamada, con su extensión en la centralita. Solo se marcan estos números. Sin ninguno, la pantalla de llamada no muestra el botón Transferir.</string>
     <string name="extension_name">Nombre</string>
     <string name="extension_number">Extensión</string>
@@ -158,6 +167,8 @@
     <string name="result_declined">Rechazada</string>
     <string name="result_transferred">Transferida a %1$s</string>
     <string name="result_ongoing">En curso</string>
+    <string name="result_called">Llamada hecha</string>
+    <string name="result_not_connected">Llamada sin conectar</string>
     <string name="section_history">Historial de llamadas</string>
     <string name="history_days">Guardar las llamadas</string>
     <string name="history_forever">Siempre</string>
