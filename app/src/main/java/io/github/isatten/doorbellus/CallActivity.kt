@@ -9,17 +9,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.isatten.doorbellus.background.callScreenDone
 import io.github.isatten.doorbellus.data.withAppLanguage
-import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.callId
-import io.github.isatten.doorbellus.sip.caller
 import io.github.isatten.doorbellus.ui.CallScreen
-import io.github.isatten.doorbellus.ui.rememberDoorState
+import io.github.isatten.doorbellus.ui.CallViewModel
 import io.github.isatten.doorbellus.ui.theme.DoorBellusTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -32,8 +33,9 @@ import kotlinx.coroutines.launch
 class CallActivity : ComponentActivity() {
     private val app get() = application as DoorBellusApp
 
-    /** Answer tapped on the notification: done in onResume, once this screen is visible. */
-    private var pendingAnswer: Long? = null
+    private val model by viewModels<CallViewModel> {
+        viewModelFactory { initializer { CallViewModel(app.settings.config, app.engine) } }
+    }
 
     override fun attachBaseContext(newBase: Context) =
         super.attachBaseContext(withAppLanguage(newBase))
@@ -45,7 +47,7 @@ class CallActivity : ComponentActivity() {
         setTurnScreenOn(true)
         if (savedInstanceState == null) handle(intent) // not again when recreated (rotation)
         // Close once the call is over, also when left in the background (the user went
-        // elsewhere while it rang): the screen's own state only follows while it is visible.
+        // elsewhere while it rang): what the screen shows only follows while it is visible.
         lifecycleScope.launch {
             app.engine.call.first(::callScreenDone)
             finish()
@@ -53,57 +55,19 @@ class CallActivity : ComponentActivity() {
 
         setContent {
             DoorBellusTheme {
-                val loaded by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
-                val call by app.engine.call.collectAsStateWithLifecycle()
-                val videoSize by app.engine.videoSize.collectAsStateWithLifecycle()
-                val audio by app.engine.callAudio.collectAsStateWithLifecycle()
-                val transfer by app.engine.transfer.collectAsStateWithLifecycle()
-                LaunchedEffect(call) { if (callScreenDone(call)) finish() }
-
-                val config = loaded ?: return@DoorBellusTheme
-                if (callScreenDone(call)) return@DoorBellusTheme
-                // Read from Home Assistant only while the call is answered.
-                val doorState by rememberDoorState(
-                    server = config.haServer,
-                    token = config.haToken,
-                    entity = config.doorbellFor(call.caller)?.doorSensor.orEmpty(),
-                    active = call is CallState.Active,
-                )
-                CallScreen(
-                    call = call,
-                    // The calling doorbell; none for an unknown caller.
-                    doorbell = config.doorbellFor(call.caller),
-                    sipVideoSize = videoSize,
-                    showVideoInfo = config.videoInfo,
-                    doorState = doorState,
-                    onVideoSurface = app.videoTee::setDisplay,
-                    onVideoRendered = app.engine::videoRendered,
-                    onAnswer = { call.callId?.let(app.engine::answer) },
-                    onHangUp = { call.callId?.let(app.engine::hangUp) },
-                    onOpenDoor = {
-                        // Only the calling doorbell's own code, never another's.
-                        val code = config.doorbellFor(call.caller)?.dtmfCode.orEmpty()
-                        val id = call.callId
-                        if (id != null && code.isNotBlank()) app.engine.sendDtmf(id, code)
-                    },
-                    onEndedShown = { call.callId?.let(app.engine::acknowledgeEnded) },
-                    audio = audio,
-                    onSpeaker = { on -> call.callId?.let { app.engine.setSpeaker(it, on) } },
-                    onMute = { muted ->
-                        call.callId?.let { app.engine.setMicrophoneMuted(it, muted) }
-                    },
-                    micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
-                        PackageManager.PERMISSION_GRANTED,
-                    transfer = transfer,
-                    transferTargets = config.transferTargets,
-                    onTransfer = { target ->
-                        call.callId?.let {
-                            app.engine.startTransfer(it, target.name, target.number)
-                        }
-                    },
-                    onCompleteTransfer = { call.callId?.let(app.engine::completeTransfer) },
-                    onCancelTransfer = { call.callId?.let(app.engine::cancelTransfer) },
-                )
+                val ui by model.ui.collectAsStateWithLifecycle()
+                val shown = ui ?: return@DoorBellusTheme
+                // Anew for each call: nothing held or drawn in one passes to the next, also
+                // when one replaced the other with the screen hidden.
+                key(shown.call.callId) {
+                    CallScreen(
+                        ui = shown,
+                        actions = model,
+                        onVideoSurface = app.videoTee::setDisplay,
+                        micMissing = checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+                            PackageManager.PERMISSION_GRANTED,
+                    )
+                }
             }
         }
     }
@@ -115,10 +79,7 @@ class CallActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Answer only now: visible, the app may use the microphone (Android 17 silences a
-        // call answered from the background, e.g. right after a restart).
-        pendingAnswer?.let(app.engine::answer) // ignored if that call is over
-        pendingAnswer = null
+        model.onVisible() // answers now, if Answer was tapped on the notification
     }
 
     /**
@@ -127,7 +88,7 @@ class CallActivity : ComponentActivity() {
      */
     private fun handle(intent: Intent?) {
         if (intent?.action != ACTION_ANSWER) return
-        pendingAnswer = intent.getLongExtra(EXTRA_CALL_ID, -1).takeIf { it >= 0 }
+        intent.getLongExtra(EXTRA_CALL_ID, -1).takeIf { it >= 0 }?.let(model::answerOnceVisible)
         setIntent(Intent(intent).setAction(Intent.ACTION_VIEW))
     }
 

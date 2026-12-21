@@ -41,4 +41,14 @@ class DoorButtonRulesTest {
     @Test fun `the hold is long enough to be deliberate`() = assertTrue(DOOR_HOLD_MS >= 1_500)
 
     @Test fun `the answer guard covers a double tap`() = assertTrue(DOOR_ANSWER_GUARD_MS >= 500)
+
+    @Test fun `guarding and resting say when they end`() {
+        assertEquals(400L, doorButtonWaitMs(DoorButtonPhase.ANSWER_GUARD, 600, null))
+        assertEquals(3_000L, doorButtonWaitMs(DoorButtonPhase.SENT, 600, 1_000))
+    }
+
+    @Test fun `ready or without a code, nothing changes by itself`() {
+        assertEquals(null, doorButtonWaitMs(DoorButtonPhase.READY, 5_000, null))
+        assertEquals(null, doorButtonWaitMs(DoorButtonPhase.NO_CODE, 0, null))
+    }
 }

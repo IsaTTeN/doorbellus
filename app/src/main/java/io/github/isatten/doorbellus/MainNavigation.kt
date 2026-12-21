@@ -150,7 +150,6 @@ private fun LiveRoute(config: DoorbellConfig, liveId: String?, onClose: () -> Un
         server = config.haServer,
         token = config.haToken,
         entity = watched?.doorSensor.orEmpty(),
-        active = watched != null,
     )
     if (watched != null) {
         LiveScreen(watched, doorState, config.videoInfo, onClose = onClose)

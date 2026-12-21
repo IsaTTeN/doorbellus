@@ -296,7 +296,9 @@ class PjsipEngine(context: Context) : SipEngine {
         }
     }
 
-    override fun videoRendered() = post {
+    override fun videoRendered(callId: Long) = post {
+        // Not once that call is over: the next one would start without its RTSP picture.
+        if ((_call.value as? CallState.Active)?.id != callId) return@post
         if (_videoSize.value != null) return@post
         current?.dropGoneVideoWindow()
         val size = videoWindow?.info?.size

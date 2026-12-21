@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URI
@@ -97,6 +99,16 @@ private suspend fun readDoorState(url: String, token: String): DoorState =
  */
 fun doorStates(url: String, token: String): Flow<DoorState> =
     pollDoorState { readDoorState(url, token) }
+
+/**
+ * The state of the door whose sensor is [entity] on [server], as [doorStates]; unknown until
+ * first read. Null when there is nothing to show: no sensor, or Home Assistant not set up.
+ */
+fun doorSensor(server: String, token: String, entity: String): Flow<DoorState?> {
+    val url = if (token.isNotBlank()) haStateUrl(server, entity) else null
+    if (url == null) return flowOf(null)
+    return doorStates(url, token.trim()).onStart { emit(DoorState.UNKNOWN) }
+}
 
 /** [doorStates], reading the sensor with [read]. */
 internal fun pollDoorState(read: suspend () -> DoorState): Flow<DoorState> = flow {
