@@ -17,8 +17,13 @@ class NavigationViewModelTest {
     private val stored = mutableListOf<DoorbellConfig>()
     private val config = DoorbellConfig(doorbells = listOf(Doorbell(id = "a", name = "Front")))
 
-    private fun TestScope.model(saved: SavedStateHandle = SavedStateHandle()) =
-        NavigationViewModel(SettingsSaver(this) { stored += it }, saved)
+    private fun TestScope.model(saved: SavedStateHandle = SavedStateHandle()) = NavigationViewModel(
+        SettingsSaver(this) { stored += it },
+        saved,
+        savePhoto = { _, _ -> true },
+        deletePhoto = {},
+        toast = {},
+    )
 
     /** What Android keeps of [saved] when it stops the process. */
     private fun SavedStateHandle.copy() = SavedStateHandle(keys().associateWith { get<Any?>(it) })
