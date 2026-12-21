@@ -60,6 +60,30 @@ internal fun endReason(
     }
 }
 
+/** How long our call to a doorbell may go unanswered: a door station answers at once. */
+internal const val OUTGOING_TIMEOUT_MS = 30_000L
+
+/**
+ * Why our call to a doorbell ended. Once answered it was simply hung up; before that, the
+ * user cancelled it ([cancelled]), it went unanswered for [OUTGOING_TIMEOUT_MS] ([timedOut]),
+ * or the PBX or the door station refused it with SIP status [code].
+ */
+internal fun outgoingEndReason(
+    answered: Boolean,
+    code: Int,
+    cancelled: Boolean = false,
+    timedOut: Boolean = false,
+): EndReason = when {
+    answered -> EndReason.HUNG_UP
+    cancelled -> EndReason.CANCELLED
+    timedOut -> EndReason.NO_ANSWER
+    // Busy Here, Busy Everywhere, Decline (a door station may refuse a second call so).
+    code == 486 || code == 600 || code == 603 -> EndReason.BUSY
+    // Request Timeout, Temporarily Unavailable (rang, nobody took it), Request Terminated.
+    code == 408 || code == 480 || code == 487 -> EndReason.NO_ANSWER
+    else -> EndReason.UNREACHABLE
+}
+
 /** Registration state after a REGISTER answer (PJSIP onRegState). */
 internal fun registrationState(regIsActive: Boolean, code: Int, reason: String): RegistrationState =
     when {

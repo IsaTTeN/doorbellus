@@ -4,10 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,11 +42,13 @@ fun LiveScreen(
     /** Show the small line with the video's source, format, size and first image time (Settings). */
     showVideoInfo: Boolean,
     onClose: () -> Unit,
+    /** Calls this doorbell; null when it cannot be called (no extension, or no SIP account). */
+    onCall: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onClose)
     var status by remember { mutableStateOf<RtspStatus>(RtspStatus.Connecting) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val text = when (val s = status) {
             RtspStatus.Connecting -> stringResource(R.string.connecting)
             is RtspStatus.Playing -> stringResource(R.string.live)
@@ -82,6 +86,24 @@ fun LiveScreen(
                 style = MaterialTheme.typography.titleLarge,
             )
             if (doorState != null) DoorIndicator(doorState)
+        }
+        // Talk to whoever is at the door, and open it: a call, as if the doorbell rang. Under
+        // the picture; in landscape, where the picture takes the whole height, beside it.
+        if (onCall != null) {
+            val wide = maxWidth > maxHeight
+            Box(
+                Modifier
+                    .align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(if (wide) 8.dp else 24.dp), // narrow beside the picture
+            ) {
+                RoundButton(
+                    stringResource(R.string.call_doorbell),
+                    R.drawable.ic_call,
+                    Green,
+                    onCall,
+                )
+            }
         }
     }
 }

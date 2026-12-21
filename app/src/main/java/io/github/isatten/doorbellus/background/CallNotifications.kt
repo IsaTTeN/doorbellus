@@ -139,17 +139,23 @@ internal class CallNotifications(private val context: Context) {
     private fun ongoing(alert: CallAlert.InCall): Notification =
         NotificationCompat.Builder(context, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.in_call, alert.from))
+            .setContentTitle(
+                context.getString(
+                    if (alert.calling) R.string.calling else R.string.in_call,
+                    alert.from,
+                ),
+            )
             .setStyle(
                 NotificationCompat.CallStyle.forOngoingCall(
                     caller(alert.from),
-                    hangUp(alert.callId),
+                    hangUp(alert.callId), // also cancels our call to the doorbell
                 ),
             )
             .setContentIntent(callScreen(alert.callId, REQUEST_SHOW))
             .setOngoing(true)
             .setSilent(true)
-            .setUsesChronometer(true)
+            // The talk time, from when the door station answered (posted anew then).
+            .setUsesChronometer(!alert.calling)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()

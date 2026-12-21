@@ -49,7 +49,18 @@ interface SipEngine {
      */
     fun answer(callId: Long)
 
-    /** Decline call [callId] while ringing, or end it once answered (ignored if not current). */
+    /**
+     * Calls the doorbell at extension [number] (shown as [name]), with audio and video: the
+     * door station answers by itself, and from then on it is a normal call. Ignored while
+     * another call goes on, or if [number] is not an extension ([isExtensionNumber]): never
+     * free text.
+     */
+    fun callDoorbell(number: String, name: String)
+
+    /**
+     * Decline call [callId] while ringing, cancel it while calling, or end it once answered
+     * (ignored if not current).
+     */
     fun hangUp(callId: Long)
 
     /** Sends the door code in call [callId]; groups still pending are dropped if it ends. */
@@ -170,6 +181,18 @@ enum class EndReason {
 
     /** Passed to another extension of the house ([CallState.Ended.transferredTo]). */
     TRANSFERRED,
+
+    /** Our call to the doorbell, cancelled here before it answered. */
+    CANCELLED,
+
+    /** Our call to the doorbell: it is in another call. */
+    BUSY,
+
+    /** Our call to the doorbell: it did not answer in time. */
+    NO_ANSWER,
+
+    /** Our call to the doorbell: the PBX could not put it through (unknown, offline, not allowed). */
+    UNREACHABLE,
 }
 
 /**
@@ -181,6 +204,9 @@ sealed interface CallState {
 
     /** [from]: the caller's name for display; [caller]: its SIP user (extension), to tell doorbells apart. */
     data class Incoming(val from: String, val id: Long = 0, val caller: String = "") : CallState
+
+    /** We call the doorbell [to] (its name for display) at extension [caller]; not answered yet. */
+    data class Outgoing(val to: String, val id: Long = 0, val caller: String = "") : CallState
     data class Active(val from: String, val id: Long = 0, val caller: String = "") : CallState
 
     /** [transferredTo]: the extension's name when [reason] is [EndReason.TRANSFERRED]. */
@@ -192,6 +218,7 @@ sealed interface CallState {
 val CallState.caller: String
     get() = when (this) {
         is CallState.Incoming -> caller
+        is CallState.Outgoing -> caller
         is CallState.Active -> caller
         else -> ""
     }
@@ -200,6 +227,7 @@ val CallState.caller: String
 val CallState.callId: Long?
     get() = when (this) {
         is CallState.Incoming -> id
+        is CallState.Outgoing -> id
         is CallState.Active -> id
         is CallState.Ended -> id
         CallState.Idle -> null

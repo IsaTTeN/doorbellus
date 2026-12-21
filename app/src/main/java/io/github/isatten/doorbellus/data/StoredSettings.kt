@@ -46,6 +46,7 @@ internal object Keys {
     val haToken = stringPreferencesKey("ha_token")
     val transferEnabled = booleanPreferencesKey("transfer_enabled")
     val houseExtensions = stringPreferencesKey("house_extensions") // see encodeExtensions
+    val callDoorbellEnabled = booleanPreferencesKey("call_doorbell_enabled")
 
     // The app's language, as chosen (see AppLanguage.kt): Android applies it, this copy
     // goes into backups.
@@ -83,6 +84,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     this[Keys.haToken] = config.haToken.trim()
     this[Keys.transferEnabled] = config.transferEnabled
     this[Keys.houseExtensions] = encodeExtensions(config.houseExtensions)
+    this[Keys.callDoorbellEnabled] = config.callDoorbellEnabled
 }
 
 /** Stores [doorbells] in this order, and forgets the keys of any doorbell no longer there. */
@@ -149,6 +151,7 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     haToken = this[Keys.haToken].orEmpty(),
     transferEnabled = this[Keys.transferEnabled] ?: false,
     houseExtensions = decodeExtensions(this[Keys.houseExtensions].orEmpty()),
+    callDoorbellEnabled = this[Keys.callDoorbellEnabled] ?: true,
 )
 
 private fun Preferences.doorbell(id: String): Doorbell {

@@ -37,6 +37,7 @@ import io.github.isatten.doorbellus.history.PICKER_START
 import io.github.isatten.doorbellus.history.folderName
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.isExtensionNumber
 import io.github.isatten.doorbellus.ui.CallsScreen
 import io.github.isatten.doorbellus.ui.CallsViewModel
 import io.github.isatten.doorbellus.ui.DoorbellScreen
@@ -78,7 +79,12 @@ internal fun MainNavigation(
 
     val config = loaded ?: return
     when (screen) {
-        Screen.LIVE -> LiveRoute(config, nav.liveId, onClose = { nav.show(Screen.HOME) })
+        Screen.LIVE -> LiveRoute(
+            config,
+            nav.liveId,
+            onCall = app.engine::callDoorbell,
+            onClose = { nav.show(Screen.HOME) },
+        )
 
         else -> Scaffold(Modifier.fillMaxSize()) { padding ->
             // After Android stopped the process, Settings comes back on the stored settings.
@@ -143,7 +149,13 @@ internal fun MainNavigation(
 
 /** The live view of the doorbell [liveId]; back home if it was deleted meanwhile. */
 @Composable
-private fun LiveRoute(config: DoorbellConfig, liveId: String?, onClose: () -> Unit) {
+private fun LiveRoute(
+    config: DoorbellConfig,
+    liveId: String?,
+    /** Calls a doorbell at its extension, shown as its name. */
+    onCall: (number: String, name: String) -> Unit,
+    onClose: () -> Unit,
+) {
     val watched = config.doorbells.firstOrNull { it.id == liveId }
     // The door sensor is read only while this screen is open.
     val doorState by rememberDoorState(
@@ -152,7 +164,24 @@ private fun LiveRoute(config: DoorbellConfig, liveId: String?, onClose: () -> Un
         entity = watched?.doorSensor.orEmpty(),
     )
     if (watched != null) {
-        LiveScreen(watched, doorState, config.videoInfo, onClose = onClose)
+        // Only a doorbell with its own extension, on a phone with a SIP line, and only while
+        // Settings → Call the doorbell is on.
+        val callable = config.callDoorbellEnabled && isExtensionNumber(watched.sipCaller) &&
+            config.sipAccount() != null
+        LiveScreen(
+            watched,
+            doorState,
+            config.videoInfo,
+            onClose = onClose,
+            onCall = if (callable) {
+                {
+                    val number = watched.sipCaller.trim()
+                    onCall(number, watched.name.trim().ifEmpty { number })
+                }
+            } else {
+                null
+            },
+        )
     } else {
         LaunchedEffect(Unit) { onClose() } // deleted meanwhile
     }

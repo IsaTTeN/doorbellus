@@ -53,6 +53,36 @@ class CallRecordTest {
         ),
     )
 
+    @Test fun `our call to the doorbell that it answered`() = assertEquals(
+        CallRecord(
+            7,
+            startedAt = 100,
+            doorbellId = "f",
+            doorbellName = "Front door",
+            result = CallResult.ANSWERED,
+            answeredAt = 900,
+            endedAt = 5_000,
+            outgoing = true,
+        ),
+        run(
+            CallState.Outgoing("Front door", 7, "9010") to 100,
+            CallState.Active("Door", 7, "9010") to 900,
+            CallState.Ended(EndReason.HUNG_UP, 7) to 5_000,
+        ),
+    )
+
+    @Test fun `our call to the doorbell that never got through is not connected`() {
+        listOf(EndReason.CANCELLED, EndReason.BUSY, EndReason.NO_ANSWER, EndReason.UNREACHABLE)
+            .forEach {
+                val record = run(
+                    CallState.Outgoing("Front door", 7, "9010") to 1,
+                    CallState.Ended(it, 7) to 9,
+                )
+                assertEquals("$it", CallResult.NOT_CONNECTED, record?.result)
+                assertEquals("$it", null, record?.talkMs)
+            }
+    }
+
     @Test fun `a call that just ended was not transferred`() = assertNull(
         run(
             CallState.Incoming("Door", 7, "9010") to 100,

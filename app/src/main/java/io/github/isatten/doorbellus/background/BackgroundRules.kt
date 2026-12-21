@@ -22,8 +22,11 @@ internal sealed interface CallAlert {
     /** Ringing: call notification with the ringtone (full screen when locked). */
     data class Ring(val from: String, val callId: Long) : CallAlert
 
-    /** Answered: ongoing call notification, microphone allowed in background. */
-    data class InCall(val from: String, val callId: Long) : CallAlert
+    /**
+     * Answered, or we call the doorbell ([calling]: not answered yet): ongoing call
+     * notification, microphone allowed in background.
+     */
+    data class InCall(val from: String, val callId: Long, val calling: Boolean = false) : CallAlert
 }
 
 /** Who a call shows as calling: its doorbell's name, or the PBX's caller name. */
@@ -36,6 +39,11 @@ internal fun callAlert(state: CallState, doorbells: List<Doorbell> = emptyList()
         is CallState.Incoming -> CallAlert.Ring(
             callerName(state.from, state.caller, doorbells),
             state.id,
+        )
+        is CallState.Outgoing -> CallAlert.InCall(
+            callerName(state.to, state.caller, doorbells),
+            state.id,
+            calling = true,
         )
         is CallState.Active -> CallAlert.InCall(
             callerName(state.from, state.caller, doorbells),
@@ -117,8 +125,10 @@ internal fun telecomDisconnectCause(state: CallState): Int = when (state) {
     is CallState.Ended -> when (state.reason) {
         EndReason.MISSED -> DisconnectCause.MISSED
         EndReason.ANSWERED_ELSEWHERE -> DisconnectCause.REMOTE
-        EndReason.HUNG_UP, EndReason.TRANSFERRED -> DisconnectCause.LOCAL
+        EndReason.HUNG_UP, EndReason.TRANSFERRED, EndReason.CANCELLED -> DisconnectCause.LOCAL
         EndReason.DECLINED -> DisconnectCause.REJECTED
+        // Our call to the doorbell, refused or unanswered on its side.
+        EndReason.BUSY, EndReason.NO_ANSWER, EndReason.UNREACHABLE -> DisconnectCause.REMOTE
     }
     else -> DisconnectCause.LOCAL
 }

@@ -66,13 +66,20 @@ internal class TelecomCalls(
         val id = live.callId ?: return
         val from = when (live) {
             is CallState.Incoming -> live.from
+            is CallState.Outgoing -> live.to
             is CallState.Active -> live.from
             else -> return
         }
+        // Our call to the doorbell: Telecom shows it dialling until the door station answers.
+        val outgoing = live is CallState.Outgoing
         val attributes = CallAttributesCompat(
             displayName = displayName(from, live.caller),
             address = Uri.fromParts("sip", from, null),
-            direction = CallAttributesCompat.DIRECTION_INCOMING,
+            direction = if (outgoing) {
+                CallAttributesCompat.DIRECTION_OUTGOING
+            } else {
+                CallAttributesCompat.DIRECTION_INCOMING
+            },
             callType = CallAttributesCompat.CALL_TYPE_VIDEO_CALL,
             callCapabilities = 0, // no hold: a door station call cannot wait
         )
@@ -121,7 +128,11 @@ internal class TelecomCalls(
                             last = it
                             if (it is CallState.Active && it.id == id && !answeredBySystem) {
                                 answeredBySystem = true // tell Telecom only once
-                                log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
+                                if (outgoing) {
+                                    log("set active", setActive()) // the door station answered
+                                } else {
+                                    log("answer", answer(CallAttributesCompat.CALL_TYPE_VIDEO_CALL))
+                                }
                             }
                             // Once Telecom has it answered: endpoint requests before that may be refused.
                             if (it is CallState.Active && it.id == id && audio == null) {
@@ -178,5 +189,6 @@ internal class TelecomCalls(
     }
 }
 
-/** Ringing or answered. */
-private val CallState.isLive: Boolean get() = this is CallState.Incoming || this is CallState.Active
+/** Ringing, calling the doorbell, or answered. */
+private val CallState.isLive: Boolean
+    get() = this is CallState.Incoming || this is CallState.Outgoing || this is CallState.Active

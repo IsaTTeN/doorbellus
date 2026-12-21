@@ -64,6 +64,7 @@ internal fun SettingsIndex(
         Group(stringResource(R.string.section_calls))
         Page(SettingsPage.SIP, sipSummary(config), isError = config.isSipServerInvalid)
         Page(SettingsPage.TRANSFER, onOff(config.transferEnabled))
+        Page(SettingsPage.CALL_DOORBELL, onOff(config.callDoorbellEnabled))
         Page(
             SettingsPage.HISTORY,
             historyDays(config.historyDays) + " · " + stringResource(

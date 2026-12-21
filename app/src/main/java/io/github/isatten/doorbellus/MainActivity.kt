@@ -104,7 +104,9 @@ class MainActivity : ComponentActivity() {
             // is visible, also under a dialog or in split screen.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.engine.call.collect {
-                    if (it is CallState.Incoming || it is CallState.Active) {
+                    if (it is CallState.Incoming || it is CallState.Outgoing ||
+                        it is CallState.Active
+                    ) {
                         startActivity(CallActivity.intent(this@MainActivity))
                     }
                 }

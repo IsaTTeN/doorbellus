@@ -306,7 +306,9 @@ private fun callSummary(record: CallRecord): String {
     } else {
         stringResource(
             when (record.result) {
-                CallResult.ANSWERED -> R.string.result_answered
+                CallResult.ANSWERED ->
+                    if (record.outgoing) R.string.result_called else R.string.result_answered
+                CallResult.NOT_CONNECTED -> R.string.result_not_connected
                 CallResult.ANSWERED_ELSEWHERE -> R.string.result_answered_elsewhere
                 CallResult.MISSED -> R.string.result_missed
                 CallResult.DECLINED -> R.string.result_declined

@@ -21,6 +21,9 @@ enum class CallResult(
     ANSWERED_ELSEWHERE("answered_elsewhere"),
     MISSED("missed"),
     DECLINED("declined"),
+
+    /** Our call to the doorbell never got through: cancelled, busy, unanswered, unreachable. */
+    NOT_CONNECTED("not_connected"),
     ;
 
     companion object {
@@ -43,6 +46,7 @@ enum class CallResult(
  * @param recordingBytes the recording's size; null if unknown (recorded before it was kept).
  * @param recordingVideo whether the recording has the video, or only the voices.
  * @param transferredTo the name of the house extension it was transferred to; null if none.
+ * @param outgoing we called the doorbell, rather than it calling us.
  * @param pinned kept by the user: no cleanup deletes it (days, space, Delete all);
  *   only the user, one by one.
  */
@@ -61,6 +65,8 @@ data class CallRecord(
     val pinned: Boolean = false,
     /** The house extension's name it was passed to; null if it was not transferred. */
     val transferredTo: String? = null,
+    /** We called the doorbell ([CallState.Outgoing]); else it called us. */
+    val outgoing: Boolean = false,
 ) {
     /** How long it was answered; null if it was not answered here or has not ended. */
     val talkMs: Long?
@@ -89,8 +95,19 @@ internal fun followCall(
             doorbellName = doorbell?.name?.trim()?.ifEmpty { null } ?: state.from,
         )
     }
+    is CallState.Outgoing -> record?.takeIf { it.id == state.id } ?: run {
+        val doorbell = doorbells.forCaller(state.caller)
+        CallRecord(
+            id = state.id,
+            startedAt = now,
+            doorbellId = doorbell?.id.orEmpty(),
+            doorbellName = doorbell?.name?.trim()?.ifEmpty { null } ?: state.to,
+            outgoing = true,
+        )
+    }
     is CallState.Active -> when {
-        record == null || record.id != state.id -> null // not seen ringing: not ours to start
+        // Not seen ringing or calling: not ours to start.
+        record == null || record.id != state.id -> null
         record.answeredAt != null -> record
         else -> record.copy(answeredAt = now)
     }
@@ -99,7 +116,11 @@ internal fun followCall(
         record.endedAt != null -> record
         else -> record.copy(
             endedAt = now,
-            result = callResult(state.reason, answered = record.answeredAt != null),
+            result = callResult(
+                state.reason,
+                answered = record.answeredAt != null,
+                outgoing = record.outgoing,
+            ),
             transferredTo = state.transferredTo.takeIf {
                 state.reason == EndReason.TRANSFERRED && it.isNotBlank()
             },
@@ -108,8 +129,13 @@ internal fun followCall(
     CallState.Idle -> null
 }
 
-internal fun callResult(reason: EndReason, answered: Boolean): CallResult = when {
+internal fun callResult(
+    reason: EndReason,
+    answered: Boolean,
+    outgoing: Boolean = false,
+): CallResult = when {
     answered -> CallResult.ANSWERED
+    outgoing -> CallResult.NOT_CONNECTED
     reason == EndReason.ANSWERED_ELSEWHERE -> CallResult.ANSWERED_ELSEWHERE
     reason == EndReason.DECLINED -> CallResult.DECLINED
     else -> CallResult.MISSED

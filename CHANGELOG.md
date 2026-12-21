@@ -19,6 +19,14 @@ pull requests or issues on GitHub.
   gets the door's video and can open its door (before that, its door code would only
   reach the transferring phone). The transferring phone sends it no video of
   its own.
+- Call a doorbell from its live view [#143], to talk to whoever is at the door and open
+  it after a call dropped, was hung up by mistake or was missed. **Call** shows for a
+  doorbell with its extension set (Settings → the doorbell → Doorbell extension). The door
+  station answers by itself, and from then on it is a normal call: video, door code,
+  recording and transfer. While it connects the screen says "Calling…" with **Cancel**;
+  if the doorbell is busy, does not answer within 30 seconds or cannot be reached, the
+  screen says so. The history shows it as "Called" or "Called, not connected". On by
+  default: Settings → Call the doorbell turns it off.
 
 ### Changed
 - Settings opens on a short list, as Android's own: the doorbells, and a page for each
