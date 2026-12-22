@@ -23,6 +23,7 @@ import io.github.isatten.doorbellus.background.shouldRunService
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.SettingsSaver
+import io.github.isatten.doorbellus.data.callDoorbell
 import io.github.isatten.doorbellus.data.deleteHomePhoto
 import io.github.isatten.doorbellus.data.homePhotoFile
 import io.github.isatten.doorbellus.data.newDoorbellId
@@ -36,7 +37,6 @@ import io.github.isatten.doorbellus.history.PICKER_START
 import io.github.isatten.doorbellus.history.folderName
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
-import io.github.isatten.doorbellus.sip.isExtensionNumber
 import io.github.isatten.doorbellus.ui.CallsScreen
 import io.github.isatten.doorbellus.ui.CallsViewModel
 import io.github.isatten.doorbellus.ui.DoorbellScreen
@@ -89,7 +89,7 @@ internal fun MainNavigation(
         Screen.LIVE -> LiveRoute(
             config,
             nav.liveId,
-            onCall = app.engine::callDoorbell,
+            onCall = { app.engine.callDoorbell(it) },
             onClose = { nav.show(Screen.HOME) },
         )
 
@@ -112,6 +112,11 @@ internal fun MainNavigation(
             } else if (screen == Screen.CALLS) {
                 CallsRoute(
                     history = app.history,
+                    canCall = { config.canCall(config.doorbells.firstOrNull { d -> d.id == it }) },
+                    onCall = { id ->
+                        config.doorbells.firstOrNull { it.id == id }
+                            ?.let { app.engine.callDoorbell(it) }
+                    },
                     onPlay = onPlay,
                     onShare = onShare,
                     onBack = { nav.show(Screen.HOME) },
@@ -160,8 +165,8 @@ internal fun MainNavigation(
 private fun LiveRoute(
     config: DoorbellConfig,
     liveId: String?,
-    /** Calls a doorbell at its extension, shown as its name. */
-    onCall: (number: String, name: String) -> Unit,
+    /** Calls a doorbell (see DoorbellConfig.canCall). */
+    onCall: (Doorbell) -> Unit,
     onClose: () -> Unit,
 ) {
     val watched = config.doorbells.firstOrNull { it.id == liveId }
@@ -172,23 +177,12 @@ private fun LiveRoute(
         entity = watched?.doorSensor.orEmpty(),
     )
     if (watched != null) {
-        // Only a doorbell with its own extension, on a phone with a SIP line, and only while
-        // Settings → Call the doorbell is on.
-        val callable = config.callDoorbellEnabled && isExtensionNumber(watched.sipCaller) &&
-            config.sipAccount() != null
         LiveScreen(
             watched,
             doorState,
             config.videoInfo,
             onClose = onClose,
-            onCall = if (callable) {
-                {
-                    val number = watched.sipCaller.trim()
-                    onCall(number, watched.name.trim().ifEmpty { number })
-                }
-            } else {
-                null
-            },
+            onCall = if (config.canCall(watched)) ({ onCall(watched) }) else null,
         )
     } else {
         LaunchedEffect(Unit) { onClose() } // deleted meanwhile
@@ -238,6 +232,10 @@ private fun CallsRoute(
     history: CallHistory,
     onPlay: (CallRecord) -> Unit,
     onShare: (CallRecord) -> Unit,
+    /** Whether the doorbell with this id can be called back. */
+    canCall: (doorbellId: String) -> Boolean,
+    /** Calls back the doorbell with this id. */
+    onCall: (doorbellId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -252,6 +250,8 @@ private fun CallsRoute(
         onDelete = calls::delete,
         onPin = calls::setPinned,
         onClear = calls::clear,
+        canCall = { canCall(it.doorbellId) },
+        onCall = { onCall(it.doorbellId) },
         onBack = onBack,
         modifier = modifier,
     )

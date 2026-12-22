@@ -172,9 +172,9 @@ internal fun CallScreen(
                 )
             }
             val sipVideoShown = call is CallState.Active && sipVideoSize != null
-            if (call !is CallState.Ended && doorbell != null && doorbell.isCameraComplete &&
-                !sipVideoShown
-            ) {
+            // Also once ended while Call again is offered: is whoever rang still there?
+            val ended = call is CallState.Ended && !ui.callAgain
+            if (!ended && doorbell != null && doorbell.isCameraComplete && !sipVideoShown) {
                 RtspVideo(
                     url = doorbell.rtspUrl(),
                     listen = doorbell.listen && call is CallState.Incoming,

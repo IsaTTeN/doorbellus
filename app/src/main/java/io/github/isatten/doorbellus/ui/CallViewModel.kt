@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.HouseExtension
+import io.github.isatten.doorbellus.data.callDoorbell
 import io.github.isatten.doorbellus.home.DoorState
 import io.github.isatten.doorbellus.home.doorSensor
 import io.github.isatten.doorbellus.sip.CallAudio
 import io.github.isatten.doorbellus.sip.CallState
+import io.github.isatten.doorbellus.sip.EndReason
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.sip.Transfer
 import io.github.isatten.doorbellus.sip.VideoSize
@@ -51,6 +53,11 @@ internal data class CallUi(
     /** The extensions Transfer offers. */
     val transferTargets: List<HouseExtension> = emptyList(),
     val doorButton: DoorButtonPhase = DoorButtonPhase.NO_CODE,
+    /**
+     * The call has ended, and the screen stays a while with Call again and Close: whoever was
+     * at the door may still be there (#143). See [offersCallAgain].
+     */
+    val callAgain: Boolean = false,
 ) {
     /** A transfer has the door on hold: its buttons take the place of the door's. */
     val transferring: Boolean get() = transfer?.inProgress == true
@@ -72,7 +79,34 @@ internal interface CallActions {
 
     /** The SIP video view drew its first picture. */
     fun videoRendered(callId: Long)
+
+    /** Calls the doorbell of the call that just ended ([CallUi.callAgain]). */
+    fun callAgain()
+
+    /** Closes the screen of a call that ended, without calling again. */
+    fun close()
 }
+
+/**
+ * Whether the screen of a call that ended with [reason] offers Call again: whoever was at the
+ * door may still be there, after a missed call, one that dropped or that the door station
+ * hung up, or our own call that did not get through. Not when the user ended it here
+ * ([endedHere]: hung up, declined, cancelled), nor when another phone took it.
+ */
+internal fun offersCallAgain(reason: EndReason, endedHere: Boolean): Boolean = !endedHere &&
+    when (reason) {
+        EndReason.MISSED,
+        EndReason.HUNG_UP,
+        EndReason.BUSY,
+        EndReason.NO_ANSWER,
+        EndReason.UNREACHABLE,
+        -> true
+        EndReason.ANSWERED_ELSEWHERE,
+        EndReason.DECLINED,
+        EndReason.TRANSFERRED,
+        EndReason.CANCELLED,
+        -> false
+    }
 
 /**
  * The call screen: what it shows, put together from the engine, the settings and the door's
@@ -105,6 +139,21 @@ internal class CallViewModel(
     )
 
     private val times = MutableStateFlow(Times())
+
+    /**
+     * The call that just ended, kept on screen with Call again ([CallUi.callAgain]) once the
+     * engine is idle, for [CALL_AGAIN_SHOWN_MS] or until Close; null otherwise.
+     */
+    private val ended = MutableStateFlow<CallUi?>(null)
+
+    /** The call the user ended on this screen: hung up, declined or cancelled. */
+    private var endedHere: Long? = null
+
+    /** The doorbell of the last call that rang, was placed or went on: its end names no caller. */
+    private var lastDoorbell: Pair<Long, Doorbell?>? = null
+
+    /** Call again was tapped: once only, while the engine places it. */
+    private var callingAgain = false
 
     private val config =
         settings.stateIn(viewModelScope, WHILE_VISIBLE, null).filterNotNull()
@@ -142,9 +191,19 @@ internal class CallViewModel(
         engine.callAudio,
         engine.transfer,
     ) { config, call, videoSize, audio, transfer ->
+        val doorbell = if (call is CallState.Ended) {
+            lastDoorbell?.takeIf { it.first == call.id }?.second
+        } else {
+            config.doorbellFor(call.caller).also { d ->
+                call.callId?.let { lastDoorbell = it to d }
+            }
+        }
         CallUi(
             call = call,
-            doorbell = config.doorbellFor(call.caller),
+            doorbell = doorbell,
+            callAgain = call is CallState.Ended &&
+                offersCallAgain(call.reason, endedHere = endedHere == call.id) &&
+                config.canCall(doorbell),
             sipVideoSize = videoSize,
             showVideoInfo = config.videoInfo,
             audio = audio.takeIf { call is CallState.Active && it.callId == call.id },
@@ -153,8 +212,8 @@ internal class CallViewModel(
         ) to sensorOf(config, call)
     }
 
-    /** Null until the settings are read, and once the call is over. */
-    val ui: StateFlow<CallUi?> = combine(engineUi, doorState, times) {
+    /** The engine's call as shown; null while the engine is idle. */
+    private val live: Flow<CallUi?> = combine(engineUi, doorState, times) {
             (ui, sensor),
             (from, door),
             _,
@@ -165,6 +224,13 @@ internal class CallViewModel(
             if (ui.call == CallState.Idle) {
                 emit(null)
                 return@transformLatest
+            }
+            if (ui.call is CallState.Ended) {
+                // Kept past the engine's idle, for Call again.
+                if (ui.callAgain) keepEnded(ui)
+            } else {
+                ended.value = null // a new call takes the screen
+                callingAgain = false
             }
             // The door button depends on the time only while guarding or resting.
             while (true) {
@@ -182,7 +248,42 @@ internal class CallViewModel(
                 delay(doorButtonWaitMs(phase, shownMs, sentMs) ?: break)
             }
         }
+
+    /**
+     * Null until the settings are read, and once the call is over: the engine idle, and no
+     * ended call kept for Call again.
+     */
+    val ui: StateFlow<CallUi?> = combine(live, ended) { now, kept -> now ?: kept }
         .stateIn(viewModelScope, WHILE_VISIBLE, null)
+
+    /**
+     * The screen may close: the call is over and no ended call is kept for Call again. Also
+     * followed while the screen is hidden, where nothing is kept.
+     */
+    val done: Flow<Boolean> =
+        combine(engine.call, ended) { call, kept -> call == CallState.Idle && kept == null }
+
+    /** Keeps [shown], an ended call that offers Call again, for [CALL_AGAIN_SHOWN_MS]. */
+    private fun keepEnded(shown: CallUi) {
+        if (ended.value?.call == shown.call) return
+        ended.value = shown
+        viewModelScope.launch {
+            delay(CALL_AGAIN_SHOWN_MS)
+            ended.compareAndSet(shown, null)
+        }
+    }
+
+    override fun callAgain() {
+        val doorbell = ended.value?.doorbell ?: return
+        if (callingAgain) return
+        callingAgain = true
+        // The screen stays until the engine shows the new call, which then takes its place.
+        engine.callDoorbell(doorbell)
+    }
+
+    override fun close() {
+        ended.value = null
+    }
 
     init {
         // How the call ended shows for a moment, then the engine is idle and the screen closes.
@@ -223,7 +324,10 @@ internal class CallViewModel(
 
     override fun answer(callId: Long) = engine.answer(callId)
 
-    override fun hangUp(callId: Long) = engine.hangUp(callId)
+    override fun hangUp(callId: Long) {
+        endedHere = callId // no Call again for a call ended on purpose
+        engine.hangUp(callId)
+    }
 
     /** Sends the calling doorbell's own code, never another's, and only with the button ready. */
     override fun openDoor(callId: Long) {
@@ -260,6 +364,9 @@ internal class CallViewModel(
     private companion object {
         /** How long the screen shows that the call ended before it closes. */
         const val ENDED_SHOWN_MS = 2_000L
+
+        /** How long the screen of an ended call offers Call again before it closes. */
+        const val CALL_AGAIN_SHOWN_MS = 15_000L
 
         /** A turn of the phone takes less: nothing is read again for it. */
         val WHILE_VISIBLE = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000)

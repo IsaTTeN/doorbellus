@@ -27,6 +27,11 @@ pull requests or issues on GitHub.
   if the doorbell is busy, does not answer within 30 seconds or cannot be reached, the
   screen says so. The history shows it as "Called" or "Called, not connected". On by
   default: Settings → Call the doorbell turns it off.
+- **Call again** [#143]. When a call is missed, drops or is hung up by the door station, or
+  our own call to the doorbell does not get through, the call screen stays 15 seconds with
+  the live picture, **Call again** and **Close**; it closes as before after a call you ended
+  yourself. A call in the history can also be called back. Only for doorbells that can be
+  called (Settings → Call the doorbell).
 
 ### Changed
 - Settings opens on a short list, as Android's own: the doorbells, and a page for each
