@@ -46,6 +46,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -105,7 +106,8 @@ fun StatusLed(connected: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * The doorbells to watch live, each as a picture with its name on it: one fills the width,
- * two side by side, more scroll sideways.
+ * two side by side, more scroll sideways. Never taller than the room given (the phone in
+ * landscape): then narrower, centred.
  */
 @Composable
 fun LiveCards(
@@ -114,22 +116,36 @@ fun LiveCards(
     cameraLed: Boolean,
     onWatch: (doorbellId: String) -> Unit,
 ) {
-    if (doorbells.size <= 1) {
-        doorbells.firstOrNull()?.let {
-            LiveCard(it, photoVersion, cameraLed, Modifier.fillMaxWidth().aspectRatio(16f / 9)) {
-                onWatch(it.id)
+    if (doorbells.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val tallest = if (constraints.hasBoundedHeight) maxHeight else Dp.Infinity
+        if (doorbells.size == 1) {
+            val doorbell = doorbells.single()
+            val width = minOf(maxWidth, tallest * 16f / 9)
+            LiveCard(
+                doorbell,
+                photoVersion,
+                cameraLed,
+                Modifier.width(width).aspectRatio(16f / 9),
+            ) {
+                onWatch(doorbell.id)
             }
-        }
-        return
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = 12.dp
-        val width = (maxWidth - gap) / 2
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            // Taller than the camera's 16:9 when half as wide, so the name leaves room for the picture.
-            items(doorbells, key = { it.id }) { d ->
-                LiveCard(d, photoVersion, cameraLed, Modifier.width(width).aspectRatio(4f / 3)) {
-                    onWatch(d.id)
+        } else {
+            val gap = 12.dp
+            val width = minOf((maxWidth - gap) / 2, tallest * 4f / 3)
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            ) {
+                // Taller than the camera's 16:9 when half as wide, so the name leaves room for the picture.
+                items(doorbells, key = { it.id }) { d ->
+                    LiveCard(
+                        d,
+                        photoVersion,
+                        cameraLed,
+                        Modifier.width(width).aspectRatio(4f / 3),
+                    ) {
+                        onWatch(d.id)
+                    }
                 }
             }
         }
