@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Call the doorbell: the door station of the launcher silhouette (ic_launcher_monochrome)
-     with the arrow of Material Icons "ic_call_made" (Apache License 2.0) turned to point
-     into it, a call made to the door station. Distinct from ic_phone_forwarded (transfer). -->
+     with a solid arrow pointing into it, a call made to the door station. Distinct from
+     ic_phone_forwarded (transfer). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <group android:pivotX="256" android:pivotY="256" android:scaleX="1.2" android:scaleY="1.2"
-        android:translateX="-96">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="1.1" android:scaleY="1.1"
+        android:translateX="-106">
         <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
             android:pathData="M210,104H302A34,34 0,0 1,336 138V374A34,34 0,0 1,302 408H210A34,34 0,0 1,176 374V138A34,34 0,0 1,210 104Z
                 M222,170a34,34 0,1 0,68 0a34,34 0,1 0,-68 0Z
@@ -23,11 +23,8 @@
                 android:pathData="M240,126a16,16 0,1 0,32 0a16,16 0,1 0,-32 0Z M256,132c-52,0 -88,40 -88,96v56c0,24 -11,41 -28,56h232c-17,-15 -28,-32 -28,-56v-56c0,-56 -36,-96 -88,-96z M230,366a26,26 0,1 0,52 0a26,26 0,1 0,-52 0Z" />
         </group>
     </group>
-    <!-- The arrow in the 24 dp grid, turned half round about its centre: tip at the bottom left. -->
-    <group android:scaleX="21.333" android:scaleY="21.333">
-        <group android:rotation="180" android:pivotX="17.5" android:pivotY="5.5">
-            <path android:fillColor="#FFFFFFFF"
-                android:pathData="M16,1v1.2h3.954L13,9.154 13.846,10 20.8,3.046V7h1.2V1z" />
-        </group>
-    </group>
+    <!-- A solid block arrow pointing left, into the door station; the stroke rounds its corners. -->
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="16"
+        android:strokeLineJoin="round"
+        android:pathData="M284,256L392,148V212H488V300H392V364Z" />
 </vector>
