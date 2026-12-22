@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -98,7 +100,22 @@ fun CallsScreen(
         if (records.isEmpty()) {
             Help(stringResource(R.string.no_calls), Modifier.padding(top = 24.dp))
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        val listState = rememberLazyListState()
+        // The list keeps its place by key, so a new call would land just above the
+        // screen. When the list was at the top, show the new call. Not on the first load,
+        // nor when the newest call is deleted, nor when the user had scrolled down.
+        val shownNewest = remember { mutableStateOf<Long?>(null) }
+        SideEffect {
+            val before = shownNewest.value
+            val newest = records.firstOrNull()?.id
+            if (before != null && newest != before && !listState.canScrollBackward &&
+                records.drop(1).any { it.id == before }
+            ) {
+                listState.requestScrollToItem(0)
+            }
+            shownNewest.value = newest
+        }
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
             items(records, key = { it.id }) { record ->
                 CallRow(record, photoFile) { openId = record.id }
                 HorizontalDivider()
