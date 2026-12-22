@@ -34,6 +34,8 @@ pull requests or issues on GitHub.
   called (Settings → Call the doorbell).
 
 ### Changed
+- Settings → Call the doorbell has its own icon, the door station with an arrow into it,
+  so it is no longer mistaken for Call transfer's.
 - Settings opens on a short list, as Android's own: the doorbells, and a page for each
   subject with what it is set to. The title and Back stay at the top, a tap anywhere on
   a switch's row turns it, and choices open in a dialog.

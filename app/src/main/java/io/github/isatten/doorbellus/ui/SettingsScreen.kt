@@ -37,7 +37,7 @@ internal enum class SettingsPage(
     HOME_ASSISTANT(R.string.section_home_assistant, R.drawable.ic_home),
     SIP(R.string.section_sip, R.drawable.ic_call),
     TRANSFER(R.string.section_transfer, R.drawable.ic_phone_forwarded),
-    CALL_DOORBELL(R.string.section_call_doorbell, R.drawable.ic_phone_outgoing),
+    CALL_DOORBELL(R.string.section_call_doorbell, R.drawable.ic_call_doorbell),
     HISTORY(R.string.section_history_recording, R.drawable.ic_history),
     INTERFACE(R.string.section_interface, R.drawable.ic_tune),
     BACKUP(R.string.section_backup, R.drawable.ic_save),
