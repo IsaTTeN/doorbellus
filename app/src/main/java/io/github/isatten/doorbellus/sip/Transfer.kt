@@ -10,7 +10,7 @@ package io.github.isatten.doorbellus.sip
  * the door's picture then comes through, and our two calls end. If the extension does not answer, hangs up, or the PBX refuses, the door
  * comes back off hold: the visitor is never lost.
  *
- * The pure rules are here, unit tested on the JVM; PjsipEngine does the SIP.
+ * The pure rules are here, unit tested on the JVM; CallTransfer does the SIP.
  */
 
 /** Where a transfer stands. */
