@@ -85,6 +85,7 @@ class CallService : Service() {
                 TAG,
                 "Android refused every foreground service type: stopping the background service",
             )
+            notifications.showStopped()
             stopSelf()
             return
         }
@@ -351,17 +352,21 @@ class CallService : Service() {
 
         /**
          * Starts the service if a SIP account is configured. Call it only where Android allows
-         * starting a foreground service: from a visible activity, at boot, after an update.
+         * starting a foreground service: from a visible activity, at boot, after an update, or
+         * from an alarm when the app is exempt from battery optimization. False when Android
+         * refused.
          */
-        fun startIfConfigured(context: Context, configured: Boolean) {
-            if (!configured) return
-            try {
+        fun startIfConfigured(context: Context, configured: Boolean): Boolean {
+            if (!configured) return false
+            return try {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, CallService::class.java),
                 )
+                true
             } catch (e: Exception) {
                 Log.w(TAG, "Could not start the background service", e)
+                false
             }
         }
 

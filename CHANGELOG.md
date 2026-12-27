@@ -44,8 +44,9 @@ pull requests or issues on GitHub.
 - Swiping away the "Waiting for the doorbell" notification (Android 14 and newer allow it)
   only hid it; the app kept listening. It now comes back at once, so the phone always shows
   that the doorbell can ring [#164]. If the app is closed with **Stop** in the shade's
-  *Active apps* panel, a notification within 10 minutes says it stopped listening; tapping
-  it starts it again.
+  *Active apps* panel, within 10 minutes it starts listening again by itself when battery
+  optimization is off for it; otherwise a notification says it stopped listening, and
+  tapping it starts it again. The log now says why the previous run of the app ended.
 - The home screen fits in landscape [#160]: the doorbells' cards go beside the rest, as
   large as the height allows, so the buttons, the "ready" text and the LEDs stay in view.
   When the screen is still too short (large text, several warnings) it scrolls.

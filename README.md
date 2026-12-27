@@ -39,8 +39,10 @@ screens, just a doorbell.
 - **Always listening, and says so**: a quiet notification shows that the doorbell can
   reach the phone. Android 14 and newer let you swipe it away, but the app keeps
   listening and puts it back. If the app is closed with **Stop** in the shade's *Active
-  apps* panel, a notification within 10 minutes says it stopped listening; tap it to start
-  again. After **Force stop** in Android's settings nothing can run until you open the app.
+  apps* panel, within 10 minutes it starts listening again by itself, when battery
+  optimization is off for it (the home screen asks for that). Otherwise a notification
+  says it stopped listening; tap it to start again. After **Force stop** in Android's
+  settings nothing can run until you open the app.
   On some brands (ColorOS, MIUI, One UI…) also allow the app to start by itself and to run
   in the background.
 - **"Answered on another phone"**: when someone else in the house answers, the

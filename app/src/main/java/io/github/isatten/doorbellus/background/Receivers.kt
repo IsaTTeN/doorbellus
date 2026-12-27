@@ -42,7 +42,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
         if (!CallService.running) {
             // A leftover alarm from a process that was killed: the app no longer listens. A
             // restarted service (START_STICKY) sets its own alarm and clears this warning.
-            warnIfStopped(context)
+            restartOrWarn(context)
             return
         }
         context.getSystemService(PowerManager::class.java)
@@ -52,19 +52,23 @@ class KeepAliveReceiver : BroadcastReceiver() {
         CallService.scheduleKeepAlive(context)
     }
 
-    /** With a SIP account set, tell the user the doorbell cannot ring until the app is opened. */
-    private fun warnIfStopped(context: Context) {
+    /**
+     * With a SIP account set, start listening again: Android allows it from an alarm when the
+     * app is exempt from battery optimization. Otherwise tell the user the doorbell cannot
+     * ring until the app is opened.
+     */
+    private fun restartOrWarn(context: Context) {
         val app = context.applicationContext as DoorBellusApp
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                if (warnStopped(
-                        CallService.running,
-                        shouldRunService(app.settings.config.first()),
-                    )
-                ) {
-                    Log.w(TAG, "Keep-alive alarm with no service: the app stopped listening")
-                    CallNotifications(app).apply { createChannels() }.showStopped()
+                val shouldRun = shouldRunService(app.settings.config.first())
+                if (warnStopped(CallService.running, shouldRun)) {
+                    Log.w(TAG, "Keep-alive alarm with no service: starting it again")
+                    if (!CallService.startIfConfigured(app, true)) {
+                        Log.w(TAG, "Android refused: the app stopped listening")
+                        CallNotifications(app).apply { createChannels() }.showStopped()
+                    }
                 }
             } finally {
                 pending.finish()

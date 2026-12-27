@@ -154,10 +154,16 @@ Implementado (diciembre 2026, paquete `background`):
 - Si el sistema mata el proceso, `START_STICKY` arranca el servicio de nuevo (unos 3 s en
   el OPPO). «Detener» en el panel de apps activas cierra la app sin volver a arrancarla,
   pero conserva sus alarmas (`am stop-app`): la siguiente alarma de renovación encuentra
-  el proceso sin servicio y avisa con «DoorBellus ha dejado de escuchar», que abre la app
-  al tocarlo. Una alarma *while-idle* no puede arrancar un *foreground service* por sí
-  sola, de ahí el toque. «Forzar detención» borra también las alarmas: nada puede avisar
+  el proceso sin servicio y lo vuelve a arrancar. Android lo permite desde segundo plano
+  si la app está fuera de la optimización de batería; si lo rechaza (en
+  `startForegroundService` o luego en `startForeground`), avisa con «DoorBellus ha dejado
+  de escuchar», que abre la app al tocarlo. Así también vuelve tras un «Detener» hecho a
+  propósito: para un portero lo normal es querer que escuche siempre, y quien no quiera
+  borra la cuenta SIP. «Forzar detención» borra también las alarmas: nada puede avisar
   hasta que se abra la app.
+- Al arrancar, el log dice por qué terminó el proceso anterior
+  (`getHistoricalProcessExitReasons`, Android 11+): el sistema, el usuario, un fallo…
+  Para saber qué pasó cuando un móvil deja de escuchar.
 - `TelecomCalls`: cada llamada se registra en Telecom (autogestionada, con
   `core-telecom`), como Linphone con su `ConnectionService`. Android sabe que hay una
   llamada: auriculares Bluetooth y relojes pueden contestar o colgar, y si se contesta
