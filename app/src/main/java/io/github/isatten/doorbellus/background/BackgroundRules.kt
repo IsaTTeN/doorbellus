@@ -136,6 +136,13 @@ internal fun telecomDisconnectCause(state: CallState): Int = when (state) {
 /** The service runs only while there is a SIP account to keep registered. */
 internal fun shouldRunService(config: DoorbellConfig): Boolean = config.sipAccount() != null
 
+/**
+ * Whether a keep-alive alarm that finds no service should warn that the app stopped listening:
+ * the process was killed (not force-stopped, which cancels the alarm) while it should listen.
+ */
+internal fun warnStopped(serviceRunning: Boolean, shouldRun: Boolean): Boolean =
+    !serviceRunning && shouldRun
+
 /** The call screen closes once the engine is idle again (the end was already shown). */
 internal fun callScreenDone(state: CallState): Boolean = state == CallState.Idle
 

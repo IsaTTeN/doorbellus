@@ -44,6 +44,9 @@
     <string name="channel_calls_on_screen">Doorbell calls, call screen open</string>
     <string name="channel_ongoing">Doorbell call in progress</string>
     <string name="service_ready">Waiting for the doorbell</string>
+    <string name="channel_stopped">Stopped listening</string>
+    <string name="stopped_listening">DoorBellus stopped listening</string>
+    <string name="stopped_listening_text">The doorbell cannot ring on this phone. Tap to start listening again.</string>
     <string name="ringing">%1$s is ringing</string>
     <string name="in_call">In call with %1$s</string>
     <string name="calling">Calling %1$s…</string>

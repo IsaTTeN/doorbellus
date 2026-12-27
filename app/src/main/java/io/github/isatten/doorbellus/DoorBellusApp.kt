@@ -16,6 +16,7 @@ import io.github.isatten.doorbellus.history.deleteFromFolder
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.log.RemoteLogs
 import io.github.isatten.doorbellus.log.RemoteLogsConfig
+import io.github.isatten.doorbellus.log.logLastExit
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.video.FrameTee
@@ -63,6 +64,7 @@ class DoorBellusApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Log.start(this)
+        logLastExit(this)
         registerActivityLifecycleCallbacks(AppInFront)
         settings = DoorbellSettings(this)
         // Passwords stored in clear by versions before 0.10 get encrypted now.
