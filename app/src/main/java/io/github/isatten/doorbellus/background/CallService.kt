@@ -65,6 +65,7 @@ class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notifications: CallNotifications
     private var types = 0
+    private var alert: CallAlert = CallAlert.Quiet
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,6 +78,7 @@ class CallService : Service() {
         running = true
         val app = application as DoorBellusApp
         notifications = CallNotifications(this).apply { createChannels() }
+        notifications.cancelStopped() // listening again
         if (!setForeground(app.engine.registration.value, CallAlert.Quiet)) {
             // Not in the foreground, Android would kill the app a few seconds from now.
             Log.e(
@@ -136,7 +138,14 @@ class CallService : Service() {
         scheduleKeepAlive(this)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_REPOST) {
+            // Its notification was swiped away: the doorbell still rings, so show it again.
+            Log.i(TAG, "Service notification swiped away: posting it again")
+            setForeground((application as DoorBellusApp).engine.registration.value, alert)
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         running = false
@@ -319,6 +328,7 @@ class CallService : Service() {
                     wanted,
                 )
                 if (wanted != types) Log.i(TAG, "Foreground service types: $wanted")
+                this.alert = alert
                 types = wanted
                 return true
             } catch (e: Exception) {
@@ -330,6 +340,9 @@ class CallService : Service() {
 
     companion object {
         private const val ENDED_SHOWN_MS = 5_000L // the call screen clears it after 2 s
+
+        /** Sent by the service notification when it is swiped away. */
+        internal const val ACTION_REPOST = "io.github.isatten.doorbellus.REPOST_NOTIFICATION"
 
         /** Whether the service is running in this process (the keep-alive alarm stops otherwise). */
         @Volatile

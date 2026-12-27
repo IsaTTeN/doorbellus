@@ -233,4 +233,12 @@ class BackgroundRulesTest {
             backgroundIssues(true, true, true, false),
         )
     }
+
+    @Test
+    fun warnsThatItStoppedOnlyWhenItShouldListenAndDoesNot() {
+        assertTrue(warnStopped(serviceRunning = false, shouldRun = true))
+        assertFalse(warnStopped(serviceRunning = true, shouldRun = true)) // a late alarm
+        assertFalse(warnStopped(serviceRunning = false, shouldRun = false)) // no SIP account
+        assertFalse(warnStopped(serviceRunning = true, shouldRun = false))
+    }
 }

@@ -36,6 +36,13 @@ screens, just a doorbell.
   pauses (`1,2,3`: a comma waits 500 ms).
 - **Rings with the app closed and the phone locked**, with a full-screen call
   screen. Works alongside ordinary phone calls, Bluetooth headsets and watches.
+- **Always listening, and says so**: a quiet notification shows that the doorbell can
+  reach the phone. Android 14 and newer let you swipe it away, but the app keeps
+  listening and puts it back. If the app is closed with **Stop** in the shade's *Active
+  apps* panel, a notification within 10 minutes says it stopped listening; tap it to start
+  again. After **Force stop** in Android's settings nothing can run until you open the app.
+  On some brands (ColorOS, MIUI, One UI…) also allow the app to start by itself and to run
+  in the background.
 - **"Answered on another phone"**: when someone else in the house answers, the
   call screen and its video close on the other phones.
 - **Call transfer** (off by default): pass an answered doorbell call to another

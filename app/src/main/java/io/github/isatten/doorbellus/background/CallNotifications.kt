@@ -103,6 +103,14 @@ internal class CallNotifications(private val context: Context) {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
+        // "Stopped listening": the app was closed and the doorbell can no longer ring.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_STOPPED,
+                context.getString(R.string.channel_stopped),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
     }
 
     /** Whether the user turned the doorbell calls channel off (the app's switch is checked apart). */
@@ -128,6 +136,8 @@ internal class CallNotifications(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(text)
             .setContentIntent(openApp())
+            // Swiped away (Android 14+ allows it even when ongoing): CallService posts it again.
+            .setDeleteIntent(dismissed())
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
@@ -277,17 +287,48 @@ internal class CallNotifications(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE,
     )
 
+    private fun dismissed(): PendingIntent = PendingIntent.getService(
+        context,
+        REQUEST_DISMISSED,
+        Intent(context, CallService::class.java).setAction(CallService.ACTION_REPOST),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * The app was closed by the system with a SIP account set: the doorbell cannot ring until
+     * it is opened. Tapping it opens the app, which starts the service again.
+     */
+    fun showStopped() {
+        val text = context.getString(R.string.stopped_listening_text)
+        manager.notify(
+            ID_STOPPED,
+            NotificationCompat.Builder(context, CHANNEL_STOPPED)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.stopped_listening))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openApp())
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .build(),
+        )
+    }
+
+    fun cancelStopped() = manager.cancel(ID_STOPPED)
     companion object {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
+        private const val ID_STOPPED = 3
         private const val CHANNEL_SERVICE = "service"
         private const val CHANNEL_CALLS = "calls"
         private const val CHANNEL_CALLS_ON_SCREEN = "calls_on_screen"
         private const val CHANNEL_ONGOING = "ongoing"
+        private const val CHANNEL_STOPPED = "stopped"
         private const val REQUEST_OPEN = 0
         private const val REQUEST_SHOW = 1
         private const val REQUEST_FULL_SCREEN = 2
         private const val REQUEST_ANSWER = 3
         private const val REQUEST_HANG_UP = 4
+        private const val REQUEST_DISMISSED = 5
     }
 }

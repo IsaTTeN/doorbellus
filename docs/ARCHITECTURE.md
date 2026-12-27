@@ -145,6 +145,19 @@ Implementado (diciembre 2026, paquete `background`):
   los OPTIONS de Asterisk); aquí se prefiere no depender de eso.
 - La pantalla de inicio pide lo que falte: notificaciones, pantalla completa y
   quitar la optimización de batería.
+- La notificación del servicio no se puede hacer fija: desde Android 14 el usuario puede
+  deslizar la de cualquier *foreground service*, aunque sea `ongoing` (solo se libran las
+  `CallStyle`, las apps de empresa y la pantalla bloqueada). Deslizarla solo la oculta: el
+  servicio y el registro siguen (comprobado en un OPPO con Android 17). Por eso su
+  `deleteIntent` pide al servicio que la publique otra vez al momento (#164). Quien no la
+  quiera ver puede silenciar su canal en los ajustes de Android.
+- Si el sistema mata el proceso, `START_STICKY` arranca el servicio de nuevo (unos 3 s en
+  el OPPO). «Detener» en el panel de apps activas cierra la app sin volver a arrancarla,
+  pero conserva sus alarmas (`am stop-app`): la siguiente alarma de renovación encuentra
+  el proceso sin servicio y avisa con «DoorBellus ha dejado de escuchar», que abre la app
+  al tocarlo. Una alarma *while-idle* no puede arrancar un *foreground service* por sí
+  sola, de ahí el toque. «Forzar detención» borra también las alarmas: nada puede avisar
+  hasta que se abra la app.
 - `TelecomCalls`: cada llamada se registra en Telecom (autogestionada, con
   `core-telecom`), como Linphone con su `ConnectionService`. Android sabe que hay una
   llamada: auriculares Bluetooth y relojes pueden contestar o colgar, y si se contesta

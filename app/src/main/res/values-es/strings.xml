@@ -43,6 +43,9 @@
     <string name="channel_calls_on_screen">Llamadas del portero con la pantalla abierta</string>
     <string name="channel_ongoing">Llamada del portero en curso</string>
     <string name="service_ready">Esperando al portero</string>
+    <string name="channel_stopped">Ha dejado de escuchar</string>
+    <string name="stopped_listening">DoorBellus ha dejado de escuchar</string>
+    <string name="stopped_listening_text">El portero no puede sonar en este móvil. Toca para que vuelva a escuchar.</string>
     <string name="ringing">Llama %1$s</string>
     <string name="in_call">En llamada con %1$s</string>
     <string name="calling">Llamando a %1$s…</string>
