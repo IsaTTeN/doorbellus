@@ -100,6 +100,11 @@
     <string name="remote_logs_help">To find out why a call failed, even without a cable. Network, Wi-Fi signal, battery and calls go to your own log server (VictoriaLogs); never passwords or the door code. Logs wait on the phone while the server is out of reach.</string>
     <string name="log_server">Log server (IP or IP:port)</string>
     <string name="log_server_invalid">Not a valid address, so it is not saved. Examples: 192.168.1.20, logs.lan:9428</string>
+    <string name="log_server_test">Test connection</string>
+    <string name="log_server_testing">Testing…</string>
+    <string name="log_server_connected">Connected: the test line is on the server.</string>
+    <string name="log_server_unreachable">Cannot reach %1$s. Check the address and the port, and that the phone is on the same network.</string>
+    <string name="log_server_http_error">The server answered with an error (HTTP %1$d). Is it VictoriaLogs?</string>
     <string name="section_doorbells">Doorbells</string>
     <string name="add_doorbell">Add doorbell</string>
     <string name="doorbell_caller">Doorbell extension</string>
