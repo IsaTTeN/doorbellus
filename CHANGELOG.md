@@ -7,6 +7,10 @@ pull requests or issues on GitHub.
 ## [Unreleased]
 
 ### Added
+- **Test connection** for the log server in Settings → Debug logs [#167]: it sends one
+  test line and says whether it reached the server, nothing answered at that address
+  and port, or the server answered with an error. A mistyped port no longer goes
+  unnoticed while the logs pile up on the phone.
 - Transfer an answered doorbell call to another phone in the house [#119]. Turn it on
   in Settings → Call transfer (off by default) and save the house extensions, a name and
   an extension each; the call screen then shows **Transfer**. The door waits on hold while the phone calls the

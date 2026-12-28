@@ -99,6 +99,11 @@
     <string name="remote_logs_help">Para saber por qué falló una llamada, incluso sin cable. La red, la señal Wi-Fi, la batería y las llamadas van a tu propio servidor de registros (VictoriaLogs); nunca las contraseñas ni el código de la puerta. Mientras el servidor no esté al alcance, los registros esperan en el teléfono.</string>
     <string name="log_server">Servidor de registros (IP o IP:puerto)</string>
     <string name="log_server_invalid">Dirección no válida, no se guarda. Ejemplos: 192.168.1.20, logs.lan:9428</string>
+    <string name="log_server_test">Probar conexión</string>
+    <string name="log_server_testing">Probando…</string>
+    <string name="log_server_connected">Conectado: la línea de prueba ya está en el servidor.</string>
+    <string name="log_server_unreachable">No se puede conectar con %1$s. Revisa la dirección y el puerto, y que el móvil esté en la misma red.</string>
+    <string name="log_server_http_error">El servidor respondió con un error (HTTP %1$d). ¿Es VictoriaLogs?</string>
     <string name="section_doorbells">Porteros</string>
     <string name="add_doorbell">Añadir portero</string>
     <string name="doorbell_caller">Extensión del portero</string>

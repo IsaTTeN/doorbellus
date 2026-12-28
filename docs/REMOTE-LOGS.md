@@ -114,6 +114,9 @@ JSON lines on `/insert/jsonline` works too.
 
 **Settings → Debug logs → Send logs to my server**, and type the server's address
 (`192.0.2.10`, `192.0.2.10:9428` or the web UI address; port 9428 is the default).
+Then tap **Test connection**: it sends one line, `DoorBellus: connection test`, and says
+whether it reached the server, nothing answered at that address and port, or the server
+answered with an error (its HTTP code). The line shows in the web UI like any other.
 On Android 17 the app also needs the "nearby devices" (local network) permission,
 the same one it needs to reach the PBX.
 

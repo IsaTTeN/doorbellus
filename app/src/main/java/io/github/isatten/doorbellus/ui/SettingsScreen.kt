@@ -9,12 +9,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,7 +34,10 @@ import io.github.isatten.doorbellus.data.EXTENSION_NAME_MAX
 import io.github.isatten.doorbellus.data.HouseExtension
 import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
+import io.github.isatten.doorbellus.log.LogServerCheck
+import io.github.isatten.doorbellus.log.checkLogServer
 import io.github.isatten.doorbellus.sip.isExtensionNumber
+import kotlinx.coroutines.launch
 
 /** A page of Settings, opened from its index. The names are kept: see NavigationViewModel. */
 internal enum class SettingsPage(
@@ -355,5 +365,48 @@ private fun LogSettings(
                 null
             },
         ) { onChange(config.copy(logServer = it), false) }
+        LogServerTest(config.logServer, enabled = !config.isLogServerInvalid)
+    }
+}
+
+/** "Test connection": sends one line to [server] and shows what happened. */
+@Composable
+private fun LogServerTest(server: String, enabled: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // A new address forgets the last answer.
+    var result by remember(server) { mutableStateOf<LogServerCheck?>(null) }
+    var testing by remember(server) { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = {
+            testing = true
+            result = null
+            scope.launch {
+                result = checkLogServer(context, server)
+                testing = false
+            }
+        },
+        enabled = enabled && !testing && server.isNotBlank(),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(if (testing) R.string.log_server_testing else R.string.log_server_test))
+    }
+    result?.let { check ->
+        Text(
+            when (check) {
+                LogServerCheck.Connected -> stringResource(R.string.log_server_connected)
+                LogServerCheck.Invalid -> stringResource(R.string.log_server_invalid)
+                is LogServerCheck.Unreachable ->
+                    stringResource(R.string.log_server_unreachable, check.server)
+                is LogServerCheck.HttpError ->
+                    stringResource(R.string.log_server_http_error, check.status)
+            },
+            color = if (check == LogServerCheck.Connected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.error
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
