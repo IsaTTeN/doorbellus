@@ -6,6 +6,8 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-28
+
 ### Added
 - **Test connection** for the log server in Settings → Debug logs [#167]: it sends one
   test line and says whether it reached the server, nothing answered at that address
