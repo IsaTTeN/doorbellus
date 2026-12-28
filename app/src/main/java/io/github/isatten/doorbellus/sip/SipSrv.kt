@@ -1,5 +1,6 @@
 package io.github.isatten.doorbellus.sip
 
+import android.annotation.SuppressLint
 import android.net.DnsResolver
 import android.os.Build
 import android.os.CancellationSignal
@@ -68,6 +69,8 @@ internal fun parseSrvAnswer(message: ByteArray): List<SrvRecord> {
  * the main thread. Null when there is no SRV record, on a DNS error, or before Android 10
  * (DnsResolver).
  */
+// rawQuery takes any DNS record type; its annotation only lists A, AAAA and HTTPS.
+@SuppressLint("WrongConstant")
 internal fun lookUpSipSrv(domain: String): SrvRecord? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     val name = "_sip._udp.$domain"
