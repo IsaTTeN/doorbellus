@@ -10,7 +10,8 @@ captures/
 local.properties
 
 # Signing: never commit
-keystore.properties
+# keystore.properties and any copy of it (.backup, .old…): they hold the passwords
+keystore.properties*
 *.jks
 *.keystore
 # ...except the shared debug key (not a secret, see app/build.gradle.kts)
