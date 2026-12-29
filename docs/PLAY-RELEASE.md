@@ -1,7 +1,8 @@
 # Publishing on Google Play
 
 How DoorBellus goes to Google Play: what is ready, what is left, and the steps in
-Play Console. Checked against `main` on 2026-12-28 (version 1.0.2).
+Play Console. On Google Play since 2026-12-29 (version 1.0.2):
+https://play.google.com/store/apps/details?id=io.github.isatten.doorbellus
 
 ## Ready
 
@@ -18,7 +19,7 @@ Play Console. Checked against `main` on 2026-12-28 (version 1.0.2).
 | Name, icon | No third-party brands. Store icon: `design/DoorBellus/icono/play-store-512.png` |
 | Ads, accounts, tracking | None |
 
-## Left to do
+## Checklist for the first release
 
 - [x] **Version 1.0.1** (`versionCode` 11) and the CHANGELOG entry, in the release PR.
       1.0.0 (`versionCode` 10) could not register the reviewers' public SIP accounts.
@@ -35,17 +36,20 @@ Play Console. Checked against `main` on 2026-12-28 (version 1.0.2).
 - [x] **Closed test, 12 testers for 14 days:** our account is a personal one created
       in 2026, so the rule applied (step 1). Done; production access applied for on
       2026-12-28.
-- [ ] **Version 1.0.2** (`versionCode` 12), the first for production: everything since
+- [x] **Version 1.0.2** (`versionCode` 12), the first in production: everything since
       1.0.1 (call transfer, calling the doorbell, Call again, the service notification
-      fixes). Upload it to the closed test, try it, then promote it once production
-      access is granted.
+      fixes). Production access was granted, and 1.0.2 went from the closed test to
+      production on 2026-12-29, to all countries, full rollout.
 - [x] Stored passwords, door codes and token encrypted with an Android Keystore key [#105].
 
 ## Signing
 
 - **Upload key:** `~/keystores/doorbellus/doorbellus-upload.jks` (alias
-  `doorbellus-upload`), read through `keystore.properties` at the repository root.
-  Neither is ever committed. Keep a copy of both somewhere safe outside this PC.
+  `doorbellus-upload`; on Windows `C:\Users\<user>\keystores\doorbellus\`), read
+  through `keystore.properties` at the repository root, whose `storeFile` takes the
+  full path (on Windows with forward slashes: `C:/Users/...`). Neither is ever
+  committed (`.gitignore` covers `keystore.properties*` and `*.jks`). Keep a copy of
+  both somewhere safe outside this PC.
 - **App signing key:** Play App Signing keeps it; Google signs what users install.
   If the upload key is ever lost, Play Console can reset it; the app signing key
   never changes.
@@ -173,14 +177,28 @@ Decided: **no data collected or shared.**
    and needs no review. Install from the opt-in link and take a real doorbell call.
 2. If the 12-tester rule applies (step 1): *Closed testing*, at least 12 testers
    opted in for 14 days in a row, then *Apply for production* from the dashboard.
-3. *Production*: promote the tested release, countries (all, or the EU first),
-   **staged rollout** at 20 % first. Review takes from a few hours to several days.
+3. *Production*: promote the tested release, countries (all, or the EU first). The
+   first one went out to everyone at once (there were no users yet); later ones go
+   out in a **staged rollout**, 20 % first. Review takes from a few hours to days.
 4. Tag the published commit (`v1.0.2`) and make a GitHub Release.
 
 ## Every later release
 
 1. A release PR: `versionCode` + 1 (it must always grow) and `versionName`, the
-   CHANGELOG section dated.
-2. `./gradlew clean testDebugUnitTest :app:lintRelease bundleRelease`.
-3. Upload the `.aab` to internal testing, try it, then promote it to production.
-4. Tag `vX.Y.Z` on the merged commit.
+   CHANGELOG section dated, and the "What's new" texts in the PR description
+   (500 characters at most each).
+2. After merging: `./gradlew clean testDebugUnitTest :app:lintRelease bundleRelease`,
+   on a machine with the upload key. `apksigner verify --print-certs` (or
+   `keytool -printcert -jarfile` on the `.aab`) must show the upload key's SHA-256
+   that Play Console lists under *App integrity → Upload key*.
+3. Play Console, closed test: *Create release*, upload the `.aab`, paste the notes as
+   `<en-US>…</en-US>` and `<es-ES>…</es-ES>`, send for review. Install it from Play
+   and take a doorbell call. (Play warns that native debug symbols are missing: the
+   PJSIP libraries are built without them; it does not block anything.)
+4. Production: *Create release → Add from library*, the same version, same notes,
+   **staged rollout** at 20 %; raise it to 100 % after a few days without crashes in
+   *Android vitals*.
+5. GitHub: tag `vX.Y.Z` on the merged release commit and make a Release with the
+   CHANGELOG section and the APK from `./gradlew assembleRelease`, renamed
+   `doorbellus-X.Y.Z.apk`, with the note that it cannot update the Play install (or
+   the other way round) because Google signs the Play one.

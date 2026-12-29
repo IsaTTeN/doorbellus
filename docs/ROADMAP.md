@@ -143,9 +143,12 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
 - [x] Paquete de Play con todos los idiomas, porque el idioma se elige en Ajustes.
 - [x] Política de privacidad (`PRIVACY.md`, #94) y enlace en «Acerca de»; grabaciones
       dentro de la app por defecto y registros remotos que tapan más secretos (#85).
-- [ ] Ficha de Play y capturas (capturas e icono listos; faltan los textos).
-- [ ] Justificación del servicio en primer plano y de los permisos.
-- [ ] Instrucciones de acceso para revisores (Google necesitará poder probarla).
+- [x] Ficha de Play y capturas, en inglés y español.
+- [x] Justificación del servicio en primer plano y de los permisos.
+- [x] Instrucciones de acceso para revisores, con cuentas SIP de un proveedor público.
+- [x] Prueba cerrada de 14 días con 12 testers, y acceso a producción concedido.
+- [x] **Publicada en Google Play**: versión 1.0.2 (versionCode 12), el 29 de diciembre de
+      2026, en todos los países y al 100 %.
 
 ## Fase 4: extras
 - [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
