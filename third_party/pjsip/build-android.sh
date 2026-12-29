@@ -58,11 +58,22 @@ apply_patches() {
 }
 
 mkdir -p "$WORK"
-TARBALL="$WORK/pjproject-$PJ_VERSION.tar.gz"
-if [ ! -f "$TARBALL" ]; then
-  curl -sSfL -o "$TARBALL" "https://github.com/pjsip/pjproject/archive/refs/tags/$PJ_VERSION.tar.gz"
+# PJ_GIT_REPO + PJ_GIT_REF build from a git branch instead of the release, e.g. to
+# test a PJSIP pull request before it is merged. That source is taken as it is:
+# our patches are not applied, as such a branch already carries its own changes.
+if [ -n "${PJ_GIT_REPO:-}" ]; then
+  PRISTINE="$WORK/pjproject-git"
+  SRC="$WORK/pjproject-src"
+  rm -rf "$PRISTINE"
+  git clone -q --depth 1 --branch "$PJ_GIT_REF" "$PJ_GIT_REPO" "$PRISTINE"
+  PJ_VERSION="$PJ_GIT_REF@$(git -C "$PRISTINE" rev-parse --short HEAD)"
+else
+  TARBALL="$WORK/pjproject-$PJ_VERSION.tar.gz"
+  if [ ! -f "$TARBALL" ]; then
+    curl -sSfL -o "$TARBALL" "https://github.com/pjsip/pjproject/archive/refs/tags/$PJ_VERSION.tar.gz"
+  fi
+  echo "$PJ_SHA256  $TARBALL" | sha256sum -c -
 fi
-echo "$PJ_SHA256  $TARBALL" | sha256sum -c -
 
 rm -rf "$OUT/java/org/pjsip" "$OUT/jniLibs"
 mkdir -p "$OUT/java" "$OUT/jniLibs"
@@ -70,10 +81,16 @@ mkdir -p "$OUT/java" "$OUT/jniLibs"
 for ABI in "${ABIS[@]}"; do
   echo "==== Building PJSIP $PJ_VERSION for $ABI"
   rm -rf "$SRC"
-  tar xzf "$TARBALL" -C "$WORK"
+  if [ -n "${PJ_GIT_REPO:-}" ]; then
+    cp -r "$PRISTINE" "$SRC"
+  else
+    tar xzf "$TARBALL" -C "$WORK"
+  fi
   cp "$HERE/config_site.h" "$SRC/pjlib/include/pj/config_site.h"
-  patch_rx_frame_limit "$SRC/pjmedia/src/pjmedia/vid_stream.c"
-  apply_patches
+  if [ -z "${PJ_GIT_REPO:-}" ]; then
+    patch_rx_frame_limit "$SRC/pjmedia/src/pjmedia/vid_stream.c"
+    apply_patches
+  fi
   (
     cd "$SRC"
     TARGET_ABI="$ABI" APP_PLATFORM="$APP_PLATFORM" ./configure-android --use-ndk-cflags \

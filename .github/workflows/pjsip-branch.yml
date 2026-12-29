@@ -1,0 +1,66 @@
+# Builds PJSIP from a git branch (by default the fork branch of our PJSIP pull
+# request, pjsip/pjproject#5568) and a debug APK with it, to test a PJSIP change on
+# a phone before it is merged upstream. Runs on pushes to test/pjsip-* branches or
+# by hand. The APK is attached to the run ("Artifacts").
+name: PJSIP branch build
+
+on:
+  push:
+    branches: ["test/pjsip-*"]
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: PJSIP git repository
+        default: https://github.com/IsaTTeN/pjproject.git
+      ref:
+        description: Branch
+        default: android-platform-video-decoder
+
+concurrency:
+  group: pjsip-branch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: "30.0.16248370"
+      PJ_GIT_REPO: ${{ inputs.repo || 'https://github.com/IsaTTeN/pjproject.git' }}
+      PJ_GIT_REF: ${{ inputs.ref || 'android-platform-video-decoder' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Install SWIG and the NDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q swig
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+
+      - name: Build PJSIP from ${{ env.PJ_GIT_REF }}
+        run: |
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$NDK_VERSION"
+          third_party/pjsip/build-android.sh
+
+      - name: Upload the PJSIP build logs
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: pjsip-logs-${{ github.run_id }}
+          path: third_party/pjsip/build/*.log
+          retention-days: 14
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: doorbellus-debug-pjsip-${{ env.PJ_GIT_REF }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
