@@ -16,10 +16,10 @@ screens, just a doorbell.
   <img src="design/DoorBellus/play/screenshots/en/04-history.png" alt="The call history, with the caller's photo" width="190">
 </p>
 
-> **Status:** Version 1.0.1, in daily use with a real doorbell on two phones. It is
-> on [GitHub Releases](https://github.com/IsaTTeN/doorbellus/releases), and the
-> Google Play release is under way. See [CHANGELOG.md](CHANGELOG.md) and
-> [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** Version 1.0.2, in daily use with a real doorbell on several phones. It is
+> on [Google Play](https://play.google.com/store/apps/details?id=io.github.isatten.doorbellus)
+> and [GitHub Releases](https://github.com/IsaTTeN/doorbellus/releases). See
+> [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What works today
 
@@ -82,7 +82,6 @@ screens, just a doorbell.
 
 - Door opening by HTTP request to the doorbell or by an action on the PBX.
 - Recording while it rings and of missed calls (RTSP).
-- Google Play release.
 - Later: H.265 video, push notifications through a small home gateway, iPhone.
 
 ## Requirements
