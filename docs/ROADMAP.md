@@ -162,6 +162,8 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
 ## Fase 5: push (opcional, de lo último)
 Alternativa o complemento al servicio en primer plano. Duda del usuario: el aviso
 tarda más (push, despertar, registro y marcación), así que medir antes de decidir.
+**Decidido el 30 de diciembre de 2026: seguimos con el servicio** (desde #165 se
+recupera solo si se cierra la notificación o Android lo para).
 - [ ] Pasarela de push en casa (LXC en Proxmox o la máquina de Asterisk), solo
       conexiones salientes: FCM (Firebase, gratis) para Android.
 - [ ] Dialplan: avisar a la pasarela (`CURL()`), esperar a que los móviles se
@@ -169,11 +171,54 @@ tarda más (push, despertar, registro y marcación), así que medir antes de dec
 - [ ] Notificación "Han llamado" con foto aunque estés fuera de casa.
 - [ ] Grabación en casa (pasarela) para no perder visitas con todos los móviles apagados.
 - Fuera de casa hace falta WireGuard siempre activo (el usuario ya lo tiene).
+- Enviar a FCM exige la clave privada del proyecto Firebase, que no se puede repartir
+  a las pasarelas de otros usuarios: con ella cualquiera mandaría push a todos. Para
+  usuarios de Play haría falta un **relay central nuestro** con la clave, expuesto a
+  internet y por tanto a abuso y saturación (aviso de jguillen-lab). Defensas:
+  - Un secreto aleatorio por instalación, que la app registra en el relay junto a su
+    token FCM; el dialplan lo envía y el relay nunca deja elegir el móvil destino.
+  - Límite por secreto (p. ej. 1 push cada 10 s y unos cientos al día): un secreto
+    robado solo molesta a un móvil.
+  - Push vacío ("despierta"), sin nombres, IP ni extensiones.
+  - Sin secreto válido se rechaza enseguida, con Cloudflare delante.
+  - El servicio actual sigue como opción para quien no quiera Google ni internet.
+- Coste además: Firebase (librería cerrada; sin Google Play Services no hay push, y
+  F-Droid pediría una variante sin ella), mantener el relay (un timbre que no suena
+  es grave), declaración de datos de Play y política de privacidad (token del móvil).
+- UnifiedPush con ntfy propio no evita el servicio: con servidor propio, la app ntfy
+  mantiene su propio servicio en primer plano. En Android, sin servicio propio solo
+  hay FCM.
 
 ## Fase 6: iPhone
+iOS no permite un servicio en segundo plano: las llamadas despiertan la app por push.
+- [ ] **Lo primero, antes de programar nada:** pedir a Apple el permiso de Local Push
+      Connectivity (`com.apple.developer.networking.networkextension`, valor
+      `app-push-provider`), aunque sea solo para desarrollo. Según la respuesta se
+      elige el camino.
 - [ ] Apple Developer Program, compilación en Mac (o Mac en la nube) y TestFlight.
-- [ ] PushKit + CallKit con la misma pasarela, enviando directo a APNs (FCM no
+- [ ] Camino A, **Local Push Connectivity** (iOS 14+): una extensión de la app mantiene
+      una conexión con un servidor de la LAN mientras el iPhone está en la Wi-Fi de casa
+      (por SSID), sin APNs ni relay, y avisa a CallKit. Es lo más parecido al servicio
+      de Android. Solo funciona en esa Wi-Fi. Falta ver qué habla con la extensión:
+      un servidor pequeño que vigile Asterisk o SIP en la propia extensión.
+- [ ] Camino B, **PushKit + CallKit** con APNs: cada push VoIP debe mostrar una
+      llamada en CallKit (iOS 13+) o iOS mata la app. La clave de APNs, como la de
+      FCM, solo puede vivir en un relay nuestro, con las defensas de la Fase 5 (FCM no
       sirve para push VoIP).
 - [ ] Límite de iOS: la llamada entrante usa la pantalla del sistema (CallKit), sin
       vídeo antes de contestar en la pantalla de bloqueo.
-- [ ] Valorar Kotlin Multiplatform para compartir la lógica.
+- [ ] Valorar Kotlin Multiplatform para compartir la lógica (PJSIP compila para iOS).
+- El permiso de Local Push no está garantizado: en los foros de Apple hay quien lo
+  obtiene en unas 4 semanas, quien espera meses sin respuesta, quien recibe rechazos y
+  quien lo obtiene solo para desarrollo (para la App Store hay que volver a pedirlo).
+  Apple lo pensó para redes sin internet (barcos, hospitales, fábricas) y podría
+  contestar "usad PushKit". Argumentos para la solicitud:
+  1. Es un intercomunicador de la propia casa: el portero y la centralita están en
+     la misma red local que el teléfono.
+  2. Privacidad: ningún dato de las llamadas sale de la casa, no hay servidores de
+     terceros.
+  3. Un timbre tiene que sonar aunque se caiga internet, y con APNs no sonaría.
+  Fuentes: [documentación](https://developer.apple.com/documentation/networkextension/local-push-connectivity),
+  hilos de los foros [819261](https://developer.apple.com/forums/thread/819261),
+  [834979](https://developer.apple.com/forums/thread/834979) y
+  [858644](https://developer.apple.com/forums/thread/858644).
