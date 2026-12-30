@@ -86,7 +86,8 @@ screens, just a doorbell.
 
 ## Requirements
 
-- A SIP server on your network (developed with **Asterisk**, PJSIP channel) with
+- A SIP server on your network (developed with **Asterisk**, PJSIP channel; see
+  [a basic Asterisk setup](docs/ASTERISK-SETUP.md)) with
   one extension for DoorBellus. To get video after answering, the extension
   needs `allow=ulaw` and `allow=h264`, and `direct_media=no` so Asterisk relays
   the media.
@@ -191,6 +192,7 @@ project root; it is never committed.
 - [Roadmap](docs/ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 - [Debug logs to a home server](docs/REMOTE-LOGS.md)
+- [A basic Asterisk for DoorBellus](docs/ASTERISK-SETUP.md)
 - [Doorbell notes: Dahua VTO](docs/DOORBELL-DAHUA.md)
 - [How we work (contributing)](CONTRIBUTING.md)
 - [Privacy policy](PRIVACY.md)
