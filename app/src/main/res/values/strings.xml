@@ -45,6 +45,8 @@
     <string name="channel_ongoing">Doorbell call in progress</string>
     <string name="service_ready">Waiting for the doorbell</string>
     <string name="channel_stopped">Stopped listening</string>
+    <string name="channel_missed">Missed calls</string>
+    <string name="channel_missed_help">A doorbell call nobody answered, with a photo of who rang. Tap it to see the call in the history.</string>
     <string name="stopped_listening">DoorBellus stopped listening</string>
     <string name="stopped_listening_text">The doorbell cannot ring on this phone. Tap to start listening again.</string>
     <string name="ringing">%1$s is ringing</string>

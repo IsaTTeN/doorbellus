@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,10 @@ fun CallsScreen(
     canCall: (CallRecord) -> Boolean = { false },
     /** Calls back the doorbell of a call. */
     onCall: (CallRecord) -> Unit = {},
+    /** A call to open at once, e.g. from its missed-call notification; null if none. */
+    openFirst: Long? = null,
+    /** [openFirst] is open. */
+    onOpened: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -87,6 +92,13 @@ fun CallsScreen(
     var openId by remember { mutableStateOf<Long?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeletePinned by remember { mutableStateOf<Long?>(null) }
+    // Opened once its record is loaded: the history reads its file after the screen shows.
+    LaunchedEffect(openFirst, records.any { it.id == openFirst }) {
+        if (openFirst != null && records.any { it.id == openFirst }) {
+            openId = openFirst
+            onOpened()
+        }
+    }
 
     Column(modifier.fillMaxSize().padding(start = 24.dp, top = 8.dp, end = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

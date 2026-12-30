@@ -6,6 +6,14 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Added
+- **Missed-call notification** with a photo of who rang [#175]: a doorbell call nobody
+  answered now leaves a notification with the doorbell's name, the time and the caller's
+  photo; tapping it opens that call in the history. On the lock screen it shows only the
+  name, not the picture. It has a channel of its own ("Missed calls"), to silence apart.
+  Calls answered on another phone or declined here leave none, and opening the history
+  clears them.
+
 ## [1.0.2] - 2026-12-28
 
 ### Added
