@@ -12,6 +12,8 @@ pull requests or issues on GitHub.
   disconnected": never, 5, 15, 30 or 60 minutes). It says since when, comes once each
   time the connection is lost, and goes by itself when it is back. Before, only the
   silent service notification and the home screen's LED showed it.
+- **Dahua door station setup** in [docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md): every menu
+  of the tested VTO2311R-WP, and the tested firmware (update it as soon as it is unboxed).
 
 ### Fixed
 - With no network at all (airplane mode, out of coverage) the SIP LED stayed green and
