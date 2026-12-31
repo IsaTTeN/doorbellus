@@ -76,6 +76,7 @@ class DoorbellSettingsTest {
         recordCalls = true,
         recordVideo = true,
         recordMissed = true,
+        offlineAlertMinutes = 30,
         recordingFolder =
             "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
         recordingDays = 30,
@@ -466,6 +467,7 @@ class DoorbellSettingsTest {
                 it[booleanPreferencesKey("record_missed")] = true
                 it[stringPreferencesKey("recording_folder")] = "rf"
                 it[intPreferencesKey("recording_days")] = 7
+                it[intPreferencesKey("offline_alert_minutes")] = 5
                 it[intPreferencesKey("recording_max_mb")] = 500
                 it[intPreferencesKey("history_days")] = 30
                 it[booleanPreferencesKey("remote_logs")] = true
@@ -488,6 +490,7 @@ class DoorbellSettingsTest {
                 recordCalls = true, recordVideo = true, recordMissed = true,
                 recordingFolder = "rf",
                 recordingDays = 7, recordingMaxMb = 500,
+                offlineAlertMinutes = 5,
                 historyDays = 30, remoteLogs = true, logServer = "ls",
             ),
             load(),

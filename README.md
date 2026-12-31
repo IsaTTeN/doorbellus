@@ -81,6 +81,8 @@ screens, just a doorbell.
 
 **Network**
 - **Works through NAT and VPN** (tested from abroad over WireGuard).
+- **Warns when the doorbell cannot ring here**: a notification after 15 minutes
+  without the SIP server (adjustable, or off), gone once it connects again.
 
 ## Planned
 

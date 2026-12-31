@@ -6,6 +6,13 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Added
+- **Warning when the doorbell cannot ring here**: a notification once the phone has not
+  reached the SIP server for 15 minutes (Settings → SIP account → "Warn when
+  disconnected": never, 5, 15, 30 or 60 minutes). It says since when, comes once each
+  time the connection is lost, and goes by itself when it is back. Before, only the
+  silent service notification and the home screen's LED showed it.
+
 ## [1.0.3] - 2026-12-31
 
 ### Added

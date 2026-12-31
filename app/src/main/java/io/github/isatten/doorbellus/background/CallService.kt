@@ -139,6 +139,7 @@ class CallService : Service() {
                 }
         }
         followHistory(app)
+        scope.launch { warnWhenOffline(app) }
         scope.launch {
             TelecomCalls(this@CallService, app.engine) { from, caller ->
                 callerName(from, caller, app.settings.config.first().doorbells)
@@ -161,8 +162,49 @@ class CallService : Service() {
         scope.cancel()
         cancelKeepAlive(this)
         notifications.cancelIncoming()
+        notifications.cancelOffline() // no SIP account any more: nothing to connect to
         Log.i(TAG, "Background service stopped")
         super.onDestroy()
+    }
+
+    /**
+     * Warns once each time the app goes without the SIP server for the minutes chosen, and
+     * takes the warning away when it is back. Timed on elapsedRealtime, which goes on while
+     * the phone sleeps: a sleeping phone checks again when it wakes (the keep-alive alarm
+     * wakes it at least every [KEEP_ALIVE_INTERVAL_MS]).
+     */
+    private suspend fun warnWhenOffline(app: DoorBellusApp) {
+        var since: Long? = null // elapsedRealtime when it lost the server
+        var sinceWall = 0L // the same moment, for the notification
+        var warned = false
+        val registered = app.engine.registration
+            .map { it == RegistrationState.Registered }
+            .distinctUntilChanged()
+        val minutes = app.settings.config.map { it.offlineAlertMinutes }.distinctUntilChanged()
+        combine(registered, minutes, ::Pair).collectLatest { (online, wait) ->
+            if (online) {
+                if (warned) Log.i(TAG, "SIP server reached again: offline warning removed")
+                since = null
+                warned = false
+                notifications.cancelOffline()
+                return@collectLatest
+            }
+            val lost = since ?: SystemClock.elapsedRealtime().also {
+                since = it
+                sinceWall = System.currentTimeMillis()
+            }
+            if (wait == 0) {
+                notifications.cancelOffline()
+                return@collectLatest
+            }
+            if (warned) return@collectLatest
+            while (!offlineAlertDue(lost, SystemClock.elapsedRealtime(), wait)) {
+                delay(OFFLINE_CHECK_MS)
+            }
+            warned = true
+            Log.w(TAG, "No SIP server for $wait min: offline warning shown")
+            notifications.showOffline(sinceWall)
+        }
     }
 
     /**
@@ -419,6 +461,9 @@ class CallService : Service() {
 
     companion object {
         private const val ENDED_SHOWN_MS = 5_000L // the call screen clears it after 2 s
+
+        /** How often, while offline, the app checks whether it is time to warn. */
+        private const val OFFLINE_CHECK_MS = 30_000L
 
         /** The longest a missed-call notification waits for the caller photo. */
         private const val PHOTO_WAIT_MS = 5_000L
