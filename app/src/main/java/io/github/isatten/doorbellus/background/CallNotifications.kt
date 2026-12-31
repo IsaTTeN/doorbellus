@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -15,6 +16,7 @@ import io.github.isatten.doorbellus.CallActivity
 import io.github.isatten.doorbellus.MainActivity
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.RegistrationState
 
@@ -101,6 +103,18 @@ internal class CallNotifications(private val context: Context) {
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
+        // Missed doorbell calls: an ordinary notification, one per call, with who rang.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_MISSED,
+                context.getString(R.string.channel_missed),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.channel_missed_help)
+                // The doorbell's picture stays off the lock screen: see showMissed.
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
         )
         // "Stopped listening": the app was closed and the doorbell can no longer ring.
@@ -315,6 +329,58 @@ internal class CallNotifications(private val context: Context) {
     }
 
     fun cancelStopped() = manager.cancel(ID_STOPPED)
+
+    /**
+     * Call [record] rang and nobody answered: the doorbell's name and when, with [picture]
+     * (the snapshot taken when it started ringing) if there is one. Tapping it opens the call
+     * in the history. On the lock screen only the name shows, not who was at the door.
+     */
+    fun showMissed(record: CallRecord, picture: Bitmap?) {
+        val title = record.doorbellName.ifBlank { context.getString(R.string.missed) }
+        val text = context.getString(R.string.missed)
+        val open = PendingIntent.getActivity(
+            context,
+            REQUEST_MISSED,
+            MainActivity.showCall(context, record.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        fun base() = NotificationCompat.Builder(context, CHANNEL_MISSED)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setWhen(record.startedAt)
+            .setShowWhen(true)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+        val notification = base()
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(base().build())
+            .apply {
+                if (picture != null) {
+                    setLargeIcon(picture)
+                    setStyle(
+                        NotificationCompat.BigPictureStyle()
+                            .bigPicture(picture)
+                            .bigLargeIcon(null as Bitmap?),
+                    )
+                }
+            }
+            .build()
+        try {
+            manager.notify(TAG_MISSED, record.id.toInt(), notification)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not show the missed call", e)
+        }
+    }
+
+    /** Removes every missed-call notification: the history is open, where they all are. */
+    fun cancelMissed() {
+        runCatching {
+            manager.activeNotifications.filter { it.tag == TAG_MISSED }
+                .forEach { manager.cancel(TAG_MISSED, it.id) }
+        }
+    }
     companion object {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
@@ -324,11 +390,14 @@ internal class CallNotifications(private val context: Context) {
         private const val CHANNEL_CALLS_ON_SCREEN = "calls_on_screen"
         private const val CHANNEL_ONGOING = "ongoing"
         private const val CHANNEL_STOPPED = "stopped"
+        private const val CHANNEL_MISSED = "missed"
+        private const val TAG_MISSED = "missed"
         private const val REQUEST_OPEN = 0
         private const val REQUEST_SHOW = 1
         private const val REQUEST_FULL_SCREEN = 2
         private const val REQUEST_ANSWER = 3
         private const val REQUEST_HANG_UP = 4
         private const val REQUEST_DISMISSED = 5
+        private const val REQUEST_MISSED = 6
     }
 }

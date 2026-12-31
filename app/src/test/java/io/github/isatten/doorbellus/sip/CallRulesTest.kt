@@ -144,6 +144,65 @@ class EndReasonTest {
         EndReason.HUNG_UP,
         endReason(wasRinging = false, lastReason = "Call completed elsewhere"),
     )
+
+    @Test fun `ringing call whose CANCEL says elsewhere is answered elsewhere`() = assertEquals(
+        EndReason.ANSWERED_ELSEWHERE,
+        endReason(wasRinging = true, lastReason = "Request Terminated", cancelledElsewhere = true),
+    )
+
+    @Test fun `declining wins over a CANCEL that says elsewhere`() = assertEquals(
+        EndReason.DECLINED,
+        endReason(
+            wasRinging = true,
+            lastReason = "Request Terminated",
+            declined = true,
+            cancelledElsewhere = true,
+        ),
+    )
+}
+
+class AnsweredElsewhereTest {
+    private fun cancel(vararg reasons: String) = (
+        listOf(
+            "CANCEL sip:7003@192.0.2.10:5060;ob SIP/2.0",
+            "From: \"Doorbell\" <sip:7010@192.0.2.1>;tag=abc",
+            "To: <sip:7003@192.0.2.10;ob>",
+            "CSeq: 1 CANCEL",
+        ) + reasons + listOf("Content-Length:  0", "", "")
+        ).joinToString("\r\n")
+
+    @Test fun `Asterisk's CANCEL when another phone answers`() = assertTrue(
+        answeredElsewhere(
+            cancel(
+                "Reason: SIP;cause=200;text=\"Call completed elsewhere\"",
+                "Reason: Q.850;cause=26",
+            ),
+        ),
+    )
+
+    @Test fun `Asterisk's CANCEL when the caller hangs up`() =
+        assertFalse(answeredElsewhere(cancel("Reason: Q.850;cause=127")))
+
+    @Test fun `a CANCEL with no reason`() = assertFalse(answeredElsewhere(cancel()))
+
+    @Test fun `SIP cause 200 without text, spaced and lowercase`() =
+        assertTrue(answeredElsewhere(cancel("reason: sip ; cause = 200")))
+
+    @Test fun `several reasons in one header`() =
+        assertTrue(answeredElsewhere(cancel("Reason: Q.850;cause=26, SIP;cause=200")))
+
+    @Test fun `another SIP cause is not elsewhere`() = assertFalse(
+        answeredElsewhere(cancel("Reason: SIP;cause=487;text=\"Request Terminated\"")),
+    )
+
+    @Test fun `Q850 cause 200 is not SIP cause 200`() =
+        assertFalse(answeredElsewhere(cancel("Reason: Q.850;cause=200")))
+
+    @Test fun `elsewhere in the text is enough`() =
+        assertTrue(answeredElsewhere(cancel("Reason: X-PBX;text=\"answered elsewhere\"")))
+
+    @Test fun `elsewhere outside a Reason header does not count`() =
+        assertFalse(answeredElsewhere(cancel("Subject: answered elsewhere")))
 }
 
 class OutgoingEndReasonTest {

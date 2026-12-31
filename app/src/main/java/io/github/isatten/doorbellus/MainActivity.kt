@@ -49,6 +49,9 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as DoorBellusApp
     private var issues by mutableStateOf(emptyList<BackgroundIssue>())
 
+    /** A call to open in the history (its missed-call notification was tapped); null once shown. */
+    private var openCall by mutableStateOf<Long?>(null)
+
     /** Local network access last time we looked; null before the first look. */
     private var localNetworkGranted: Boolean? = null
 
@@ -77,6 +80,12 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        callToShow(intent)?.let { openCall = it }
+    }
+
     override fun onResume() {
         super.onResume()
         updateIssues() // the user may come back from the system settings
@@ -88,6 +97,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openCall = callToShow(intent)
 
         // Wait for the doorbell in the background whenever there is a SIP account. Starting
         // a foreground service is allowed now, while this screen is visible.
@@ -123,6 +133,8 @@ class MainActivity : ComponentActivity() {
                     onFix = ::fix,
                     onPlay = { playRecording(app.history, it) },
                     onShare = { shareRecording(app.history, it) },
+                    openCall = openCall,
+                    onCallShown = { openCall = null },
                 )
             }
         }
@@ -206,10 +218,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val ANDROID_17 = 37
+    companion object {
+        private const val ANDROID_17 = 37
 
         /** Android 17+, runtime ("nearby devices"): without it the home network is blocked. */
-        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+        private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+        private const val EXTRA_CALL_ID = "call_id"
+
+        /**
+         * Opens the call history with call [callId]'s details, e.g. from its missed-call
+         * notification. The id is also in the data, part of a PendingIntent's identity, so each
+         * call's notification keeps its own.
+         */
+        fun showCall(context: Context, callId: Long): Intent =
+            Intent(context, MainActivity::class.java)
+                .setData(Uri.parse("doorbellus://history/$callId"))
+                .putExtra(EXTRA_CALL_ID, callId)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+
+        private fun callToShow(intent: Intent?): Long? =
+            intent?.getLongExtra(EXTRA_CALL_ID, -1L)?.takeIf { it >= 0 }
     }
 }

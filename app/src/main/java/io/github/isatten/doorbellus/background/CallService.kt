@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -26,10 +28,12 @@ import io.github.isatten.doorbellus.history.copyToFolder
 import io.github.isatten.doorbellus.history.downloadsAvailable
 import io.github.isatten.doorbellus.history.fetchSnapshot
 import io.github.isatten.doorbellus.history.followCall
+import io.github.isatten.doorbellus.history.justMissed
 import io.github.isatten.doorbellus.history.mergeTracks
 import io.github.isatten.doorbellus.history.recordingFileName
 import io.github.isatten.doorbellus.history.recordingMime
 import io.github.isatten.doorbellus.history.recordingPlace
+import io.github.isatten.doorbellus.history.sampleSize
 import io.github.isatten.doorbellus.history.wavToM4a
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
@@ -37,6 +41,7 @@ import io.github.isatten.doorbellus.sip.RegistrationState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -47,6 +52,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.ZoneId
 
@@ -231,29 +237,53 @@ class CallService : Service() {
             }
         }
         var record: CallRecord? = null
+        var snapshot: Job? = null // the call's caller photo, while it is fetched
         scope.launch {
             app.engine.call.collect { state ->
                 val next = followCall(record, state, System.currentTimeMillis(), doorbells)
                     ?: return@collect
                 if (next == record) return@collect
                 val started = record?.id != next.id
+                val missed = justMissed(record, next)
                 record = next
                 writes.trySend(next)
                 val doorbell = doorbells.firstOrNull { it.id == next.doorbellId }
-                if (started && doorbell != null) {
-                    launch(Dispatchers.IO) {
-                        val jpeg = fetchSnapshot(doorbell) ?: return@launch
-                        runCatching {
-                            app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg))
-                        }
-                            .onFailure {
-                                if (it is CancellationException) throw it
-                                Log.e(TAG, "Caller photo not stored", it)
+                if (started) {
+                    snapshot = doorbell?.let { bell ->
+                        launch(Dispatchers.IO) {
+                            val jpeg = fetchSnapshot(bell) ?: return@launch
+                            runCatching {
+                                app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg))
                             }
+                                .onFailure {
+                                    if (it is CancellationException) throw it
+                                    Log.e(TAG, "Caller photo not stored", it)
+                                }
+                        }
                     }
+                }
+                if (missed) {
+                    val photo = snapshot
+                    launch(Dispatchers.IO) { notifyMissed(app, next, photo) }
                 }
             }
         }
+    }
+
+    /**
+     * Posts call [record]'s missed-call notification, with the caller's photo once [photo]
+     * (its fetch, if any) is done: it started when the call did, so it is usually ready.
+     */
+    private suspend fun notifyMissed(app: DoorBellusApp, record: CallRecord, photo: Job?) {
+        withTimeoutOrNull(PHOTO_WAIT_MS) { photo?.join() }
+        val picture = app.history.records.value.firstOrNull { it.id == record.id }?.photo
+            ?.let { name ->
+                runCatching { notificationPicture(app.history.photoFile(name)) }
+                    .onFailure { Log.w(TAG, "Missed call photo not read", it) }
+                    .getOrNull()
+            }
+        Log.i(TAG, "Missed call: notified, ${if (picture != null) "with" else "without"} photo")
+        notifications.showMissed(record, picture)
     }
 
     /**
@@ -342,6 +372,9 @@ class CallService : Service() {
     companion object {
         private const val ENDED_SHOWN_MS = 5_000L // the call screen clears it after 2 s
 
+        /** The longest a missed-call notification waits for the caller photo. */
+        private const val PHOTO_WAIT_MS = 5_000L
+
         /** Sent by the service notification when it is swiped away. */
         internal const val ACTION_REPOST = "io.github.isatten.doorbellus.REPOST_NOTIFICATION"
 
@@ -393,3 +426,20 @@ class CallService : Service() {
             context.getSystemService(AlarmManager::class.java).cancel(keepAliveIntent(context))
     }
 }
+
+/**
+ * The photo in [file] for a notification's big picture: no wider than needed (a screen's
+ * width), as a notification's pictures are kept in memory by the system.
+ */
+private fun notificationPicture(file: File): Bitmap? {
+    if (!file.exists()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0) return null
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize(bounds.outWidth, NOTIFICATION_PICTURE_WIDTH)
+    }
+    return BitmapFactory.decodeFile(file.path, options)
+}
+
+private const val NOTIFICATION_PICTURE_WIDTH = 1080

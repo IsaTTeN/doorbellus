@@ -15,10 +15,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.isatten.doorbellus.background.BackgroundIssue
+import io.github.isatten.doorbellus.background.CallNotifications
 import io.github.isatten.doorbellus.background.shouldRunService
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
@@ -61,6 +63,10 @@ internal fun MainNavigation(
     onFix: (BackgroundIssue) -> Unit,
     onPlay: (CallRecord) -> Unit,
     onShare: (CallRecord) -> Unit,
+    /** A call to open in the history, from its notification; null if none. */
+    openCall: Long? = null,
+    /** [openCall] is on screen. */
+    onCallShown: () -> Unit = {},
 ) {
     val loaded by app.settings.config.collectAsStateWithLifecycle(initialValue = null)
     val registration by app.engine.registration.collectAsStateWithLifecycle()
@@ -76,6 +82,11 @@ internal fun MainNavigation(
         )
     }
     val screen = nav.screen
+
+    // A missed-call notification was tapped: the history, where CallsScreen opens that call.
+    LaunchedEffect(openCall) {
+        if (openCall != null) nav.show(Screen.CALLS)
+    }
 
     // The call screen takes over: close the live view (it holds its own RTSP stream).
     LaunchedEffect(call) {
@@ -112,6 +123,8 @@ internal fun MainNavigation(
             } else if (screen == Screen.CALLS) {
                 CallsRoute(
                     history = app.history,
+                    openCall = openCall,
+                    onCallShown = onCallShown,
                     canCall = { config.canCall(config.doorbells.firstOrNull { d -> d.id == it }) },
                     onCall = { id ->
                         config.doorbells.firstOrNull { it.id == id }
@@ -230,6 +243,8 @@ private fun DoorbellRoute(
 @Composable
 private fun CallsRoute(
     history: CallHistory,
+    openCall: Long?,
+    onCallShown: () -> Unit,
     onPlay: (CallRecord) -> Unit,
     onShare: (CallRecord) -> Unit,
     /** Whether the doorbell with this id can be called back. */
@@ -241,6 +256,9 @@ private fun CallsRoute(
 ) {
     BackHandler { onBack() }
     val calls = viewModel { CallsViewModel(history) }
+    // The history is open: the missed-call notifications have done their job.
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { CallNotifications(context).cancelMissed() }
     val records by calls.records.collectAsStateWithLifecycle()
     CallsScreen(
         records = records,
@@ -250,6 +268,8 @@ private fun CallsRoute(
         onDelete = calls::delete,
         onPin = calls::setPinned,
         onClear = calls::clear,
+        openFirst = openCall,
+        onOpened = onCallShown,
         canCall = { canCall(it.doorbellId) },
         onCall = { onCall(it.doorbellId) },
         onBack = onBack,

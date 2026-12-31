@@ -6,6 +6,20 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Added
+- **Missed-call notification** with a photo of who rang [#175]: a doorbell call nobody
+  answered now leaves a notification with the doorbell's name, the time and the caller's
+  photo; tapping it opens that call in the history. On the lock screen it shows only the
+  name, not the picture. It has a channel of its own ("Missed calls"), to silence apart.
+  Calls answered on another phone or declined here leave none, and opening the history
+  clears them.
+
+### Fixed
+- A doorbell call answered on another phone was saved as missed: the app looked for the
+  PBX's "Call completed elsewhere" in the wrong place. It now reads the `Reason` header
+  of the CANCEL the PBX sends (`SIP;cause=200`, RFC 3326), so the history says
+  "answered on another phone" and no missed-call notification appears [#176].
+
 ## [1.0.2] - 2026-12-28
 
 ### Added

@@ -65,7 +65,8 @@ screens, just a doorbell.
 
 **History and recordings**
 - **Call history** with a photo of who rang, the time and the result (answered,
-  answered elsewhere, missed).
+  answered elsewhere, missed). A **missed call leaves a notification** with the photo;
+  tap it to see the call.
 - **Recording of answered calls** (off by default): both voices, and optionally
   the video, in one MP4. Saved to `Download/DoorBellus`, inside the app or a
   folder you choose, deleted after a number of days or past a space limit, and
