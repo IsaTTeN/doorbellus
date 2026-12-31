@@ -43,6 +43,7 @@ internal class FakeSipEngine : SipEngine {
 
     override fun refresh(networkChanged: Boolean) = Unit
     override fun renewRegistration() = Unit
+    override fun networkLost() = Unit
     override fun setVideoSurface(surface: Surface?, onDetached: () -> Unit) = Unit
     override fun useTelecomAudio(callId: Long) = Unit
     override fun setSystemOutput(callId: Long, output: AudioOutput?, personal: AudioOutput?) = Unit

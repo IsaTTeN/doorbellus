@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
+import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import io.github.isatten.doorbellus.CallActivity
@@ -19,6 +20,7 @@ import io.github.isatten.doorbellus.TAG
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.RegistrationState
+import java.util.Date
 
 /**
  * The notifications of the background service:
@@ -116,6 +118,14 @@ internal class CallNotifications(private val context: Context) {
                 // The doorbell's picture stays off the lock screen: see showMissed.
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
+        )
+        // No SIP server for a while: the doorbell cannot ring here until it comes back.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_OFFLINE,
+                context.getString(R.string.channel_offline),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply { description = context.getString(R.string.channel_offline_help) },
         )
         // "Stopped listening": the app was closed and the doorbell can no longer ring.
         manager.createNotificationChannel(
@@ -331,6 +341,29 @@ internal class CallNotifications(private val context: Context) {
     fun cancelStopped() = manager.cancel(ID_STOPPED)
 
     /**
+     * The app has not reached the SIP server since [sinceMillis] (wall clock): doorbell calls
+     * cannot ring here. One per loss of connection; [cancelOffline] once it is back.
+     */
+    fun showOffline(sinceMillis: Long) {
+        val since = DateFormat.getTimeFormat(context).format(Date(sinceMillis))
+        val text = context.getString(R.string.offline_text, since)
+        manager.notify(
+            ID_OFFLINE,
+            NotificationCompat.Builder(context, CHANNEL_OFFLINE)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.offline_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openApp())
+                .setOnlyAlertOnce(true)
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .build(),
+        )
+    }
+
+    fun cancelOffline() = manager.cancel(ID_OFFLINE)
+
+    /**
      * Call [record] rang and nobody answered: the doorbell's name and when, with [picture]
      * (the snapshot taken when it started ringing) if there is one. Tapping it opens the call
      * in the history. On the lock screen only the name shows, not who was at the door.
@@ -385,12 +418,14 @@ internal class CallNotifications(private val context: Context) {
         const val ID_SERVICE = 1
         const val ID_INCOMING = 2
         private const val ID_STOPPED = 3
+        private const val ID_OFFLINE = 4
         private const val CHANNEL_SERVICE = "service"
         private const val CHANNEL_CALLS = "calls"
         private const val CHANNEL_CALLS_ON_SCREEN = "calls_on_screen"
         private const val CHANNEL_ONGOING = "ongoing"
         private const val CHANNEL_STOPPED = "stopped"
         private const val CHANNEL_MISSED = "missed"
+        private const val CHANNEL_OFFLINE = "offline"
         private const val TAG_MISSED = "missed"
         private const val REQUEST_OPEN = 0
         private const val REQUEST_SHOW = 1

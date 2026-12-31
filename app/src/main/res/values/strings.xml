@@ -47,6 +47,17 @@
     <string name="channel_stopped">Stopped listening</string>
     <string name="channel_missed">Missed calls</string>
     <string name="channel_missed_help">A doorbell call nobody answered, with a photo of who rang. Tap it to see the call in the history.</string>
+    <string name="channel_offline">No connection</string>
+    <string name="channel_offline_help">The phone has not reached the SIP server for a while, so the doorbell cannot ring here. Set how long in Settings → SIP account.</string>
+    <string name="offline_title">The doorbell cannot ring on this phone</string>
+    <string name="offline_text">No connection to the SIP server since %1$s. Check the Wi-Fi, the VPN or the server. This goes away by itself once it connects again.</string>
+    <string name="offline_alert">Warn when disconnected</string>
+    <string name="offline_alert_help">A notification when the phone has not reached the SIP server for this long, once each time. Away from home without a VPN it will warn too.</string>
+    <string name="offline_alert_never">Never</string>
+    <plurals name="offline_alert_minutes">
+        <item quantity="one">After %d minute</item>
+        <item quantity="other">After %d minutes</item>
+    </plurals>
     <string name="stopped_listening">DoorBellus stopped listening</string>
     <string name="stopped_listening_text">The doorbell cannot ring on this phone. Tap to start listening again.</string>
     <string name="ringing">%1$s is ringing</string>

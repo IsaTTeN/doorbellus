@@ -6,6 +6,20 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Added
+- **Warning when the doorbell cannot ring here**: a notification once the phone has not
+  reached the SIP server for 15 minutes (Settings → SIP account → "Warn when
+  disconnected": never, 5, 15, 30 or 60 minutes). It says since when, comes once each
+  time the connection is lost, and goes by itself when it is back. Before, only the
+  silent service notification and the home screen's LED showed it.
+
+### Fixed
+- With no network at all (airplane mode, out of coverage) the SIP LED stayed green and
+  the service notification said "Waiting for the doorbell": PJSIP keeps its
+  registration until it expires, whatever the network. The app now marks it failed
+  ("No network") as soon as Android has no network left, and registers again when one
+  comes back.
+
 ## [1.0.3] - 2026-12-31
 
 ### Added

@@ -32,6 +32,7 @@ import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.EXTENSIONS_MAX
 import io.github.isatten.doorbellus.data.EXTENSION_NAME_MAX
 import io.github.isatten.doorbellus.data.HouseExtension
+import io.github.isatten.doorbellus.data.OFFLINE_ALERT_CHOICES
 import io.github.isatten.doorbellus.history.HISTORY_DAYS_CHOICES
 import io.github.isatten.doorbellus.history.KEEP_FOREVER
 import io.github.isatten.doorbellus.log.LogServerCheck
@@ -140,6 +141,19 @@ private fun SipSettings(
     }
     Field(stringResource(R.string.password), config.sipPassword, password = true) {
         onChange(config.copy(sipPassword = it), false)
+    }
+    ChoiceRow(
+        stringResource(R.string.offline_alert),
+        OFFLINE_ALERT_CHOICES,
+        config.offlineAlertMinutes,
+        onSelect = { onChange(config.copy(offlineAlertMinutes = it), true) },
+        help = stringResource(R.string.offline_alert_help),
+    ) { minutes ->
+        if (minutes == 0) {
+            stringResource(R.string.offline_alert_never)
+        } else {
+            pluralStringResource(R.plurals.offline_alert_minutes, minutes, minutes)
+        }
     }
 }
 

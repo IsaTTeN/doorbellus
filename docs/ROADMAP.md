@@ -107,15 +107,23 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
         de espacio (mínimo 500 MB, unos 17 min de vídeo) queda cubierto por los tests
         de `recordingsToDrop`; si salta en uso normal, las llamadas antiguas aparecen
         sin el icono de grabación.
-- [ ] Grabar también mientras suena y las llamadas perdidas, por RTSP (issue aparte):
-      con la app cerrada nadie reproduce el RTSP; el servicio necesitaría su propia
-      conexión, guardada sin recodificar.
+- [x] Llamadas perdidas: aviso con la foto de quién llamó (#176) y su vídeo por RTSP,
+      imagen y sonido, grabado por el servicio sin pantalla y guardado solo si nadie
+      contesta (#177). Desactivado de serie.
+- [ ] Grabar también el trozo de antes de contestar en las llamadas contestadas
+      (#175, parte 2): una sola pista de vídeo RTSP y luego SIP, y el audio RTSP hasta
+      contestar seguido del WAV de PJSIP.
+- [ ] Forma de la imagen en porteros que no son 16:9 (#179).
 - [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
 - [x] Textos más claros en Ajustes e Inicio, y sección «Acerca de» con la versión
       instalada (#58).
 - [x] Inicio: una tarjeta por portero con una foto de su cámara (cada 5 min mientras
       está en pantalla; en negro si no responde) o una foto propia por privacidad, y
       un LED que respira: verde conectado al SIP, rojo si no (#62).
+- [x] Aviso cuando el portero no puede sonar en el móvil: tras 15 min sin servidor SIP
+      (ajustable: nunca, 5, 15, 30 o 60), una vez por corte y se quita al reconectar.
+      Sin ninguna red, el LED y la notificación del servicio dicen ya que no hay
+      registro: antes seguían en verde hasta que caducaba el registro de PJSIP.
 - [x] Tarjetas de Inicio: foto cada minuto, la última foto al volver (sin cuadro gris)
       y un LED por cámara, verde si responde a un RTSP DESCRIBE cada 10 s (#68).
 - [x] Ajustes: sección «Opciones de la interfaz» con el icono de Contestar y los
@@ -149,6 +157,8 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
 - [x] Prueba cerrada de 14 días con 12 testers, y acceso a producción concedido.
 - [x] **Publicada en Google Play**: versión 1.0.2 (versionCode 12), el 29 de diciembre de
       2026, en todos los países y al 100 %.
+- [ ] Versión 1.0.3 (versionCode 13): aviso y vídeo de las llamadas perdidas; enviada
+      a producción al 100 % el 31 de diciembre de 2026, en revisión.
 
 ## Fase 4: extras
 - [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.

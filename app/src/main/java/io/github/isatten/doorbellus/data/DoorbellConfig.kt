@@ -66,6 +66,8 @@ data class DoorbellConfig(
     val houseExtensions: List<HouseExtension> = emptyList(),
     /** The live view offers Call, to call the doorbell (#143). On unless the user turns it off. */
     val callDoorbellEnabled: Boolean = true,
+    /** Minutes without the SIP server before a notification says so; 0: never. */
+    val offlineAlertMinutes: Int = DEFAULT_OFFLINE_ALERT_MINUTES,
 ) {
     /** Whether answered calls are recorded: recording the video records the voices too. */
     val recordsAudio: Boolean get() = recordCalls || recordVideo
@@ -141,3 +143,9 @@ fun SipEngine.callDoorbell(doorbell: Doorbell) {
     val number = doorbell.sipCaller.trim()
     callDoorbell(number, doorbell.name.trim().ifEmpty { number })
 }
+
+/** Minutes without the SIP server before the app warns, unless the user changes it. */
+const val DEFAULT_OFFLINE_ALERT_MINUTES = 15
+
+/** What the user can choose for [DoorbellConfig.offlineAlertMinutes]; 0: never. */
+val OFFLINE_ALERT_CHOICES = listOf(0, 5, DEFAULT_OFFLINE_ALERT_MINUTES, 30, 60)

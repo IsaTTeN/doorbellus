@@ -126,6 +126,12 @@ class PjsipEngine(context: Context) : SipEngine {
         acc.setRegistration(true)
     }
 
+    override fun networkLost() = post {
+        if (account == null || _registration.value is RegistrationState.Failed) return@post
+        Log.i(TAG, "No network: not registered until one comes back")
+        _registration.value = RegistrationState.Failed(NO_NETWORK)
+    }
+
     override fun answer(callId: Long) = post {
         val call = current?.takeIf { it.id == callId } ?: return@post
         if (_call.value !is CallState.Incoming) return@post

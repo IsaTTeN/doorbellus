@@ -46,6 +46,18 @@
     <string name="channel_stopped">Ha dejado de escuchar</string>
     <string name="channel_missed">Llamadas perdidas</string>
     <string name="channel_missed_help">Una llamada del portero que nadie contestó, con una foto de quién llamó. Tócala para ver la llamada en el historial.</string>
+    <string name="channel_offline">Sin conexión</string>
+    <string name="channel_offline_help">El móvil lleva un rato sin llegar al servidor SIP, así que el portero no puede sonar aquí. El tiempo se elige en Ajustes → Cuenta SIP.</string>
+    <string name="offline_title">El portero no puede sonar en este móvil</string>
+    <string name="offline_text">Sin conexión con el servidor SIP desde las %1$s. Revisa la Wi-Fi, la VPN o el servidor. Este aviso se quita solo cuando vuelve a conectar.</string>
+    <string name="offline_alert">Avisar si se pierde la conexión</string>
+    <string name="offline_alert_help">Una notificación cuando el móvil lleva este tiempo sin llegar al servidor SIP, una vez cada vez. Fuera de casa sin VPN también avisará.</string>
+    <string name="offline_alert_never">Nunca</string>
+    <plurals name="offline_alert_minutes">
+        <item quantity="one">Tras %d minuto</item>
+        <item quantity="many">Tras %d minutos</item>
+        <item quantity="other">Tras %d minutos</item>
+    </plurals>
     <string name="stopped_listening">DoorBellus ha dejado de escuchar</string>
     <string name="stopped_listening_text">El portero no puede sonar en este móvil. Toca para que vuelva a escuchar.</string>
     <string name="ringing">Llama %1$s</string>

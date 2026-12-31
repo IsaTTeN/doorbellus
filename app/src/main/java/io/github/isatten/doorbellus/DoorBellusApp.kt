@@ -145,13 +145,23 @@ class DoorBellusApp : Application() {
         watchNetwork()
     }
 
-    /** Wi-Fi, mobile data or VPN changes leave the SIP socket on a dead route: rebuild it. */
+    /**
+     * Wi-Fi, mobile data or VPN changes leave the SIP socket on a dead route: rebuild it.
+     * With no network at all, the engine shows it is not registered (see networkLost).
+     */
     private fun watchNetwork() {
         val cm = getSystemService(ConnectivityManager::class.java)
         var first = true
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 if (first) first = false else engine.refresh(networkChanged = true)
+            }
+
+            override fun onLost(network: Network) {
+                first = false // the next network, even the first one seen, registers again
+                // Switching Wi-Fi to mobile data brings the new one soon after, which
+                // registers again: until then the doorbell could not ring here anyway.
+                engine.networkLost()
             }
         })
     }

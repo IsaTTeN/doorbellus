@@ -177,3 +177,11 @@ internal fun backgroundIssues(
     if (!fullScreenAllowed) add(BackgroundIssue.FULL_SCREEN_OFF)
     if (!batteryUnrestricted) add(BackgroundIssue.BATTERY_OPTIMIZED)
 }
+
+/**
+ * Whether the app has been without the SIP server long enough to warn: [minutes] (the
+ * setting, 0: never) since [offlineSince], both on the elapsedRealtime clock, which goes on
+ * while the phone sleeps (a coroutine's delay does not).
+ */
+internal fun offlineAlertDue(offlineSince: Long, now: Long, minutes: Int): Boolean =
+    minutes > 0 && now - offlineSince >= minutes * 60_000L
