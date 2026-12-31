@@ -6,6 +6,8 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-31
+
 ### Added
 - **Missed-call notification** with a photo of who rang [#175]: a doorbell call nobody
   answered now leaves a notification with the doorbell's name, the time and the caller's
