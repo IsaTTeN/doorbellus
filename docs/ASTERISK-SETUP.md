@@ -236,8 +236,8 @@ asterisk -rx "pjsip show contacts"
 
 ### Door station
 
-In its SIP settings (on Dahua door stations: "Third-party server" mode, see
-[DOORBELL-DAHUA.md](DOORBELL-DAHUA.md)):
+In its SIP settings (on Dahua door stations: "Third-party server" mode; every menu is in
+[DOORBELL-DAHUA.md](DOORBELL-DAHUA.md#setting-up-the-door-station-for-doorbellus)):
 
 - SIP server: `192.168.1.20`, port `5060`
 - User and authentication ID: `7010`, with its password

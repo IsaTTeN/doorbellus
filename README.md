@@ -136,7 +136,7 @@ screens, just a doorbell.
 
 | Doorbell | Firmware | Status |
 |---|---|---|
-| Dahua VTO2311R-WP | V4.810 | primary target, working |
+| Dahua VTO2311R-WP | V4.810 (2025-09-19) | primary target, working; [setup](docs/DOORBELL-DAHUA.md#setting-up-the-door-station-for-doorbellus) |
 
 | Camera (as doorbell or indoor camera) | Status |
 |---|---|

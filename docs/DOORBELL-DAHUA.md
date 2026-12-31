@@ -10,6 +10,110 @@ registered on Asterisk 22 (chan_pjsip) and calling a ring group.
   fixed number (the ring group) when the button is pressed.
 - User-Agent: `Dahua UAC/3.0 VTO2311R-WP V4.810.0.1 SN:...`
 
+## Setting up the door station for DoorBellus
+
+The settings below are the ones of the tested door station, in the menus of its
+web page (`http://<door station address>`, user `admin`). The addresses and
+extensions are the examples of [ASTERISK-SETUP.md](ASTERISK-SETUP.md): Asterisk
+at `192.168.1.20`, the door station as `7010`, the ring group `900`. Change them
+to yours.
+
+### First: update the firmware
+
+Update the firmware as soon as the door station is unboxed, before setting it
+up: older firmware can have bugs, and only a recent one has been tested.
+
+Tested and working with DoorBellus:
+
+| Item | Version |
+|---|---|
+| Model | DHI-VTO2311R-WP |
+| Software | V4.810.0000000.1.R, built 2025-09-19 |
+| Web | V5.011.0.250707 |
+| Security baseline | V2.4 |
+
+The version is on the door station's web page, in the system information. Other
+firmware versions may work, but only this one has been tested.
+
+### Network Settings → TCP/IP
+
+- **DHCP**: on, with an address reserved for the door station in your router,
+  so it does not change: DoorBellus and Asterisk point at it. Or a fixed address.
+- **Transmission Mode**: Unicast.
+
+The door station works over cable or Wi-Fi (**Wi-Fi** menu). A cable is more
+reliable for video.
+
+### Network Settings → Port
+
+The defaults: TCP `37777`, UDP `37778`, HTTP `80`, HTTPS `443`. DoorBellus uses
+HTTP for the still image and RTSP (port `554`) for the live picture.
+
+### Network Settings → SIP Server
+
+| Setting | Value |
+|---|---|
+| Local SIP Server | off (Asterisk is the server) |
+| Server Type | Third-party Server |
+| Server Address | `192.168.1.20` |
+| Port | `5060` |
+| Custom Name | off |
+| SIP No. | `7010` (set by *VTO ID*, below) |
+| Registration Password | the password of extension `7010` in Asterisk |
+| SIP Domain | `VDP` (the default) |
+
+### Network Settings → Basic Services
+
+- **CGI**: on. DoorBellus takes the still image from `snapshot.cgi`.
+- **SSH**: off.
+- **Authentication Mode**: Security Mode (Recommended).
+- The rest as they came (ONVIF on, Private Protocol on, TLSv1.1 off, LLDP off).
+
+### Network Settings → Auto Registration
+
+Left as it came. It is for Dahua's own management platforms, not used here.
+
+### Local Device Config → Basic Settings
+
+| Setting | Value |
+|---|---|
+| Device Type | Villa Station |
+| Villa Room No. | `900`: the number called when the button is pressed (the ring group) |
+| VTO ID | `7010`: its own extension, which becomes its *SIP No.* |
+| Management Center | an extension of the house, for example `7002` |
+
+**Functions**: with a microSD card in the door station, it keeps its own
+snapshots and recordings (Auto Capture while Unlocking, during Call, Auto Record
+while Calling). That is independent of DoorBellus, which records on the phone.
+
+### Local Device Config → Access Control → Config
+
+- **Door Unlocked Duration**: how long the lock stays open, for example `2` s.
+- **Unlock Code**: the DTMF digits that open the door during a call. Choose
+  your own code, not a short or default one, and put the same digits in
+  DoorBellus's **Door opening code**.
+
+### System → Video
+
+| Stream | Resolution | FPS | Bit rate | Compression |
+|---|---|---|---|---|
+| Main | 720P | 25 | 1024 Kbps | H.264 |
+| Sub | CIF | 25 | 256 Kbps | H.264 |
+
+H.264 is required: it is what the SIP call and the live picture use. The main
+stream is the SIP video of a call (1280x720); the sub stream is the RTSP
+picture before answering (`subtype=1`, 352x288).
+
+### System → Audio
+
+All of **Audio Control** on, volumes at `90`. *Audio Collection* must be on: it
+is the door station's microphone, heard in calls and in the live picture.
+
+### System → Time
+
+NTP (for example `time.windows.com`) with your time zone and summer time, so the
+door station's clock, printed on its picture, matches the phones.
+
 ## SIP offer when the button is pressed
 - Audio offered: PCM/16000, PCMA, PCMU, G729, G722 (also as PT102 at 16000),
   PCM/8000, telephone-event (RFC 4733, events 0-15).
