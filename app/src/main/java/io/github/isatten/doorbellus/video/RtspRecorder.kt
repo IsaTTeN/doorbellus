@@ -220,17 +220,33 @@ class RtspRecorder(private val context: Context, private val dir: File) {
             val format = sound.format ?: return false
             val offsets = synchronized(shown) { TreeMap(shown) }
             if (pieces.isEmpty() || offsets.isEmpty()) return false
+            Log.i(
+                TAG,
+                "Missed call video: sound from ${pieces.first().timeUs / 1000} ms, " +
+                    "picture from ${offsets.firstKey() / 1000} ms (media time)",
+            )
+            // A piece said to play outside the recording has a time on another base: left out,
+            // so it cannot fill the WAV with hours of silence.
+            val lastUs = (System.nanoTime() - origin) / 1000 + SOUND_SLACK_US
+            var skipped = 0
+            var written = 0L
             RandomAccessFile(wav, "rw").use { out ->
                 out.setLength(0)
                 out.write(ByteArray(WAV_HEADER_BYTES))
-                var written = 0L
+                val zeros = ByteArray(SILENCE_CHUNK)
                 for (piece in pieces) {
                     val offsetNs = (offsets.floorEntry(piece.timeUs) ?: offsets.firstEntry()).value
                     val playsUs = (piece.timeUs * 1000 + offsetNs - origin) / 1000
-                    val gap = silenceBefore(playsUs, written, format.rate, format.channels)
-                    if (gap > 0) {
-                        out.write(ByteArray(gap.toInt()))
-                        written += gap
+                    if (playsUs !in -SOUND_SLACK_US..lastUs) {
+                        skipped++
+                        continue
+                    }
+                    var gap = silenceBefore(playsUs, written, format.rate, format.channels)
+                    written += gap
+                    while (gap > 0) {
+                        val n = minOf(gap, zeros.size.toLong()).toInt()
+                        out.write(zeros, 0, n)
+                        gap -= n
                     }
                     out.write(piece.data)
                     written += piece.data.size
@@ -238,7 +254,15 @@ class RtspRecorder(private val context: Context, private val dir: File) {
                 out.seek(0)
                 out.write(wavHeader(format.rate, format.channels, written))
             }
-            return true
+            if (skipped >
+                0
+            ) {
+                Log.w(
+                    TAG,
+                    "Missed call video: $skipped of ${pieces.size} sound pieces out of time",
+                )
+            }
+            return skipped < pieces.size
         }
     }
 
@@ -251,6 +275,12 @@ class RtspRecorder(private val context: Context, private val dir: File) {
 
         /** A doorbell rings far shorter: past this, a call that never ended stops recording. */
         const val MAX_RECORDING_MS = 5 * 60_000L
+
+        /** How far outside the recording a piece of sound may be said to play. */
+        const val SOUND_SLACK_US = 1_000_000L
+
+        /** Silence is written this many bytes at a time. */
+        const val SILENCE_CHUNK = 64 * 1024
     }
 }
 
@@ -302,6 +332,17 @@ private class CatchingSink(sink: AudioSink, private val sound: SoundCatcher) :
     /** The last piece's time: the player hands a piece again until it is all taken. */
     private var last = Long.MIN_VALUE
 
+    /**
+     * What the player adds to the times it hands here (10^12 µs): the pictures' media times,
+     * given to the frame listener, come without it.
+     */
+    private var streamOffsetUs = 0L
+
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        streamOffsetUs = outputStreamOffsetUs
+        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
+
     override fun configure(config: AudioSink.AudioSinkConfig) {
         val format = config.format
         sound.configure(format.pcmEncoding, format.sampleRate, format.channelCount)
@@ -315,7 +356,7 @@ private class CatchingSink(sink: AudioSink, private val sound: SoundCatcher) :
     ): Boolean {
         if (presentationTimeUs != last) {
             last = presentationTimeUs
-            sound.add(presentationTimeUs, buffer)
+            sound.add(presentationTimeUs - streamOffsetUs, buffer)
         }
         return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
     }
