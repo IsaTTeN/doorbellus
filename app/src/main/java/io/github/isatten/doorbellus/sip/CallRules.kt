@@ -140,3 +140,6 @@ internal fun MutableStateFlow<CallState>.acknowledgeEnded(callId: Long) {
     val ended = value
     if (ended is CallState.Ended && ended.id == callId) compareAndSet(ended, CallState.Idle)
 }
+
+/** The registration's failure reason while Android has no network at all (networkLost). */
+internal const val NO_NETWORK = "No network"

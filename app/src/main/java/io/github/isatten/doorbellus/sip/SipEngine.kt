@@ -43,6 +43,13 @@ interface SipEngine {
     fun renewRegistration()
 
     /**
+     * Android has no network at all. PJSIP keeps its registration until it expires, and so
+     * would show registered with nothing to reach: show it failed instead, until a network
+     * comes back and [refresh] (with networkChanged) registers again.
+     */
+    fun networkLost()
+
+    /**
      * Accept call [callId] (send 200 OK). Audio and SIP video flow only from this moment on.
      * Ignored if that call is no longer the current one: an Answer tapped on a stale
      * notification must never pick up the next caller.
