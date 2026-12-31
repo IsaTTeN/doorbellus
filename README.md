@@ -9,6 +9,11 @@ the doorbell's live video **before you answer**, lets you talk to them and opens
 the door with one button. No group chats, no conferences, no hundred-option settings
 screens, just a doorbell.
 
+And it keeps to itself: no account, no ads, no analytics, no tracking. It only talks
+to the servers you set up yourself (your SIP server, your doorbells and cameras, and,
+if you want, your Home Assistant and your log server), everything it keeps stays on
+your phone, and its developers receive nothing from it.
+
 <p align="center">
   <img src="design/DoorBellus/play/screenshots/en/02-ringing.png" alt="A call ringing, with the doorbell's video before answering" width="190">
   <img src="design/DoorBellus/play/screenshots/en/03-answered.png" alt="An answered call, with the button to open the door" width="190">
