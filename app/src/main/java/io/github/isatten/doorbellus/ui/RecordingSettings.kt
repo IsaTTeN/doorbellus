@@ -34,11 +34,18 @@ internal fun RecordingSettings(
     onPickFolder: () -> Unit,
     onChange: (config: DoorbellConfig, immediate: Boolean) -> Unit,
 ) {
-    // What is asked to be recorded, waiting for the user's yes: true, the video too.
-    var confirm by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    fun record(video: Boolean) =
-        onChange(config.copy(recordCalls = true, recordVideo = video), true)
-    fun turnOn(video: Boolean) = if (config.recordsAudio) record(video) else confirm = video
+    // What is asked to be recorded, waiting for the user's yes: asked only when nothing is
+    // recorded yet, the notice being about recording visitors at all.
+    var confirm by rememberSaveable { mutableStateOf<Recorded?>(null) }
+    fun record(what: Recorded) = onChange(
+        when (what) {
+            Recorded.AUDIO -> config.copy(recordCalls = true)
+            Recorded.VIDEO -> config.copy(recordCalls = true, recordVideo = true)
+            Recorded.MISSED -> config.copy(recordMissed = true)
+        },
+        true,
+    )
+    fun turnOn(what: Recorded) = if (config.recordsAnything) record(what) else confirm = what
 
     // The video records the voices too: the voices' switch then shows on, and greyed.
     SwitchRow(
@@ -48,7 +55,7 @@ internal fun RecordingSettings(
         enabled = !config.recordVideo,
     ) {
         if (it) {
-            turnOn(video = false)
+            turnOn(Recorded.AUDIO)
         } else {
             onChange(config.copy(recordCalls = false), true)
         }
@@ -59,20 +66,40 @@ internal fun RecordingSettings(
         stringResource(R.string.record_video_help),
     ) {
         if (it) {
-            turnOn(video = true)
+            turnOn(Recorded.VIDEO)
         } else {
             onChange(config.copy(recordVideo = false), true)
         }
     }
-    confirm?.let { video ->
+    SwitchRow(
+        stringResource(R.string.record_missed),
+        config.recordMissed,
+        stringResource(R.string.record_missed_help),
+    ) {
+        if (it) {
+            turnOn(Recorded.MISSED)
+        } else {
+            onChange(config.copy(recordMissed = false), true)
+        }
+    }
+    confirm?.let { what ->
+        val missed = what == Recorded.MISSED
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(stringResource(R.string.record_calls)) },
-            text = { Text(stringResource(R.string.record_calls_notice)) },
+            title = {
+                Text(stringResource(if (missed) R.string.record_missed else R.string.record_calls))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (missed) R.string.record_missed_notice else R.string.record_calls_notice,
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    record(video)
+                    record(what)
                 }) { Text(stringResource(R.string.record_calls_turn_on)) }
             },
             dismissButton = {
@@ -80,7 +107,7 @@ internal fun RecordingSettings(
             },
         )
     }
-    if (!config.recordsAudio) return
+    if (!config.recordsAnything) return
 
     // Where: the app (the default), Downloads, or a folder from Android's picker.
     val place = recordingPlace(config.recordingFolder, downloadsAvailable)
@@ -166,3 +193,6 @@ internal fun RecordingSettings(
         }
     }
 }
+
+/** What a recording switch turns on. */
+private enum class Recorded { AUDIO, VIDEO, MISSED }

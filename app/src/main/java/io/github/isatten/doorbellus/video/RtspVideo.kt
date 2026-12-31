@@ -211,8 +211,11 @@ fun RtspVideo(
     )
 }
 
-/** Cameras whose sound never came, by address (in memory only: it holds the password). */
-private val noSound: MutableSet<String> = ConcurrentHashMap.newKeySet()
+/**
+ * Cameras whose sound never came, by address (in memory only: it holds the password). Shared
+ * with RtspRecorder, which records missed calls.
+ */
+internal val noSound: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
 /** The least the player tries to keep buffered. */
 private const val MIN_BUFFER_MS = 500

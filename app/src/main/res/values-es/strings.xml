@@ -199,6 +199,9 @@
     <string name="recorded">Grabada</string>
     <string name="record_video">Grabar vídeo</string>
     <string name="record_video_help">La imagen del portero con las dos voces, en vídeo. Unos 7,5 MB por minuto.</string>
+    <string name="record_missed">Grabar llamadas perdidas</string>
+    <string name="record_missed_help">La imagen y el sonido de la cámara del portero mientras suena, guardados con la llamada en Llamadas solo si nadie contesta.</string>
+    <string name="record_missed_notice">Mientras suene el portero, este móvil grabará su cámara, imagen y sonido, y lo guardará si nadie contesta. Las llamadas contestadas aquí o en otro teléfono, y las que rechaces, no se guardan. En algunos países grabar a personas necesita un aviso. Las grabaciones se quedan en este móvil, donde elijas: en la app (de serie), en Descargas/DoorBellus o en otra carpeta.</string>
     <string name="recording_folder">Guardar las grabaciones en</string>
     <string name="recording_place_downloads">Descargas</string>
     <string name="recording_place_app">En la app</string>
@@ -286,6 +289,7 @@
     <string name="summary_not_recorded">sin grabar</string>
     <string name="summary_audio">con audio</string>
     <string name="summary_video">con vídeo</string>
+    <string name="summary_missed">graba perdidas</string>
     <string name="summary_interface">Notificación, pantalla de inicio</string>
     <string name="summary_interface_language">Notificación, pantalla de inicio, idioma</string>
     <string name="summary_invalid">%1$s: no es válido</string>

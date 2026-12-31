@@ -20,6 +20,7 @@ import io.github.isatten.doorbellus.log.logLastExit
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
 import io.github.isatten.doorbellus.video.FrameTee
+import io.github.isatten.doorbellus.video.RtspRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -52,6 +53,10 @@ class DoorBellusApp : Application() {
     lateinit var videoTee: FrameTee
         private set
     lateinit var videoRecorder: CallVideoRecorder
+        private set
+
+    /** Records the camera over RTSP while a call rings, for missed calls (#175). */
+    lateinit var missedRecorder: RtspRecorder
         private set
 
     /** The call history, written by the background service. */
@@ -128,6 +133,7 @@ class DoorBellusApp : Application() {
         engine.setVideoSurface(videoTee.inputSurface)
         videoRecorder = CallVideoRecorder(videoTee, recordingDir)
         scope.launch { videoRecorder.follow(engine.recording) }
+        missedRecorder = RtspRecorder(this, recordingDir)
         scope.launch {
             settings.config.collect {
                 videoRecorder.withVideo = it.recordVideo

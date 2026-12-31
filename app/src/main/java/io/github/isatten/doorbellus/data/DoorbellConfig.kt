@@ -37,6 +37,11 @@ data class DoorbellConfig(
     /** Record the doorbell's video too; records the voices as well, see [recordsAudio]. */
     val recordVideo: Boolean = false,
     /**
+     * Record the camera over RTSP while a call rings, kept only when it is missed (#175).
+     * Off unless the user turns it on (privacy).
+     */
+    val recordMissed: Boolean = false,
+    /**
      * Where recordings go: empty for Downloads, "app", or a folder's SAF tree URI (see
      * recordingPlace). In the app unless the user chooses: they show visitors (privacy).
      */
@@ -64,6 +69,9 @@ data class DoorbellConfig(
 ) {
     /** Whether answered calls are recorded: recording the video records the voices too. */
     val recordsAudio: Boolean get() = recordCalls || recordVideo
+
+    /** Whether anything is recorded: answered calls or missed ones. */
+    val recordsAnything: Boolean get() = recordsAudio || recordMissed
 
     /** [recordingMaxMb] in bytes; 0: no limit. */
     val recordingMaxBytes: Long get() = recordingMaxMb * 1_000_000L

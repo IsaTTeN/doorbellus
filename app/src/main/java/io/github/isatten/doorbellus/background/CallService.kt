@@ -23,6 +23,7 @@ import io.github.isatten.doorbellus.data.withAppLanguage
 import io.github.isatten.doorbellus.history.CallRecord
 import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
 import io.github.isatten.doorbellus.history.RecordingPlace
+import io.github.isatten.doorbellus.history.RingingVideo
 import io.github.isatten.doorbellus.history.copyToDownloads
 import io.github.isatten.doorbellus.history.copyToFolder
 import io.github.isatten.doorbellus.history.downloadsAvailable
@@ -33,6 +34,7 @@ import io.github.isatten.doorbellus.history.mergeTracks
 import io.github.isatten.doorbellus.history.recordingFileName
 import io.github.isatten.doorbellus.history.recordingMime
 import io.github.isatten.doorbellus.history.recordingPlace
+import io.github.isatten.doorbellus.history.ringingVideo
 import io.github.isatten.doorbellus.history.sampleSize
 import io.github.isatten.doorbellus.history.wavToM4a
 import io.github.isatten.doorbellus.log.Log
@@ -170,10 +172,12 @@ class CallService : Service() {
     private fun followHistory(app: DoorBellusApp) {
         var doorbells = emptyList<Doorbell>()
         var days = DEFAULT_HISTORY_DAYS
+        var recordMissed = false
         scope.launch {
             app.settings.config.collect {
                 doorbells = it.doorbells
                 days = it.historyDays
+                recordMissed = it.recordMissed
             }
         }
         val writes = Channel<CallRecord>(Channel.UNLIMITED)
@@ -238,6 +242,7 @@ class CallService : Service() {
         }
         var record: CallRecord? = null
         var snapshot: Job? = null // the call's caller photo, while it is fetched
+        var ringingVideoOf: Long? = null // the call the missed-call video records
         scope.launch {
             app.engine.call.collect { state ->
                 val next = followCall(record, state, System.currentTimeMillis(), doorbells)
@@ -245,9 +250,22 @@ class CallService : Service() {
                 if (next == record) return@collect
                 val started = record?.id != next.id
                 val missed = justMissed(record, next)
+                val video = ringingVideo(record, next, ringingVideoOf == next.id, recordMissed)
                 record = next
                 writes.trySend(next)
                 val doorbell = doorbells.firstOrNull { it.id == next.doorbellId }
+                when (video) {
+                    RingingVideo.START -> doorbell?.takeIf { it.isCameraComplete }?.let {
+                        ringingVideoOf = next.id
+                        app.missedRecorder.start(next.id, it.rtspUrl())
+                    }
+                    RingingVideo.KEEP, RingingVideo.DROP -> {
+                        ringingVideoOf = null
+                        val keep = video == RingingVideo.KEEP
+                        launch(Dispatchers.IO) { storeMissedVideo(app, next.id, keep) }
+                    }
+                    RingingVideo.NONE -> Unit
+                }
                 if (started) {
                     snapshot = doorbell?.let { bell ->
                         launch(Dispatchers.IO) {
@@ -267,6 +285,36 @@ class CallService : Service() {
                     launch(Dispatchers.IO) { notifyMissed(app, next, photo) }
                 }
             }
+        }
+    }
+
+    /**
+     * Stops the missed-call video of call [callId]; when [keep] (the call was missed), stores
+     * it as the call's recording, where the recordings go, under their limits.
+     */
+    private suspend fun storeMissedVideo(app: DoorBellusApp, callId: Long, keep: Boolean) {
+        val video = runCatching { app.missedRecorder.stop(callId, keep) }
+            .onFailure {
+                if (it is CancellationException) throw it
+                Log.e(TAG, "Missed call video not made", it)
+            }
+            .getOrNull() ?: return
+        try {
+            val config = app.settings.config.first()
+            val stored = storeRecording(app, callId, video, true, config.recordingFolder)
+            app.history.setRecording(callId, stored, video.length(), true)
+            app.history.pruneRecordings(
+                System.currentTimeMillis(),
+                config.recordingDays,
+                config.recordingMaxBytes,
+            )
+            Log.i(TAG, "Missed call recorded (${video.length() / 1024} KB)")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Missed call video not stored", e)
+        } finally {
+            video.delete()
         }
     }
 

@@ -21,3 +21,28 @@ internal fun sampleSize(width: Int, target: Int): Int {
     while (width / (sample * 2) >= target) sample *= 2
     return sample
 }
+
+/** What the missed-call video (#175) does as a call changes. */
+internal enum class RingingVideo { START, KEEP, DROP, NONE }
+
+/**
+ * What to do with the missed-call video when call [next] changes, from [old] (the record
+ * before, or null), [recording] whether that video records [next] now, [enabled] the setting.
+ * It starts when a doorbell call starts ringing here, and stops at the call's first answer or
+ * end: kept only if missed (see [justMissed]), else dropped (answered here or on another
+ * phone, declined: the phone that answered has the call).
+ */
+internal fun ringingVideo(
+    old: CallRecord?,
+    next: CallRecord,
+    recording: Boolean,
+    enabled: Boolean,
+): RingingVideo {
+    val ringing = next.answeredAt == null && next.endedAt == null
+    return when {
+        recording && !ringing -> if (justMissed(old, next)) RingingVideo.KEEP else RingingVideo.DROP
+        recording -> RingingVideo.NONE
+        enabled && ringing && !next.outgoing && old?.id != next.id -> RingingVideo.START
+        else -> RingingVideo.NONE
+    }
+}
