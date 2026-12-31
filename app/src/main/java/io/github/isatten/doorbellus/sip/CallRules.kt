@@ -42,16 +42,35 @@ internal fun <T : Any> shouldSendPendingDtmf(startedOn: T, current: T?, state: C
     current === startedOn && state is CallState.Active
 
 /**
+ * Whether a CANCEL, the whole SIP message, says the call was answered on another phone:
+ * a Reason header (RFC 3326) with SIP cause 200, as Asterisk sends
+ * (`Reason: SIP;cause=200;text="Call completed elsewhere"`), or with "elsewhere" in it.
+ * A plain hang-up of the caller (`Reason: Q.850;cause=127`, or none) is not.
+ */
+internal fun answeredElsewhere(cancel: String): Boolean = cancel.lineSequence()
+    .map { it.trim() }
+    .filter { it.startsWith("Reason:", ignoreCase = true) }
+    .flatMap { it.substringAfter(':').split(',').asSequence() }
+    .any { value ->
+        val params = value.split(';').map { it.replace(" ", "") }
+        val sip = params.first().equals("SIP", ignoreCase = true)
+        val cause200 = params.any { it.equals("cause=200", ignoreCase = true) }
+        (sip && cause200) || value.contains("elsewhere", ignoreCase = true)
+    }
+
+/**
  * Why a call ended. A call that never got past ringing was missed, unless the user
  * declined it here ([declined]) or the PBX says it was answered elsewhere (another phone
- * of the ring group).
+ * of the ring group): in the CANCEL it sent ([cancelledElsewhere], see [answeredElsewhere])
+ * or in the call's last reason.
  */
 internal fun endReason(
     wasRinging: Boolean,
     lastReason: String,
     declined: Boolean = false,
+    cancelledElsewhere: Boolean = false,
 ): EndReason {
-    val elsewhere = lastReason.contains("elsewhere", ignoreCase = true)
+    val elsewhere = cancelledElsewhere || lastReason.contains("elsewhere", ignoreCase = true)
     return when {
         wasRinging && declined -> EndReason.DECLINED
         wasRinging && elsewhere -> EndReason.ANSWERED_ELSEWHERE

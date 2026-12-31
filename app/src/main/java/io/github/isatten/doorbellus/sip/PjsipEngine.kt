@@ -22,9 +22,11 @@ import org.pjsip.pjsua2.OnCallMediaStateParam
 import org.pjsip.pjsua2.OnCallSdpCreatedParam
 import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnCallTransferStatusParam
+import org.pjsip.pjsua2.OnCallTsxStateParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
 import org.pjsip.pjsua2.pjmedia_type
+import org.pjsip.pjsua2.pjsip_event_id_e
 import org.pjsip.pjsua2.pjsip_inv_state
 import org.pjsip.pjsua2.pjsip_status_code
 import org.pjsip.pjsua2.pjsua_call_media_status
@@ -442,6 +444,9 @@ class PjsipEngine(context: Context) : SipEngine {
         /** The user declined it while it rang. */
         var declined = false
 
+        /** The PBX cancelled it while it rang because another phone answered. */
+        var cancelledElsewhere = false
+
         /** Ours: the user cancelled it before the door station answered. */
         var cancelled = false
 
@@ -453,6 +458,24 @@ class PjsipEngine(context: Context) : SipEngine {
         /** The call's audio port our microphone goes to, and whether it is connected. */
         var micPort: AudioMedia? = null
         var micConnected = false
+
+        /**
+         * PJSIP answers a CANCEL by itself and ends the call with its own 487, so the
+         * PBX's reason is only here, in the CANCEL, reported before the call ends.
+         */
+        override fun onCallTsxState(prm: OnCallTsxStateParam) {
+            if (current !== this) return
+            val e = prm.e
+            if (e.type != pjsip_event_id_e.PJSIP_EVENT_TSX_STATE) return
+            val tsx = e.body.tsxState
+            if (tsx.type != pjsip_event_id_e.PJSIP_EVENT_RX_MSG) return
+            if (tsx.tsx.method != "CANCEL") return
+            cancelledElsewhere = answeredElsewhere(tsx.src.rdata.wholeMsg)
+            Log.i(
+                TAG,
+                "Cancelled by the PBX" + if (cancelledElsewhere) ": answered elsewhere" else "",
+            )
+        }
 
         override fun onCallState(prm: OnCallStateParam) {
             val info = info
@@ -497,7 +520,10 @@ class PjsipEngine(context: Context) : SipEngine {
                         )
                         CallState.Ended(reason, id)
                     } else {
-                        CallState.Ended(endReason(wasRinging, info.lastReason, declined), id)
+                        CallState.Ended(
+                            endReason(wasRinging, info.lastReason, declined, cancelledElsewhere),
+                            id,
+                        )
                     }
                 }
             }

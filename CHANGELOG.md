@@ -14,6 +14,12 @@ pull requests or issues on GitHub.
   Calls answered on another phone or declined here leave none, and opening the history
   clears them.
 
+### Fixed
+- A doorbell call answered on another phone was saved as missed: the app looked for the
+  PBX's "Call completed elsewhere" in the wrong place. It now reads the `Reason` header
+  of the CANCEL the PBX sends (`SIP;cause=200`, RFC 3326), so the history says
+  "answered on another phone" and no missed-call notification appears [#176].
+
 ## [1.0.2] - 2026-12-28
 
 ### Added
