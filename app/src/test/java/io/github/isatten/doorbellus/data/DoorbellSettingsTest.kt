@@ -75,6 +75,7 @@ class DoorbellSettingsTest {
         cameraLed = false,
         recordCalls = true,
         recordVideo = true,
+        recordMissed = true,
         recordingFolder =
             "content://com.android.externalstorage.documents/tree/primary%3ADoorBellus",
         recordingDays = 30,
@@ -462,6 +463,7 @@ class DoorbellSettingsTest {
                 it[booleanPreferencesKey("video_call_icon")] = true
                 it[booleanPreferencesKey("record_calls")] = true
                 it[booleanPreferencesKey("record_video")] = true
+                it[booleanPreferencesKey("record_missed")] = true
                 it[stringPreferencesKey("recording_folder")] = "rf"
                 it[intPreferencesKey("recording_days")] = 7
                 it[intPreferencesKey("recording_max_mb")] = 500
@@ -483,7 +485,8 @@ class DoorbellSettingsTest {
                 ),
                 sipEnabled = false, sipServer = "s", sipUser = "su", sipPassword = "sp",
                 videoCallIcon = true,
-                recordCalls = true, recordVideo = true, recordingFolder = "rf",
+                recordCalls = true, recordVideo = true, recordMissed = true,
+                recordingFolder = "rf",
                 recordingDays = 7, recordingMaxMb = 500,
                 historyDays = 30, remoteLogs = true, logServer = "ls",
             ),

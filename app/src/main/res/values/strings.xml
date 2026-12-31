@@ -198,6 +198,9 @@
     <string name="no_player">No app can play this recording.</string>
     <string name="record_video">Record video</string>
     <string name="record_video_help">The doorbell\'s picture with both voices, as a video. About 7.5 MB a minute.</string>
+    <string name="record_missed">Record missed calls</string>
+    <string name="record_missed_help">The doorbell camera\'s picture and sound while it rings, kept with the call in Calls only if nobody answers.</string>
+    <string name="record_missed_notice">While the doorbell rings, this phone will record its camera, picture and sound, and keep it if nobody answers. Calls answered here or on another phone, and calls you decline, are not kept. In some countries recording people needs a notice. The recordings stay on this phone, where you choose: in the app (the default), in Download/DoorBellus or in another folder.</string>
     <string name="recording_folder">Save recordings in</string>
     <string name="recording_place_downloads">Downloads</string>
     <string name="recording_place_app">In the app</string>
@@ -283,6 +286,7 @@
     <string name="summary_not_recorded">calls not recorded</string>
     <string name="summary_audio">audio recorded</string>
     <string name="summary_video">video recorded</string>
+    <string name="summary_missed">missed calls recorded</string>
     <string name="summary_interface">Notification, home screen</string>
     <string name="summary_interface_language">Notification, home screen, language</string>
     <string name="summary_invalid">%1$s: not valid</string>

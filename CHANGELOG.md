@@ -13,6 +13,13 @@ pull requests or issues on GitHub.
   name, not the picture. It has a channel of its own ("Missed calls"), to silence apart.
   Calls answered on another phone or declined here leave none, and opening the history
   clears them.
+- **Recording of missed calls** [#175]: in Settings → History and recording, "Record
+  missed calls" (off by default). While the doorbell rings, the phone records its camera
+  over RTSP, picture and sound, with no screen, so also locked or in a pocket, and keeps
+  it with the call in the history only if nobody answers; a call answered here or on
+  another phone, or declined, keeps nothing. It uses the same folder, days and space as
+  the call recordings. The sub stream's squeezed picture comes out in its real 16:9
+  shape; a camera whose sound never comes is recorded without it.
 
 ### Fixed
 - A doorbell call answered on another phone was saved as missed: the app looked for the

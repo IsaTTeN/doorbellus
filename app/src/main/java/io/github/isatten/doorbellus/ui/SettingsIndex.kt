@@ -71,6 +71,7 @@ internal fun SettingsIndex(
                 when {
                     config.recordVideo -> R.string.summary_video
                     config.recordsAudio -> R.string.summary_audio
+                    config.recordMissed -> R.string.summary_missed
                     else -> R.string.summary_not_recorded
                 },
             ),

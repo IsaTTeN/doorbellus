@@ -35,6 +35,7 @@ internal object Keys {
     val cameraLed = booleanPreferencesKey("camera_led")
     val recordCalls = booleanPreferencesKey("record_calls")
     val recordVideo = booleanPreferencesKey("record_video")
+    val recordMissed = booleanPreferencesKey("record_missed")
     val recordingFolder = stringPreferencesKey("recording_folder")
     val recordingDays = intPreferencesKey("recording_days")
     val recordingMaxMb = intPreferencesKey("recording_max_mb")
@@ -73,6 +74,7 @@ internal fun MutablePreferences.write(config: DoorbellConfig) {
     this[Keys.cameraLed] = config.cameraLed
     this[Keys.recordCalls] = config.recordCalls
     this[Keys.recordVideo] = config.recordVideo
+    this[Keys.recordMissed] = config.recordMissed
     this[Keys.recordingFolder] = config.recordingFolder
     this[Keys.recordingDays] = config.recordingDays
     this[Keys.recordingMaxMb] = config.recordingMaxMb
@@ -138,6 +140,7 @@ internal fun Preferences.toConfig() = DoorbellConfig(
     cameraLed = this[Keys.cameraLed] ?: true,
     recordCalls = this[Keys.recordCalls] ?: false,
     recordVideo = this[Keys.recordVideo] ?: false,
+    recordMissed = this[Keys.recordMissed] ?: false,
     // Never set: in the app. Installs from before this default keep "" (Downloads) as saved.
     recordingFolder = this[Keys.recordingFolder] ?: RECORDINGS_IN_APP,
     recordingDays = this[Keys.recordingDays] ?: KEEP_FOREVER,

@@ -71,6 +71,9 @@ screens, just a doorbell.
   the video, in one MP4. Saved to `Download/DoorBellus`, inside the app or a
   folder you choose, deleted after a number of days or past a space limit, and
   ready to play or share.
+- **Recording of missed calls** (off by default): while the doorbell rings, the
+  phone records its camera over RTSP, picture and sound, and keeps it with the call
+  only if nobody answers. It records with the phone locked or in a pocket.
 
 **Settings**
 - **Encrypted backup** of every setting to `Download/DoorBellus`, protected by a
@@ -82,7 +85,7 @@ screens, just a doorbell.
 ## Planned
 
 - Door opening by HTTP request to the doorbell or by an action on the PBX.
-- Recording while it rings and of missed calls (RTSP).
+- Recording the ringing part of answered calls (RTSP), before the call itself.
 - Later: H.265 video, push notifications through a small home gateway, iPhone.
 
 ## Requirements
