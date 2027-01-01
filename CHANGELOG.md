@@ -6,6 +6,8 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+## [1.0.4] - 2027-01-01
+
 ### Added
 - **Warning when the doorbell cannot ring here**: a notification once the phone has not
   reached the SIP server for 15 minutes (Settings → SIP account → "Warn when

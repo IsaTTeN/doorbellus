@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.isatten.doorbellus"
         minSdk = 28
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.0.3"
+        versionCode = 14
+        versionName = "1.0.4"
 
         // PJSIP is only built for arm64 (third_party/pjsip/build-android.sh, ABIS).
         ndk { abiFilters += listOf("arm64-v8a") }
