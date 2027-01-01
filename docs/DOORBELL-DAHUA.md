@@ -174,6 +174,30 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
   where it looked like a slow software decoder; the OPPO had it too. PJSIP now
   sizes that array from the jitter buffer itself (pjsip/pjproject#5544), so the
   patch is gone.
+- **Key frames dropped inside the phone** (2027-01-01): the picture froze for 2-4 s
+  now and then (also in the recording) while the sound went on. Tracked down step
+  by step:
+  - PJSIP's end-of-call stats on the phone: video packet loss 0.1-3.2 % per call,
+    audio 0. Calls from 27 to 31 December had none; on 1 January most had some,
+    with the new PJSIP and with 2.18 alike, so not the PJSIP version.
+  - Not the door station's RTSP sessions: with the phones' RTSP moved to Frigate's
+    go2rtc restream (one session per stream to the door station), the loss stayed.
+  - Not the door station's Wi-Fi nor Asterisk: a capture on the Asterisk host
+    (`tshark -z rtp,streams`) showed 0 lost from the door station (5665 packets) and
+    0 gaps in what Asterisk sent to the phone, while the phone counted 26 lost.
+  - Inside the phone: `/proc/net/snmp` `Udp: RcvbufErrors` rose by exactly the
+    loss PJSIP logged (10 packets in a 47 s call): Android dropped them because the
+    socket's receive buffer was full.
+  - Why: PJSIP sets each media socket's receive buffer to 64 KB when video is on
+    (`PJMEDIA_TRANSPORT_SO_RCVBUF_SIZE`), less than Android's own default (224 KB
+    on the OPPO; `net.core.rmem_max` 8 MB). A key frame (85-120 packets, over
+    120 KB) arrives from Asterisk in one burst; if the app reads a moment late, the
+    rest is dropped, the key frame is lost, and the picture waits for the next one
+    (the GOP is 2 s; PJSIP's own key frame requests are at most one per 3 s). The
+    2.18 build had the same 64 KB; more work on the phone during a call (the call
+    recording with video, the missed-call recorder since 1.0.3) makes the late read
+    likelier.
+  - Fix: `config_site.h` sets it to 1 MB.
 - Answer → first SIP picture: ~2 s (up to ~4 s when the next key frame is far).
   The door station's GOP is 50 at 25 fps (one key frame every 2 s). SIP INFO
   `picture_fast_update` is sent on answer and again at 1 s and 2 s; Asterisk
