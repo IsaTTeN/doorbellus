@@ -164,6 +164,9 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
       2026, en todos los países y al 100 %.
 - [x] Versión 1.0.3 (versionCode 13): aviso y vídeo de las llamadas perdidas; publicada
       al 100 % el 31 de diciembre de 2026, con su release en GitHub.
+- [x] Versión 1.0.4 (versionCode 14): aviso de «sin conexión con el servidor SIP», LED
+      en rojo sin red y guía de configuración del Dahua; publicada al 100 % el 1 de
+      enero de 2027, con su release en GitHub.
 
 ## Fase 4: extras
 - [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
