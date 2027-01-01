@@ -132,7 +132,9 @@ your phone, and its developers receive nothing from it.
   This lets that phone show any number to the other extensions; keep it to the
   house's own phones.
 - For the preview while ringing, the doorbell's RTSP address and a user that
-  can view it.
+  can view it. A doorbell on Wi-Fi is better read through one restream, such as
+  Frigate's go2rtc, so that it doesn't send a stream to each phone
+  ([how](docs/DOORBELL-DAHUA.md#on-wi-fi-share-its-camera-through-one-restream-recommended)).
 - Android 9 or newer, 64-bit ARM (`arm64-v8a`).
 - Outside home, a VPN to your network: DoorBellus is designed for a SIP server
   that is **not** exposed to the internet.

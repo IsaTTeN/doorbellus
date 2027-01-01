@@ -114,6 +114,49 @@ is the door station's microphone, heard in calls and in the live picture.
 NTP (for example `time.windows.com`) with your time zone and summer time, so the
 door station's clock, printed on its picture, matches the phones.
 
+### On Wi-Fi: share its camera through one restream (recommended)
+
+The VTO2311R-**WP** is usually on Wi-Fi (2.4 GHz). Each phone with DoorBellus
+opens its own RTSP sessions to the door station while it rings: the preview, and
+the missed-call recording if that is on. An NVR or Frigate may already be reading
+its streams all day. All of it goes out over the door station's Wi-Fi, on top of
+the call's SIP video, and that link has the least headroom on the whole path.
+
+If Frigate (or another NVR with a restream) already reads the door station, let
+the phones take the picture from it. The door station then sends each stream once,
+whatever the number of phones:
+
+1. In Frigate, read the door station through its built-in go2rtc, one source per
+   stream, and point the camera's inputs at `rtsp://127.0.0.1:8554/<name>`:
+   ```yaml
+   go2rtc:
+     streams:
+       doorbell:       # main stream, for recording
+         - rtsp://USER:PASSWORD@DOORBELL_IP:554/cam/realmonitor?channel=1&subtype=0
+       doorbell_sub:   # sub stream, for detection and the phones
+         - rtsp://USER:PASSWORD@DOORBELL_IP:554/cam/realmonitor?channel=1&subtype=1
+   ```
+2. In DoorBellus, doorbell settings → Doorbell video (RTSP):
+   - Camera address: **Custom**.
+   - Address, user and password: the door station's, as before.
+   - Main stream address: `rtsp://FRIGATE_IP:8554/doorbell`.
+   - Sub stream address: `rtsp://FRIGATE_IP:8554/doorbell_sub`.
+   - Photo address: `http://{host}/cgi-bin/snapshot.cgi?channel=1`. The caller's
+     photo still comes from the door station (one picture per call); `{host}`,
+     the user and the password are filled in from the fields above.
+
+go2rtc's RTSP (port 8554) needs no user by default; only if its `rtsp:` section
+sets `username` and `password` do they go in those addresses. The sound comes
+through unchanged.
+
+What to keep in mind:
+- If Frigate is down, the phones have no RTSP preview. The SIP call itself
+  does not go through Frigate and keeps working.
+- go2rtc can add a little delay; compare the clock on the picture.
+- It lightens the door station's Wi-Fi, but it did not fix the picture freezes
+  found on 2027-01-01. Those were in the phone (see "Key frames dropped inside
+  the phone" below).
+
 ## SIP offer when the button is pressed
 - Audio offered: PCM/16000, PCMA, PCMU, G729, G722 (also as PT102 at 16000),
   PCM/8000, telephone-event (RFC 4733, events 0-15).
