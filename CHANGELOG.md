@@ -11,6 +11,13 @@ pull requests or issues on GitHub.
   transfer: after a cancelled transfer, the rest of the voices played that many seconds
   before the picture.
 
+### Changed
+- PJSIP, the SIP engine, now comes from its master branch at a fixed commit (2.18-dev,
+  2026-12-31) instead of the 2.18 release with our patches: our two fixes for the door
+  station's video (key frames cut at 100 packets, and decoding with the decoder Android
+  prefers) are part of PJSIP now (pjsip/pjproject#5544, #5568), and it brings the
+  security and stability fixes made since 2.18.
+
 ## [1.0.4] - 2027-01-01
 
 ### Added

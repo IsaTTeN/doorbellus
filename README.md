@@ -180,12 +180,13 @@ Unit tests (JVM, no phone needed) run on every pull request:
 ./gradlew testDebugUnitTest
 ```
 
-The SIP engine is [PJSIP](https://www.pjsip.org/) 2.18 (pjsua2), shipped
+The SIP engine is [PJSIP](https://www.pjsip.org/) (pjsua2), from its master branch at
+a fixed commit (2.18-dev, see `third_party/pjsip/build-android.sh`), shipped
 prebuilt in the `pjsip` module (`libpjsua2.so` and its Java bindings), so no NDK
-is needed to build the app. It carries a few patches of ours (larger incoming key
-frames, hardware video decoding), applied by the build script from
-`third_party/pjsip/patches/` and inline. To rebuild it from source (NDK r30 and
-SWIG):
+is needed to build the app. Our fixes for the door station's video (larger incoming
+key frames, hardware video decoding) are now part of PJSIP itself. To rebuild it
+from source on Linux (NDK r30 and SWIG), or with the "PJSIP build" workflow on
+GitHub Actions:
 
 ```bash
 third_party/pjsip/build-android.sh

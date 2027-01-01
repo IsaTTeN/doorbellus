@@ -58,6 +58,11 @@ Modo híbrido (ver ARCHITECTURE.md), en tres pasos:
          software. Probado en los dos móviles: fluido. El parche corrige además un
          fallo de PJSIP en la búsqueda del decodificador de reserva; todo comunicado
          a PJSIP en pjsip/pjproject#5509.
+   - [x] Sin parches: PJSIP de su rama master en un commit fijo (2.18-dev,
+         31-12-2026), que ya incluye nuestro decodificador (pjsip/pjproject#5568) y
+         el tamaño del búfer de imágenes clave (pjsip/pjproject#5544), además de sus
+         arreglos de seguridad. Probado en el OPPO, el Samsung y el Pixel (#186); va
+         en la 1.0.5.
    - [ ] Tras perder un paquete de vídeo (datos móviles + VPN) la imagen se para hasta
          la siguiente imagen clave (hasta 2 s). Pedir una imagen clave en cada pérdida
          podría acortarlo (issue aparte, si molesta).
@@ -159,6 +164,9 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
       2026, en todos los países y al 100 %.
 - [x] Versión 1.0.3 (versionCode 13): aviso y vídeo de las llamadas perdidas; publicada
       al 100 % el 31 de diciembre de 2026, con su release en GitHub.
+- [x] Versión 1.0.4 (versionCode 14): aviso de «sin conexión con el servidor SIP», LED
+      en rojo sin red y guía de configuración del Dahua; publicada al 100 % el 1 de
+      enero de 2027, con su release en GitHub.
 
 ## Fase 4: extras
 - [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
