@@ -26,6 +26,7 @@ import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.DoorbellConfig
 import io.github.isatten.doorbellus.data.HomePicture
 import io.github.isatten.doorbellus.data.NameProblem
+import io.github.isatten.doorbellus.data.PictureShape
 import io.github.isatten.doorbellus.data.RtspPreset
 import io.github.isatten.doorbellus.data.nameProblem
 import io.github.isatten.doorbellus.home.isEntityId
@@ -112,6 +113,21 @@ fun DoorbellScreen(
         }
         SwitchRow(stringResource(R.string.listen), d.listen, stringResource(R.string.listen_help)) {
             pick(d.copy(listen = it))
+        }
+        ChoiceRow(
+            title = stringResource(R.string.picture_shape),
+            choices = PictureShape.entries,
+            selected = d.pictureShape,
+            onSelect = { pick(d.copy(pictureShape = it)) },
+            help = stringResource(R.string.picture_shape_help),
+        ) {
+            stringResource(
+                when (it) {
+                    PictureShape.AUTO -> R.string.picture_shape_auto
+                    PictureShape.WIDE -> R.string.picture_shape_wide
+                    PictureShape.STANDARD -> R.string.picture_shape_standard
+                },
+            )
         }
 
         // What its card on the home screen shows: the camera, or a photo for privacy.

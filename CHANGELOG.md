@@ -6,6 +6,14 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Added
+- **Picture shape**, per doorbell: *Automatic*, *16:9* or *4:3*. Automatic asks the
+  camera's main stream (RTSP DESCRIBE): its pixel shape when it sends one, else its size
+  when it is clearly 16:9 (1280x720, 1920x1080) or 4:3 (640x480); anything else (D1, CIF,
+  WVGA, often a squeezed 16:9 scene) stays 16:9, as before. The picture is never
+  stretched: on screen it takes that shape, and recordings (missed-call RTSP and answered
+  SIP) keep it inside their 16:9 frame with black bars (#179).
+
 ## [1.0.5] - 2027-01-01
 
 ### Added

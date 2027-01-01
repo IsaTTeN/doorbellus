@@ -28,11 +28,11 @@ import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.home.DoorState
-import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspStatus
 import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.VideoInfo
 import io.github.isatten.doorbellus.video.VideoSource
+import io.github.isatten.doorbellus.video.rememberAspect
 
 @Composable
 fun LiveScreen(
@@ -71,7 +71,7 @@ fun LiveScreen(
                 url = doorbell.rtspUrl(),
                 listen = doorbell.listen,
                 onStatus = { status = it },
-                modifier = Modifier.aspectRatio(CAMERA_ASPECT),
+                modifier = Modifier.aspectRatio(rememberAspect(doorbell)),
             )
         }
         // Which doorbell this is, and whether its door is open.

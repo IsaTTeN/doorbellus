@@ -41,8 +41,27 @@ suspend fun probeRtsp(url: String, timeoutMs: Int = PROBE_TIMEOUT_MS): Boolean =
  */
 fun rtspAnswers(url: String): Flow<Boolean> = polled(PROBE_EVERY_MS) { probeRtsp(url) }
 
-/** Null when the camera describes the stream; otherwise why not. */
-private fun describe(url: String, timeoutMs: Int): String? {
+/**
+ * The picture of the stream at [url], as its DESCRIBE's SDP tells it (see formatFromSdp);
+ * null when the camera does not answer or does not say. Logs why, never the address.
+ */
+suspend fun describeFormat(url: String, timeoutMs: Int = PROBE_TIMEOUT_MS): StreamFormat? =
+    withContext(Dispatchers.IO) {
+        var sdp: String? = null
+        val why = try {
+            describe(url, timeoutMs) { sdp = it }
+        } catch (e: Exception) {
+            e.javaClass.simpleName
+        }
+        if (why != null) Log.d(TAG, "Picture shape check failed: $why")
+        sdp?.let(::formatFromSdp)
+    }
+
+/**
+ * Null when the camera describes the stream; otherwise why not. [onSdp], when given, gets
+ * the description (the SDP).
+ */
+private fun describe(url: String, timeoutMs: Int, onSdp: ((String) -> Unit)? = null): String? {
     val uri = URI(url)
     if (!uri.scheme.equals("rtsp", ignoreCase = true) || uri.host == null) {
         return "not an rtsp address"
@@ -60,7 +79,7 @@ private fun describe(url: String, timeoutMs: Int): String? {
     }
     val address = InetSocketAddress(uri.host, if (uri.port > 0) uri.port else RTSP_PORT)
     RtspConnection(address, timeoutMs).use { first ->
-        val response = first.send(describeRequest(target, 1, null)) ?: return "no answer"
+        val response = first.send(describeRequest(target, 1, null), onSdp) ?: return "no answer"
         if (response.status == 200) return null
         if (response.status != 401) return "status ${response.status}"
         if (user.isEmpty()) return "status 401, no user"
@@ -76,10 +95,10 @@ private fun describe(url: String, timeoutMs: Int): String? {
         val answer = runCatching {
             first.skip(response.contentLength)
             first.waitAtMost(RETRY_TIMEOUT_MS)
-            first.send(describeRequest(target, 2, header))
+            first.send(describeRequest(target, 2, header), onSdp)
         }.getOrNull()
             ?: RtspConnection(address, timeoutMs).use {
-                it.send(describeRequest(target, 1, header))
+                it.send(describeRequest(target, 1, header), onSdp)
             }
             ?: return "no answer after authenticating"
         if (answer.status == 200) return null
@@ -113,10 +132,28 @@ private class RtspConnection(address: InetSocketAddress, timeoutMs: Int) : AutoC
     }
     private val input = socket.getInputStream().buffered()
 
-    /** Sends [request] and reads the answer's head; null if the camera closed the connection. */
-    fun send(request: String): RtspResponse? {
+    /**
+     * Sends [request] and reads the answer's head; null if the camera closed the connection.
+     * A 200's body goes to [onBody], when given.
+     */
+    fun send(request: String, onBody: ((String) -> Unit)? = null): RtspResponse? {
         socket.getOutputStream().write(request.toByteArray())
-        return readResponse(input)
+        val response = readResponse(input) ?: return null
+        if (response.status == 200 && onBody != null) onBody(body(response.contentLength))
+        return response
+    }
+
+    /** The next [bytes] bytes (at most [MAX_BODY]) as text. */
+    private fun body(bytes: Int): String {
+        val length = bytes.coerceIn(0, MAX_BODY)
+        val data = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val n = input.read(data, read, length - read)
+            if (n < 0) break
+            read += n
+        }
+        return String(data, 0, read, Charsets.UTF_8)
     }
 
     fun skip(bytes: Int) = skip(input, bytes)

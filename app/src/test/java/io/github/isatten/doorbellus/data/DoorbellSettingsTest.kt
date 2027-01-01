@@ -53,6 +53,7 @@ class DoorbellSettingsTest {
         dtmfCode = "1,2,3#",
         doorSensor = "binary_sensor.front_door",
         homePicture = HomePicture.PHOTO,
+        pictureShape = PictureShape.STANDARD,
     )
     private val gate = Doorbell(
         id = "gate",
@@ -176,6 +177,14 @@ class DoorbellSettingsTest {
             read,
         )
         assertEquals(null, read.doorbells.single().indoorRtspUrl())
+    }
+
+    @Test fun `a doorbell stored before the picture shape setting reads it automatically`() {
+        save(full)
+        runBlocking {
+            store.edit { it.remove(stringPreferencesKey("doorbell.front.picture_shape")) }
+        }
+        assertEquals(PictureShape.AUTO, load().doorbells.single().pictureShape)
     }
 
     @Test fun `a doorbell stored before the home picture choice shows its camera`() {

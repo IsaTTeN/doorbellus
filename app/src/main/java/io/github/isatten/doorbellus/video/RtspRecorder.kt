@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.history.MissedCallVideo
 import io.github.isatten.doorbellus.history.PcmPiece
 import io.github.isatten.doorbellus.history.WAV_HEADER_BYTES
@@ -25,7 +26,11 @@ import io.github.isatten.doorbellus.history.wavHeader
 import io.github.isatten.doorbellus.history.wavToM4a
 import io.github.isatten.doorbellus.log.Log
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -39,8 +44,9 @@ import java.util.TreeMap
  * phone in a pocket. Kept only if the call is missed ([stop]).
  *
  * A player of its own, muted, plays the camera into a [FrameTee] of its own, whose encoder
- * makes the same 1280x720 H.264 as a call's recording: the sub stream's squeezed 352x288
- * comes out in its real 16:9 shape. Its sound is caught as the player hands it to the audio
+ * makes the same 1280x720 H.264 as a call's recording, in the picture's real shape (see
+ * pictureAspect): our door station's squeezed 352x288 sub stream comes out 16:9, a 4:3
+ * camera with black bars at the sides. Its sound is caught as the player hands it to the audio
  * output, with the time it plays at, and laid on the picture's clock: the player keeps both
  * in step, so the recording keeps them so.
  *
@@ -57,8 +63,22 @@ internal class RtspRecorder(private val context: Context, private val dir: File)
     /** The recording in progress; only on [handler]. */
     private var session: Session? = null
 
-    override fun start(callId: Long, url: String) {
+    /** Asks the camera its picture's shape while a recording starts. */
+    private val shapes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var shapeCheck: Job? = null
+
+    override fun start(callId: Long, doorbell: Doorbell) {
+        val url = doorbell.rtspUrl()
+        val known = doorbell.aspect(StreamFormats.known.value)
+        shapeCheck?.cancel()
+        shapeCheck = shapes.launch {
+            val aspect = StreamFormats.aspectOf(doorbell)
+            handler.post { if (session?.callId == callId) tee.contentAspect = aspect }
+        }
         handler.post {
+            // Its shape as known now, else 16:9 until its main stream answers (at once,
+            // usually: asked when the app started).
+            tee.contentAspect = known
             session?.let {
                 Log.w(TAG, "Missed call video: call ${it.callId} still recording, dropped")
                 it.release()

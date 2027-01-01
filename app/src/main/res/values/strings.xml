@@ -18,6 +18,11 @@
     <string name="doorbell_password">Doorbell password</string>
     <string name="password">Password</string>
     <string name="high_quality">High quality (720p)</string>
+    <string name="picture_shape">Picture shape</string>
+    <string name="picture_shape_auto">Automatic</string>
+    <string name="picture_shape_wide" translatable="false">16:9</string>
+    <string name="picture_shape_standard" translatable="false">4:3</string>
+    <string name="picture_shape_help">Automatic reads it from the camera\'s main stream, and takes 16:9 when the camera doesn\'t tell. Choose one if faces look too wide or too narrow.</string>
     <string name="listen">Hear the doorbell while it rings</string>
     <string name="listen_help">Also in Watch live. The doorbell hears nothing from your home until you answer.</string>
     <string name="sip_server">SIP server (IP or domain)</string>

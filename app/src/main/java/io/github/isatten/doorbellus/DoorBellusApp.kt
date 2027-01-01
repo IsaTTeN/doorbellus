@@ -19,13 +19,17 @@ import io.github.isatten.doorbellus.log.RemoteLogsConfig
 import io.github.isatten.doorbellus.log.logLastExit
 import io.github.isatten.doorbellus.sip.PjsipEngine
 import io.github.isatten.doorbellus.sip.SipEngine
+import io.github.isatten.doorbellus.sip.caller
 import io.github.isatten.doorbellus.video.FrameTee
 import io.github.isatten.doorbellus.video.RtspRecorder
+import io.github.isatten.doorbellus.video.StreamFormats
+import io.github.isatten.doorbellus.video.sipAspect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -133,6 +137,31 @@ class DoorBellusApp : Application() {
         engine.setVideoSurface(videoTee.inputSurface)
         videoRecorder = CallVideoRecorder(videoTee, recordingDir)
         scope.launch { videoRecorder.follow(engine.recording) }
+        // The recording shows the SIP video in its doorbell's shape (#179).
+        scope.launch {
+            combine(
+                settings.config,
+                engine.call,
+                engine.decodedVideoSize,
+                StreamFormats.known,
+            ) { config, call, size, known ->
+                sipAspect(
+                    config.doorbellFor(call.caller),
+                    known,
+                    size?.width ?: 0,
+                    size?.height ?: 0,
+                )
+            }
+                .distinctUntilChanged()
+                .collect { videoTee.contentAspect = it }
+        }
+        // Each doorbell's picture shape, asked of its camera once, so it is known when it rings.
+        scope.launch(Dispatchers.IO) {
+            settings.config
+                .map { config -> config.doorbells }
+                .distinctUntilChanged()
+                .collect { doorbells -> doorbells.forEach { StreamFormats.aspectOf(it) } }
+        }
         missedRecorder = RtspRecorder(this, recordingDir)
         scope.launch {
             settings.config.collect {

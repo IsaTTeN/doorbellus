@@ -58,6 +58,7 @@ class PjsipEngine(context: Context) : SipEngine {
     private val pjsip = PjsipThread { endpoint }
     private val video: SipVideo = SipVideo(pjsip, currentCall = { current })
     override val videoSize: StateFlow<VideoSize?> = video.videoSize
+    override val decodedVideoSize: StateFlow<VideoSize?> = video.decodedSize
 
     // Its routing runs on the pjsip thread too, device changes included: never mid-teardown.
     private val audio: AudioRoute = AudioRoute(context, run = ::post) { output, personal ->
