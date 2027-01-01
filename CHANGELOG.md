@@ -6,6 +6,11 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Fixed
+- The recording of a call lost its sound while the door station was on hold for a
+  transfer: after a cancelled transfer, the rest of the voices played that many seconds
+  before the picture.
+
 ## [1.0.4] - 2027-01-01
 
 ### Added
