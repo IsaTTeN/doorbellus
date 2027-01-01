@@ -157,8 +157,8 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
 - [x] Prueba cerrada de 14 días con 12 testers, y acceso a producción concedido.
 - [x] **Publicada en Google Play**: versión 1.0.2 (versionCode 12), el 29 de diciembre de
       2026, en todos los países y al 100 %.
-- [ ] Versión 1.0.3 (versionCode 13): aviso y vídeo de las llamadas perdidas; enviada
-      a producción al 100 % el 31 de diciembre de 2026, en revisión.
+- [x] Versión 1.0.3 (versionCode 13): aviso y vídeo de las llamadas perdidas; publicada
+      al 100 % el 31 de diciembre de 2026, con su release en GitHub.
 
 ## Fase 4: extras
 - [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
