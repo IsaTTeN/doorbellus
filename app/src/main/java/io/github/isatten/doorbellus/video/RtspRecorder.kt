@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import io.github.isatten.doorbellus.TAG
+import io.github.isatten.doorbellus.history.MissedCallVideo
 import io.github.isatten.doorbellus.history.PcmPiece
 import io.github.isatten.doorbellus.history.WAV_HEADER_BYTES
 import io.github.isatten.doorbellus.history.mergeTracks
@@ -46,7 +47,7 @@ import java.util.TreeMap
  * One recording at a time; its player lives on a thread of its own.
  */
 @OptIn(UnstableApi::class)
-class RtspRecorder(private val context: Context, private val dir: File) {
+internal class RtspRecorder(private val context: Context, private val dir: File) : MissedCallVideo {
     private val thread = HandlerThread("rtsp-recorder").apply { start() }
     private val handler = Handler(thread.looper)
 
@@ -56,8 +57,7 @@ class RtspRecorder(private val context: Context, private val dir: File) {
     /** The recording in progress; only on [handler]. */
     private var session: Session? = null
 
-    /** Starts recording call [callId] from [url]; a recording in progress is dropped. */
-    fun start(callId: Long, url: String) {
+    override fun start(callId: Long, url: String) {
         handler.post {
             session?.let {
                 Log.w(TAG, "Missed call video: call ${it.callId} still recording, dropped")
@@ -70,11 +70,8 @@ class RtspRecorder(private val context: Context, private val dir: File) {
         }
     }
 
-    /**
-     * Stops recording call [callId]. Only when [keep] (the call was missed): returns its
-     * video, an MP4 in [dir] for the caller to store and delete; null if it has none.
-     */
-    suspend fun stop(callId: Long, keep: Boolean): File? {
+    /** See [MissedCallVideo.stop]; the video is in [dir]. */
+    override suspend fun stop(callId: Long, keep: Boolean): File? {
         val s = onRecorderThread {
             session?.takeIf { it.callId == callId }?.also {
                 session = null

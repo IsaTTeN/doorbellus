@@ -10,43 +10,24 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.isatten.doorbellus.DoorBellusApp
 import io.github.isatten.doorbellus.TAG
-import io.github.isatten.doorbellus.data.Doorbell
 import io.github.isatten.doorbellus.data.withAppLanguage
+import io.github.isatten.doorbellus.history.CallHistoryWriter
 import io.github.isatten.doorbellus.history.CallRecord
-import io.github.isatten.doorbellus.history.DEFAULT_HISTORY_DAYS
-import io.github.isatten.doorbellus.history.RecordingPlace
-import io.github.isatten.doorbellus.history.RingingVideo
-import io.github.isatten.doorbellus.history.copyToDownloads
-import io.github.isatten.doorbellus.history.copyToFolder
-import io.github.isatten.doorbellus.history.downloadsAvailable
-import io.github.isatten.doorbellus.history.fetchSnapshot
-import io.github.isatten.doorbellus.history.followCall
-import io.github.isatten.doorbellus.history.justMissed
-import io.github.isatten.doorbellus.history.mergeTracks
-import io.github.isatten.doorbellus.history.recordingFileName
-import io.github.isatten.doorbellus.history.recordingMime
-import io.github.isatten.doorbellus.history.recordingPlace
-import io.github.isatten.doorbellus.history.ringingVideo
 import io.github.isatten.doorbellus.history.sampleSize
-import io.github.isatten.doorbellus.history.wavToM4a
 import io.github.isatten.doorbellus.log.Log
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.RegistrationState
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -56,7 +37,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.time.ZoneId
 
 /**
  * Keeps the app alive with the SIP account registered while the app is closed, and turns
@@ -138,7 +118,16 @@ class CallService : Service() {
                     setForeground(registration, ringing.first)
                 }
         }
-        followHistory(app)
+        CallHistoryWriter(
+            scope = scope,
+            engine = app.engine,
+            config = app.settings.config,
+            history = app.history,
+            resolver = contentResolver,
+            videoOf = app.videoRecorder::video,
+            missedVideo = app.missedRecorder,
+            onMissed = { record, photo -> notifyMissed(app, record, photo) },
+        ).start()
         scope.launch { warnWhenOffline(app) }
         scope.launch {
             TelecomCalls(this@CallService, app.engine) { from, caller ->
@@ -208,159 +197,6 @@ class CallService : Service() {
     }
 
     /**
-     * Writes each call to the history, and fetches the caller's photo when it rings.
-     * Follows the call without suspending, so no state is skipped; the writes queue up.
-     */
-    private fun followHistory(app: DoorBellusApp) {
-        var doorbells = emptyList<Doorbell>()
-        var days = DEFAULT_HISTORY_DAYS
-        var recordMissed = false
-        scope.launch {
-            app.settings.config.collect {
-                doorbells = it.doorbells
-                days = it.historyDays
-                recordMissed = it.recordMissed
-            }
-        }
-        val writes = Channel<CallRecord>(Channel.UNLIMITED)
-        scope.launch(Dispatchers.IO) {
-            for (record in writes) {
-                runCatching {
-                    app.history.put(record)
-                }.onFailure {
-                    if (it is CancellationException) throw it // the service stopped: not an error
-                    Log.e(TAG, "Call history not written", it)
-                }
-                if (record.endedAt != null) {
-                    runCatching { app.history.prune(System.currentTimeMillis(), days) }
-                        .onFailure {
-                            if (it is CancellationException) throw it
-                            Log.w(TAG, "Old call history not cleaned up", it)
-                        }
-                }
-            }
-        }
-        // A call's recording, once it has ended: to M4A, with the video if recorded, then
-        // into its history entry and the chosen folder.
-        scope.launch(Dispatchers.IO) {
-            app.engine.recordings.collect { (callId, wav) ->
-                val video = app.videoRecorder.video(callId) // video-only MP4, if any picture came
-                val audio = File(wav.parentFile, "$callId.m4a")
-                val merged = File(wav.parentFile, "$callId.mp4")
-                try {
-                    wavToM4a(wav, audio)
-                    // Video and audio share their time origin: one MP4, in sync.
-                    val made = video?.let { v ->
-                        runCatching {
-                            mergeTracks(listOf(v.file to v.startUs, audio to 0L), merged)
-                        }
-                            .onFailure {
-                                Log.e(TAG, "Could not add the video, keeping the audio", it)
-                            }
-                            .getOrNull()?.let { merged }
-                    } ?: audio
-                    val withVideo = made == merged
-                    val config = app.settings.config.first()
-                    val stored =
-                        storeRecording(app, callId, made, withVideo, config.recordingFolder)
-                    app.history.setRecording(callId, stored, made.length(), withVideo)
-                    app.history.pruneRecordings(
-                        System.currentTimeMillis(),
-                        config.recordingDays,
-                        config.recordingMaxBytes,
-                    )
-                    Log.i(TAG, "Call recorded: ${made.extension} (${made.length() / 1024} KB)")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "Could not encode the recording", e)
-                } finally {
-                    wav.delete()
-                    audio.delete()
-                    merged.delete()
-                    video?.file?.delete()
-                }
-            }
-        }
-        var record: CallRecord? = null
-        var snapshot: Job? = null // the call's caller photo, while it is fetched
-        var ringingVideoOf: Long? = null // the call the missed-call video records
-        scope.launch {
-            app.engine.call.collect { state ->
-                val next = followCall(record, state, System.currentTimeMillis(), doorbells)
-                    ?: return@collect
-                if (next == record) return@collect
-                val started = record?.id != next.id
-                val missed = justMissed(record, next)
-                val video = ringingVideo(record, next, ringingVideoOf == next.id, recordMissed)
-                record = next
-                writes.trySend(next)
-                val doorbell = doorbells.firstOrNull { it.id == next.doorbellId }
-                when (video) {
-                    RingingVideo.START -> doorbell?.takeIf { it.isCameraComplete }?.let {
-                        ringingVideoOf = next.id
-                        app.missedRecorder.start(next.id, it.rtspUrl())
-                    }
-                    RingingVideo.KEEP, RingingVideo.DROP -> {
-                        ringingVideoOf = null
-                        val keep = video == RingingVideo.KEEP
-                        launch(Dispatchers.IO) { storeMissedVideo(app, next.id, keep) }
-                    }
-                    RingingVideo.NONE -> Unit
-                }
-                if (started) {
-                    snapshot = doorbell?.let { bell ->
-                        launch(Dispatchers.IO) {
-                            val jpeg = fetchSnapshot(bell) ?: return@launch
-                            runCatching {
-                                app.history.setPhoto(next.id, app.history.savePhoto(next.id, jpeg))
-                            }
-                                .onFailure {
-                                    if (it is CancellationException) throw it
-                                    Log.e(TAG, "Caller photo not stored", it)
-                                }
-                        }
-                    }
-                }
-                if (missed) {
-                    val photo = snapshot
-                    launch(Dispatchers.IO) { notifyMissed(app, next, photo) }
-                }
-            }
-        }
-    }
-
-    /**
-     * Stops the missed-call video of call [callId]; when [keep] (the call was missed), stores
-     * it as the call's recording, where the recordings go, under their limits.
-     */
-    private suspend fun storeMissedVideo(app: DoorBellusApp, callId: Long, keep: Boolean) {
-        val video = runCatching { app.missedRecorder.stop(callId, keep) }
-            .onFailure {
-                if (it is CancellationException) throw it
-                Log.e(TAG, "Missed call video not made", it)
-            }
-            .getOrNull() ?: return
-        try {
-            val config = app.settings.config.first()
-            val stored = storeRecording(app, callId, video, true, config.recordingFolder)
-            app.history.setRecording(callId, stored, video.length(), true)
-            app.history.pruneRecordings(
-                System.currentTimeMillis(),
-                config.recordingDays,
-                config.recordingMaxBytes,
-            )
-            Log.i(TAG, "Missed call recorded (${video.length() / 1024} KB)")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Missed call video not stored", e)
-        } finally {
-            video.delete()
-        }
-    }
-
-    /**
      * Posts call [record]'s missed-call notification, with the caller's photo once [photo]
      * (its fetch, if any) is done: it started when the call did, so it is usually ready.
      */
@@ -374,46 +210,6 @@ class CallService : Service() {
             }
         Log.i(TAG, "Missed call: notified, ${if (picture != null) "with" else "without"} photo")
         notifications.showMissed(record, picture)
-    }
-
-    /**
-     * Keeps call [callId]'s recording [made] where the setting [folder] says (see
-     * recordingPlace): outside the app named after its time and doorbell, else, or if that
-     * fails (folder gone, access lost), in the history's own. Returns the name for
-     * [CallRecord.recording].
-     */
-    private fun storeRecording(
-        app: DoorBellusApp,
-        callId: Long,
-        made: File,
-        video: Boolean,
-        folder: String,
-    ): String {
-        val place = recordingPlace(folder, downloadsAvailable)
-        if (place != RecordingPlace.APP) {
-            val call = app.history.records.value.firstOrNull { it.id == callId }
-            val name = recordingFileName(
-                call?.startedAt ?: System.currentTimeMillis(),
-                call?.doorbellName.orEmpty(),
-                made.extension,
-                ZoneId.systemDefault(),
-            )
-            val mime = recordingMime(video)
-            runCatching {
-                if (place == RecordingPlace.FOLDER) {
-                    copyToFolder(contentResolver, Uri.parse(folder), made, name, mime)
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    copyToDownloads(contentResolver, made, name, mime)
-                } else {
-                    error("No Downloads before Android 10")
-                }
-            }
-                .onSuccess { return it.toString() }
-                .onFailure { Log.e(TAG, "Could not save to $place, keeping it in the app", it) }
-        }
-        val file = app.history.newRecordingFile(callId, made.extension)
-        made.copyTo(file, overwrite = true)
-        return file.name
     }
 
     private fun onAlert(alert: CallAlert, ringing: Ringing) {

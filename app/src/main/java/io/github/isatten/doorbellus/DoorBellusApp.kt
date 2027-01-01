@@ -56,7 +56,7 @@ class DoorBellusApp : Application() {
         private set
 
     /** Records the camera over RTSP while a call rings, for missed calls (#175). */
-    lateinit var missedRecorder: RtspRecorder
+    internal lateinit var missedRecorder: RtspRecorder
         private set
 
     /** The call history, written by the background service. */
