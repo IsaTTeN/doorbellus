@@ -21,7 +21,7 @@ your phone, and its developers receive nothing from it.
   <img src="design/DoorBellus/play/screenshots/en/04-history.png" alt="The call history, with the caller's photo" width="190">
 </p>
 
-> **Status:** Version 1.0.4, in daily use with a real doorbell on several phones. It is
+> **Status:** Version 1.0.5, in daily use with a real doorbell on several phones. It is
 > on [Google Play](https://play.google.com/store/apps/details?id=io.github.isatten.doorbellus)
 > and [GitHub Releases](https://github.com/IsaTTeN/doorbellus/releases). See
 > [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -132,7 +132,9 @@ your phone, and its developers receive nothing from it.
   This lets that phone show any number to the other extensions; keep it to the
   house's own phones.
 - For the preview while ringing, the doorbell's RTSP address and a user that
-  can view it.
+  can view it. A doorbell on Wi-Fi is better read through one restream, such as
+  Frigate's go2rtc, so that it doesn't send a stream to each phone
+  ([how](docs/DOORBELL-DAHUA.md#on-wi-fi-share-its-camera-through-one-restream-recommended)).
 - Android 9 or newer, 64-bit ARM (`arm64-v8a`).
 - Outside home, a VPN to your network: DoorBellus is designed for a SIP server
   that is **not** exposed to the internet.
@@ -180,12 +182,13 @@ Unit tests (JVM, no phone needed) run on every pull request:
 ./gradlew testDebugUnitTest
 ```
 
-The SIP engine is [PJSIP](https://www.pjsip.org/) 2.18 (pjsua2), shipped
+The SIP engine is [PJSIP](https://www.pjsip.org/) (pjsua2), from its master branch at
+a fixed commit (2.18-dev, see `third_party/pjsip/build-android.sh`), shipped
 prebuilt in the `pjsip` module (`libpjsua2.so` and its Java bindings), so no NDK
-is needed to build the app. It carries a few patches of ours (larger incoming key
-frames, hardware video decoding), applied by the build script from
-`third_party/pjsip/patches/` and inline. To rebuild it from source (NDK r30 and
-SWIG):
+is needed to build the app. Our fixes for the door station's video (larger incoming
+key frames, hardware video decoding) are now part of PJSIP itself. To rebuild it
+from source on Linux (NDK r30 and SWIG), or with the "PJSIP build" workflow on
+GitHub Actions:
 
 ```bash
 third_party/pjsip/build-android.sh

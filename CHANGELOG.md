@@ -6,6 +6,29 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+## [1.0.5] - 2027-01-01
+
+### Added
+- **A doorbell on Wi-Fi, read through one restream** in
+  [docs/DOORBELL-DAHUA.md](docs/DOORBELL-DAHUA.md): how to let the phones take its
+  picture from Frigate's go2rtc, so the door station sends each stream once, whatever
+  the number of phones (#192).
+
+### Changed
+- PJSIP, the SIP engine, now comes from its master branch at a fixed commit (2.18-dev,
+  2026-12-31) instead of the 2.18 release with our patches: our two fixes for the door
+  station's video (key frames cut at 100 packets, and decoding with the decoder Android
+  prefers) are part of PJSIP now (pjsip/pjproject#5544, #5568), and it brings the
+  security and stability fixes made since 2.18 (#186).
+
+### Fixed
+- The door station's SIP video froze for 2-4 s now and then, also in the recording:
+  Android dropped parts of its key frames inside the phone, because PJSIP gave each
+  media socket a 64 KB receive buffer, smaller than a key frame. It is 1 MB now (#191).
+- The recording of a call lost its sound while the door station was on hold for a
+  transfer: after a cancelled transfer, the rest of the voices played that many seconds
+  before the picture (#188).
+
 ## [1.0.4] - 2027-01-01
 
 ### Added
