@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.pjsip.pjsua2.AudioMedia
 import org.pjsip.pjsua2.AudioMediaRecorder
+import org.pjsip.pjsua2.ToneDesc
+import org.pjsip.pjsua2.ToneDescVector
 import org.pjsip.pjsua2.ToneGenerator
 import java.io.File
 
@@ -65,19 +67,28 @@ internal class CallRecorder(
      * Keeps [rec] writing while no voice reaches it: PJSIP's bridge writes nothing to a
      * port no one transmits to, so with the door on hold and our microphone out the WAV
      * would stop growing while the video goes on, and all after it would play too early.
-     * A tone generator playing nothing is a source that is always there: the bridge then
-     * writes silence. A failure only logs, the call and its recording go on.
+     * A tone generator playing an endless pause is a source that is always there. It has to
+     * play one: with nothing to play it gives the bridge no sound at all, not even silence,
+     * and the WAV stops all the same. A failure only logs, the call and its recording go on.
      */
     private fun keepTime(rec: AudioMediaRecorder) {
         var tone: ToneGenerator? = null
         try {
-            tone = ToneGenerator().apply { createToneGenerator() }
+            tone = ToneGenerator() // kept first, to delete it below if the rest fails
+            tone.createToneGenerator()
+            tone.play(ToneDescVector().apply { add(pause()) }, true)
             tone.startTransmit(rec)
             silence = tone
         } catch (e: Exception) {
             Log.e(TAG, "Could not keep the recording in time", e)
             runCatching { tone?.delete() } // here, on the pjsip thread, not by the GC
         }
+    }
+
+    /** A tone that never sounds, only its silence after it. */
+    private fun pause() = ToneDesc().apply {
+        on_msec = 0
+        off_msec = PAUSE_MS
     }
 
     /** Our voice into the recording, if there is one. */
@@ -104,5 +115,10 @@ internal class CallRecorder(
             Log.e(TAG, "Could not close the recording", e)
         }
         wav = null
+    }
+
+    private companion object {
+        /** The length of each pause; they follow one another without a gap. */
+        const val PAUSE_MS: Short = 1000
     }
 }

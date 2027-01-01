@@ -6,6 +6,11 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Fixed
+- The recording of a call lost its sound while the door station was on hold for a
+  transfer: after a cancelled transfer, the rest of the voices played that many seconds
+  before the picture.
+
 ### Changed
 - PJSIP, the SIP engine, now comes from its master branch at a fixed commit (2.18-dev,
   2026-12-31) instead of the 2.18 release with our patches: our two fixes for the door
