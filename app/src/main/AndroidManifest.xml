@@ -52,12 +52,17 @@
             </intent-filter>
         </activity>
 
-        <!-- The only screen shown over the lock screen; its own task, out of Recents. -->
+        <!--
+            The only screen shown over the lock screen; its own task, out of Recents. Never in a
+            floating or split window: ColorOS opens a resizeable activity from a call's
+            heads-up notification in a floating window when the banner is dragged down.
+        -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
+            android:resizeableActivity="false"
             android:showWhenLocked="true"
             android:taskAffinity=".call"
             android:turnScreenOn="true" />

@@ -6,6 +6,11 @@ pull requests or issues on GitHub.
 
 ## [Unreleased]
 
+### Fixed
+- On ColorOS (OPPO, OnePlus, realme), dragging a call's heads-up notification down, even
+  by accident while reaching for a button, opened the call screen in a small floating
+  window: it is always full screen now.
+
 ## [1.0.5] - 2027-01-01
 
 ### Added
