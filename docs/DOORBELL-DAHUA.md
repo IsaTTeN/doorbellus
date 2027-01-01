@@ -168,10 +168,12 @@ RTSP live stream (or `snapshot.cgi` as a fallback). See ARCHITECTURE.md.
   station's 720p key frames are 85-120 packets (bigger in the first seconds of a
   call): "Discarding N frames because array is full!", frozen or laggy picture
   until the next good key frame. PR #15 (352x288 filler, bigger frame size cap)
-  did not help in real calls for that reason. Now `build-android.sh` patches
-  `vid_stream.c` so that array holds at least 512 packets, whatever is
+  did not help in real calls for that reason. `build-android.sh` patched
+  `vid_stream.c` so that array held at least 512 packets, whatever is
   negotiated; the jitter buffer is left as it was. Found on a Pixel 9 Pro XL,
-  where it looked like a slow software decoder; the OPPO had it too.
+  where it looked like a slow software decoder; the OPPO had it too. PJSIP now
+  sizes that array from the jitter buffer itself (pjsip/pjproject#5544), so the
+  patch is gone.
 - Answer → first SIP picture: ~2 s (up to ~4 s when the next key frame is far).
   The door station's GOP is 50 at 25 fps (one key frame every 2 s). SIP INFO
   `picture_fast_update` is sent on answer and again at 1 s and 2 s; Asterisk
