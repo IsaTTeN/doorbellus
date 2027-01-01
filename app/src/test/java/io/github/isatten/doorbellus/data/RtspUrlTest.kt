@@ -84,6 +84,18 @@ class RtspUrlTest {
         rtspSub = "rtsp://{user}:{pass}@{host}:8554/stream2",
     )
 
+    @Test fun `the main stream whatever the quality`() {
+        assertEquals(
+            "rtsp://admin:secret@192.0.2.10:554/cam/realmonitor?channel=1&subtype=0",
+            camera.rtspMainUrl(),
+        )
+        assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream1", custom.rtspMainUrl())
+        assertEquals(
+            "rtsp://admin:secret@192.0.2.10:8554/stream1",
+            custom.copy(highQuality = true).rtspMainUrl(),
+        )
+    }
+
     @Test fun `custom template uses its sub stream by default`() =
         assertEquals("rtsp://admin:secret@192.0.2.10:8554/stream2", custom.rtspUrl())
 

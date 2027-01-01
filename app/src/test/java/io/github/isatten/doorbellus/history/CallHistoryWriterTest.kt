@@ -174,8 +174,8 @@ class CallHistoryWriterTest {
 
         @Volatile var made: File? = null
 
-        override fun start(callId: Long, url: String) {
-            starts += "$callId $url"
+        override fun start(callId: Long, doorbell: Doorbell) {
+            starts += "$callId ${doorbell.rtspUrl()}"
         }
 
         override suspend fun stop(callId: Long, keep: Boolean): File? {

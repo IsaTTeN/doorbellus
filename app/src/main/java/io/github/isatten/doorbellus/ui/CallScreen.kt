@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,12 +40,14 @@ import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.sip.CallState
 import io.github.isatten.doorbellus.sip.EndReason
 import io.github.isatten.doorbellus.sip.TransferFailure
-import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspStatus
 import io.github.isatten.doorbellus.video.RtspVideo
 import io.github.isatten.doorbellus.video.SipVideo
+import io.github.isatten.doorbellus.video.StreamFormats
 import io.github.isatten.doorbellus.video.VideoInfo
 import io.github.isatten.doorbellus.video.VideoSource
+import io.github.isatten.doorbellus.video.rememberAspect
+import io.github.isatten.doorbellus.video.sipAspect
 
 /**
  * Incoming, outgoing or active doorbell call, hybrid video: RTSP while ringing or calling (the
@@ -164,7 +167,13 @@ internal fun CallScreen(
             // After answering, video comes by SIP with the audio (lip sync). Its view sits
             // under the RTSP one, which keeps playing until the first SIP picture is drawn.
             if (call is CallState.Active) {
-                val ratio = sipVideoSize?.let { it.width.toFloat() / it.height } ?: CAMERA_ASPECT
+                val known by StreamFormats.known.collectAsState()
+                val ratio = sipAspect(
+                    doorbell,
+                    known,
+                    sipVideoSize?.width ?: 0,
+                    sipVideoSize?.height ?: 0,
+                )
                 SipVideo(
                     onSurface = onVideoSurface,
                     onFirstFrame = { actions.videoRendered(call.id) },
@@ -179,7 +188,7 @@ internal fun CallScreen(
                     url = doorbell.rtspUrl(),
                     listen = doorbell.listen && call is CallState.Incoming,
                     onStatus = { rtspStatus = it },
-                    modifier = Modifier.aspectRatio(CAMERA_ASPECT),
+                    modifier = Modifier.aspectRatio(rememberAspect(doorbell)),
                 )
             }
         }

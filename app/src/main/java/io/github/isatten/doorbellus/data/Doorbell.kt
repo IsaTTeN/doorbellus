@@ -41,6 +41,26 @@ enum class HomePicture(
     }
 }
 
+/** The shape of a doorbell's picture (#179). */
+enum class PictureShape(
+    /** Stored name: never rename one, installed apps keep it. */
+    val key: String,
+) {
+    /** Told by its main stream, else 16:9 (see pictureAspect). */
+    AUTO("auto"),
+
+    /** 16:9, whatever the stream says. */
+    WIDE("16:9"),
+
+    /** 4:3, whatever the stream says. */
+    STANDARD("4:3"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): PictureShape = entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}
+
 const val RTSP_USER = "{user}"
 const val RTSP_PASS = "{pass}"
 const val RTSP_HOST = "{host}"
@@ -88,6 +108,8 @@ data class Doorbell(
     val indoorPassword: String = "",
     /** What its card on the home screen shows; the photo itself is a file named after [id]. */
     val homePicture: HomePicture = HomePicture.CAMERA,
+    /** The picture's shape; [PictureShape.AUTO]: from its main stream. */
+    val pictureShape: PictureShape = PictureShape.AUTO,
 ) {
     val isCameraComplete: Boolean get() = when (rtspPreset) {
         RtspPreset.DAHUA -> host.isNotBlank() && username.isNotBlank()
@@ -98,12 +120,17 @@ data class Doorbell(
      * The camera's RTSP address. The sub stream starts faster and is what the ringing screen
      * uses; [highQuality] asks for the main one (720p on the tested door station).
      */
-    fun rtspUrl(): String = when (rtspPreset) {
+    fun rtspUrl(): String = streamUrl(main = highQuality)
+
+    /** The main stream's RTSP address, whatever [highQuality]: its size tells the picture's shape. */
+    fun rtspMainUrl(): String = streamUrl(main = true)
+
+    private fun streamUrl(main: Boolean): String = when (rtspPreset) {
         RtspPreset.DAHUA -> {
-            val subtype = if (highQuality) 0 else 1
+            val subtype = if (main) 0 else 1
             "rtsp://${credentials()}@${host.trim()}:554/cam/realmonitor?channel=1&subtype=$subtype"
         }
-        RtspPreset.CUSTOM -> (if (highQuality || rtspSub.isBlank()) rtspMain else rtspSub).trim()
+        RtspPreset.CUSTOM -> (if (main || rtspSub.isBlank()) rtspMain else rtspSub).trim()
             .replace(RTSP_USER, Uri.encode(username))
             .replace(RTSP_PASS, Uri.encode(password))
             .replace(RTSP_HOST, host.trim())

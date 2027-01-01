@@ -118,7 +118,10 @@ Si PJSIP no funciona bien con el Dahua, evaluar el plan B (núcleo de liblinphon
 - [ ] Grabar también el trozo de antes de contestar en las llamadas contestadas
       (#175, parte 2): una sola pista de vídeo RTSP y luego SIP, y el audio RTSP hasta
       contestar seguido del WAV de PJSIP.
-- [ ] Forma de la imagen en porteros que no son 16:9 (#179).
+- [x] Forma de la imagen en porteros que no son 16:9 (#179): ajuste por portero
+      «Automática / 16:9 / 4:3»; en automática, la forma de los píxeles o el tamaño del
+      flujo principal (DESCRIBE), y 16:9 si no queda claro. Nunca se estira: en las
+      grabaciones, bandas negras.
 - [x] Icono y paleta de colores (design/DoorBellus, aplicados en la app).
 - [x] Textos más claros en Ajustes e Inicio, y sección «Acerca de» con la versión
       instalada (#58).

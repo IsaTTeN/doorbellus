@@ -22,8 +22,11 @@ import java.time.ZoneId
 
 /** Records the camera while a call rings, for missed calls: see RtspRecorder. */
 internal interface MissedCallVideo {
-    /** Starts recording call [callId] from [url]; a recording in progress is dropped. */
-    fun start(callId: Long, url: String)
+    /**
+     * Starts recording call [callId] from [doorbell]'s camera, in its picture's shape; a
+     * recording in progress is dropped.
+     */
+    fun start(callId: Long, doorbell: Doorbell)
 
     /**
      * Stops recording call [callId]. Only when [keep] (the call was missed): returns its
@@ -150,7 +153,7 @@ internal class CallHistoryWriter(
                 when (video) {
                     RingingVideo.START -> doorbell?.takeIf { it.isCameraComplete }?.let {
                         ringingVideoOf = next.id
-                        missedVideo.start(next.id, it.rtspUrl())
+                        missedVideo.start(next.id, it)
                     }
                     RingingVideo.KEEP, RingingVideo.DROP -> {
                         ringingVideoOf = null

@@ -29,6 +29,11 @@ internal class SipVideo(
     /** See [SipEngine.videoSize]. */
     val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
 
+    private val _decodedSize = MutableStateFlow<VideoSize?>(null)
+
+    /** See [SipEngine.decodedVideoSize]. */
+    val decodedSize: StateFlow<VideoSize?> = _decodedSize.asStateFlow()
+
     private var videoWindow: VideoWindow? = null // the incoming SIP video's renderer
     private var videoWindowId: Int? = null // its PJSIP id (VideoWindow does not tell)
     private var surface: Surface? = null // where the UI wants it drawn
@@ -164,6 +169,7 @@ internal class SipVideo(
                 // The decoder found the picture size: the first frame is decoded.
                 pjmedia_event_type.PJMEDIA_EVENT_FMT_CHANGED -> {
                     Log.i(TAG, "SIP video ${width}x$height")
+                    if (width > 0 && height > 0) _decodedSize.value = VideoSize(width, height)
                     // Only a size change once the picture is shown: the hand-over waits for
                     // a picture actually drawn ([rendered]).
                     if (_videoSize.value != null && width > 0 && height > 0) {
@@ -198,5 +204,6 @@ internal class SipVideo(
         videoWindow = null
         videoWindowId = null
         _videoSize.value = null
+        _decodedSize.value = null
     }
 }

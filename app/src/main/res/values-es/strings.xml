@@ -17,6 +17,9 @@
     <string name="doorbell_password">Contraseña del portero</string>
     <string name="password">Contraseña</string>
     <string name="high_quality">Alta calidad (720p)</string>
+    <string name="picture_shape">Forma de la imagen</string>
+    <string name="picture_shape_auto">Automática</string>
+    <string name="picture_shape_help">En automática se lee del flujo principal de la cámara, y se usa 16:9 si la cámara no lo dice. Elige una si las caras se ven demasiado anchas o estrechas.</string>
     <string name="listen">Oír el portero mientras suena</string>
     <string name="listen_help">También en «Ver en directo». El portero no oye nada de casa hasta que contestas.</string>
     <string name="sip_server">Servidor SIP (IP o dominio)</string>

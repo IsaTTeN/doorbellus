@@ -22,8 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.isatten.doorbellus.R
 import io.github.isatten.doorbellus.home.DoorState
-import io.github.isatten.doorbellus.video.CAMERA_ASPECT
 import io.github.isatten.doorbellus.video.RtspVideo
+import io.github.isatten.doorbellus.video.rememberStreamAspect
 
 /**
  * The doorbell's own video ([outside]) and, under it, the indoor camera when [indoorUrl] is
@@ -52,7 +52,7 @@ internal fun WithIndoorCamera(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .align(Alignment.CenterHorizontally)
-                    .aspectRatio(CAMERA_ASPECT),
+                    .aspectRatio(rememberStreamAspect(indoorUrl)),
             )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { below() }

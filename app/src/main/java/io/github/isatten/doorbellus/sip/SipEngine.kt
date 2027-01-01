@@ -18,6 +18,12 @@ interface SipEngine {
      */
     val videoSize: StateFlow<VideoSize?>
 
+    /**
+     * Size of the SIP video as decoded, also with no call screen (the recording's shape);
+     * null while there is none.
+     */
+    val decodedVideoSize: StateFlow<VideoSize?> get() = videoSize
+
     /** The SIP video view of answered call [callId] drew its first picture (ignored if not current). */
     fun videoRendered(callId: Long)
 

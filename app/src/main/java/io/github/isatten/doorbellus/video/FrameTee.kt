@@ -56,6 +56,14 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
     private var onFirstFrame: (() -> Unit)? = null
     private var encoder: TeeEncoder? = null
 
+    /**
+     * Width over height of the picture drawn into [inputSurface], which stretches it to its
+     * own size: recordings show it in that shape, with black bars (see fitInside). 16:9 until
+     * told. The screen's view is given that shape itself, so it is drawn whole there.
+     */
+    @Volatile
+    var contentAspect: Float = WIDE_ASPECT
+
     init {
         val ready = CountDownLatch(1)
         gl.post {
@@ -133,6 +141,10 @@ class FrameTee(private val width: Int = 1280, private val height: Int = 720) {
             encoder?.takeIf { it.wants(time) }?.let { e ->
                 egl.makeCurrent(e.eglSurface)
                 GLES20.glViewport(0, 0, width, height)
+                GLES20.glClearColor(0f, 0f, 0f, 1f)
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+                val box = fitInside(width, height, contentAspect)
+                GLES20.glViewport(box.x, box.y, box.width, box.height)
                 program.draw(texture, matrix)
                 e.frame(time)
                 egl.swap(e.eglSurface)
