@@ -145,15 +145,23 @@ class DoorBellusApp : Application() {
                 engine.decodedVideoSize,
                 StreamFormats.known,
             ) { config, call, size, known ->
-                sipAspect(
-                    config.doorbellFor(call.caller),
-                    known,
-                    size?.width ?: 0,
-                    size?.height ?: 0,
-                )
+                val doorbell = config.doorbellFor(call.caller)
+                val aspect = sipAspect(doorbell, known, size?.width ?: 0, size?.height ?: 0)
+                Triple(aspect, doorbell?.pictureShape, size)
             }
                 .distinctUntilChanged()
-                .collect { videoTee.contentAspect = it }
+                .collect { (aspect, shape, size) ->
+                    Log.i(
+                        TAG,
+                        "SIP picture shape %.2f (setting %s, video %s)".format(
+                            java.util.Locale.ROOT,
+                            aspect,
+                            shape?.key ?: "no doorbell",
+                            size?.let { "${it.width}x${it.height}" } ?: "none",
+                        ),
+                    )
+                    videoTee.contentAspect = aspect
+                }
         }
         // Each doorbell's picture shape, asked of its camera once, so it is known when it rings.
         scope.launch(Dispatchers.IO) {
