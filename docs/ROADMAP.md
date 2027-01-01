@@ -167,6 +167,10 @@ Paso a paso y lista de pendientes en [PLAY-RELEASE.md](PLAY-RELEASE.md).
 - [x] Versión 1.0.4 (versionCode 14): aviso de «sin conexión con el servidor SIP», LED
       en rojo sin red y guía de configuración del Dahua; publicada al 100 % el 1 de
       enero de 2027, con su release en GitHub.
+- [x] Versión 1.0.5 (versionCode 15): PJSIP de su rama master sin parches, búfer de
+      recepción de 1 MB contra los parones del vídeo, sonido de la grabación tras una
+      transferencia cancelada y guía del restream go2rtc; publicada al 100 % el 1 de
+      enero de 2027, con su release en GitHub.
 
 ## Fase 4: extras
 - [x] Vista en directo de la cámara sin llamada (RTSP), para todos los teléfonos.
