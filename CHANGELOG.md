@@ -10,6 +10,9 @@ pull requests or issues on GitHub.
 - The recording of a call lost its sound while the door station was on hold for a
   transfer: after a cancelled transfer, the rest of the voices played that many seconds
   before the picture.
+- The door station's SIP video froze for 2-4 s now and then, also in the recording:
+  Android dropped parts of its key frames inside the phone, because PJSIP gave each
+  media socket a 64 KB receive buffer, smaller than a key frame. It is 1 MB now.
 
 ### Changed
 - PJSIP, the SIP engine, now comes from its master branch at a fixed commit (2.18-dev,
